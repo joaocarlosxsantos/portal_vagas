@@ -26,6 +26,7 @@ export interface SourceCompliancePolicy {
 export interface NormalizedJobDraft {
   externalId: string;
   canonicalUrl: string;
+  sourceJobUrl?: string;
   title: string;
   company: string | null;
   descriptionText: string;
@@ -60,6 +61,8 @@ export interface SourceFetchInput {
 
 export interface SourceFetchResult {
   items: readonly NormalizedJobDraft[];
+  /** Upstream records rejected before normalization; never silently dropped. */
+  rejectedCount?: number;
   nextCursor: Record<string, unknown> | null;
   hasMore: boolean;
   /** True apenas quando o adaptador concluiu varredura completa do escopo autorizado. */

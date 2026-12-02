@@ -1,0 +1,99 @@
+import { randomUUID } from "node:crypto";
+import { Client, Pool } from "pg";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import gupy from "../fixtures/sources/gupy.valid.json";
+import jobgether from "../fixtures/sources/jobgether.valid.json";
+import freehire from "../fixtures/sources/freehire.valid.json";
+import { assertSafeTestTarget } from "@/db/guard";
+import { enqueueSourceRunIdempotent } from "@/db/repositories/sync-runs";
+import { runBoundedAfterRefresh } from "@/services/sync/dispatcher";
+import { MAX_JSON_BYTES } from "@/adapters/safe-http";
+
+let owner: Client;
+let syncPool: Pool;
+const sources: string[] = [];
+const fixtures = { gupy, jobgether, freehire };
+
+beforeAll(async () => {
+  const migration = assertSafeTestTarget(process.env, "TEST_DATABASE_MIGRATION_URL");
+  const sync = assertSafeTestTarget(process.env, "TEST_SYNC_DATABASE_URL");
+  expect(migration.identity.database).toBe("radardev_test");
+  expect(sync.identity.database).toBe("radardev_test");
+  owner = new Client({ connectionString: migration.url, connectionTimeoutMillis: 5000 });
+  await owner.connect(); await owner.query("SET ROLE radardev_owner");
+  syncPool = new Pool({ connectionString: sync.url, connectionTimeoutMillis: 5000, max: 4 });
+});
+
+afterEach(async () => {
+  vi.unstubAllGlobals();
+  if (!sources.length || !owner) return;
+  const ids = sources.splice(0);
+  await owner.query("DELETE FROM app.ingest_receipts WHERE source_id = ANY($1::uuid[])", [ids]);
+  await owner.query("DELETE FROM app.sync_runs WHERE source_id = ANY($1::uuid[])", [ids]);
+  await owner.query("DELETE FROM app.job_source_listings WHERE source_id = ANY($1::uuid[])", [ids]);
+  await owner.query("DELETE FROM app.jobs WHERE primary_source_id = ANY($1::uuid[])", [ids]);
+  await owner.query("DELETE FROM app.job_sources WHERE id = ANY($1::uuid[])", [ids]);
+});
+afterAll(async () => { await syncPool?.end(); await owner?.end(); });
+
+async function source(key: keyof typeof fixtures): Promise<string> {
+  const result = await owner.query<{ id: string }>(
+    `INSERT INTO app.job_sources (key, tenant, scope_key, adapter_type, trusted_hosts, enabled, ttl_seconds)
+     VALUES ($1, $2, 'default', 'http_json', ARRAY['attacker.invalid'], true, 7200) RETURNING id`,
+    [key, `qa08-${randomUUID()}`]
+  );
+  const id = result.rows[0]!.id; sources.push(id); return id;
+}
+async function run(sourceId: string) {
+  const { runId } = await enqueueSourceRunIdempotent(syncPool, sourceId, "default");
+  return runBoundedAfterRefresh(runId, { syncPool, budgetMs: 15000, leaseRenewIntervalMs: 30000 });
+}
+function intercept(body: unknown) {
+  const fetch = vi.fn().mockImplementation(async (url: URL) => {
+    expect(["https://portal.gupy.io/api/job-search/jobs", "https://jobgether.com/api/v1/jobs", "https://freehire.me/api/v1/agent/jobs/search"]).toContain(url.origin + url.pathname);
+    return Response.json(body);
+  });
+  vi.stubGlobal("fetch", fetch); return fetch;
+}
+
+describe("QA08 real adapters through dispatcher with zero external network", () => {
+  it.each(["gupy", "jobgether", "freehire"] as const)("persists %s idempotently and deduplicates provider repeats", async (key) => {
+    const id = await source(key);
+    const fixture = structuredClone(fixtures[key]);
+    // Repeated upstream records are still one canonical job and one listing.
+    const body = key === "gupy" ? { ...fixture, data: [gupy.data[0], gupy.data[0]], pagination: { total: 2 } } : fixture;
+    const fetch = intercept(body);
+    expect(await run(id)).toMatchObject({ outcome: "succeeded", rejectedCount: 0 });
+    const before = await owner.query("SELECT j.id, j.content_hash FROM app.jobs j JOIN app.job_source_listings l ON l.job_id=j.id WHERE l.source_id=$1", [id]);
+    expect(before.rows).toHaveLength(1);
+    expect(await run(id)).toMatchObject({ outcome: "succeeded", insertedCount: 0 });
+    const after = await owner.query("SELECT j.id, j.content_hash, l.application_url, l.attribution_text FROM app.jobs j JOIN app.job_source_listings l ON l.job_id=j.id WHERE l.source_id=$1", [id]);
+    expect(after.rows).toHaveLength(1); expect(after.rows[0]).toMatchObject(before.rows[0]);
+    expect(after.rows[0].attribution_text.toLowerCase()).toBe(key);
+    if (key === "freehire") expect(after.rows[0].application_url).toBeNull();
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("invalid records persist good rows as partial without freshness or tombstones", async () => {
+    const id = await source("gupy");
+    intercept({ ...gupy, data: [gupy.data[0], { ...gupy.data[0], id: null }], pagination: { total: 2 } });
+    expect(await run(id)).toMatchObject({ outcome: "partial", insertedCount: 1, rejectedCount: 1, deactivatedJobs: 0 });
+    const metadata = await owner.query("SELECT last_success_at FROM app.job_sources WHERE id=$1", [id]);
+    expect(metadata.rows[0].last_success_at).toBeNull();
+    const counts = await owner.query("SELECT fetched_count,rejected_count FROM app.sync_runs WHERE source_id=$1", [id]);
+    expect(counts.rows[0]).toMatchObject({ fetched_count: 2, rejected_count: 1 });
+  });
+
+  it.each(["envelope", "oversize"])("%s failure preserves existing listings and prior freshness", async (mode) => {
+    const id = await source("freehire"); intercept(freehire);
+    expect(await run(id)).toMatchObject({ outcome: "succeeded" });
+    const before = await owner.query("SELECT last_success_at FROM app.job_sources WHERE id=$1", [id]);
+    if (mode === "envelope") intercept({ data: [], wrongMeta: {} });
+    else vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("x".repeat(MAX_JSON_BYTES + 1), { headers: { "content-type": "application/json" } })));
+    expect(await run(id)).toMatchObject({ outcome: "failed", deactivatedJobs: 0, errorCode: mode === "envelope" ? "malformed_contract" : "payload_oversize" });
+    const listings = await owner.query("SELECT active FROM app.job_source_listings WHERE source_id=$1", [id]);
+    expect(listings.rows).toEqual([{ active: true }]);
+    const after = await owner.query("SELECT last_success_at FROM app.job_sources WHERE id=$1", [id]);
+    expect(after.rows).toEqual(before.rows);
+  });
+});

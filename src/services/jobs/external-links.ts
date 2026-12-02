@@ -120,7 +120,7 @@ export function validateSafeExternalHttpsUrl(
   }
 
   // Reject whitespace, control chars, or non-ASCII homoglyphs in raw input
-  if (/[^\u0021-\u007e]/.test(trimmed)) {
+  if (/[^\u0021-\u007e]|\\/.test(trimmed)) {
     return null;
   }
 
@@ -190,7 +190,7 @@ export function buildValidatedExternalLink(input: {
   attributionUrl: string | null | undefined;
   linkRelPolicy: string | null | undefined;
 }): ValidatedExternalLink | null {
-  const targetUrl =
+  const targetUrl = input.applicationUrl === null ? null :
     validateSafeExternalHttpsUrl(input.applicationUrl) ??
     validateSafeExternalHttpsUrl(input.canonicalUrl);
 

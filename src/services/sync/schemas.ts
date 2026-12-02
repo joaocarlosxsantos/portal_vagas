@@ -449,6 +449,7 @@ export type SourceFetchContractValidation =
       hasMore: boolean;
       nextCursor: Record<string, unknown> | null;
       scopeAuthoritative: boolean;
+      rejectedCount: number;
     }
   | {
       ok: false;
@@ -483,6 +484,10 @@ export function validateSourceFetchResult(
   }
 
   const candidate = raw as Record<string, unknown>;
+  const rejectedCount = candidate.rejectedCount ?? 0;
+  if (typeof rejectedCount !== "number" || !Number.isSafeInteger(rejectedCount) || rejectedCount < 0 || rejectedCount > SYNC_MAX_ITEMS_PER_BATCH) {
+    return { ok: false, category: "malformed", errorCode: "malformed_contract", message: "Contagem de rejeições inválida." };
+  }
   if (!Array.isArray(candidate.items) || typeof candidate.hasMore !== "boolean") {
     return {
       ok: false,
@@ -492,7 +497,7 @@ export function validateSourceFetchResult(
     };
   }
 
-  if (candidate.items.length > SYNC_MAX_ITEMS_PER_BATCH) {
+  if (candidate.items.length + rejectedCount > SYNC_MAX_ITEMS_PER_BATCH) {
     return {
       ok: false,
       category: "oversize",
@@ -572,6 +577,7 @@ export function validateSourceFetchResult(
     hasMore: candidate.hasMore,
     nextCursor: validatedCursor,
     scopeAuthoritative: Boolean(candidate.scopeAuthoritative),
+    rejectedCount,
   };
 }
 
@@ -608,7 +614,7 @@ export function prepareValidatedBatchForCommit(
   }
 
   const validDrafts: ValidatedSyncDraft[] = [];
-  let batchRejectedCount = 0;
+  let batchRejectedCount = contract.rejectedCount;
 
   for (const rawDraft of contract.items) {
     const checked = sanitizeNormalizedJobDraft(rawDraft);
@@ -631,7 +637,7 @@ export function prepareValidatedBatchForCommit(
 
   return {
     ok: true,
-    fetchedCount: contract.items.length,
+    fetchedCount: contract.items.length + contract.rejectedCount,
     batchRejectedCount,
     totalRejectedCount,
     drafts: validDrafts,

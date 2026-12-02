@@ -5,7 +5,7 @@ import type { SourceFetchResult } from "@/adapters/contracts";
 import {
   PRODUCTION_ADAPTER_REGISTRY,
   type SyncAdapterRegistry,
-} from "@/adapters/fake";
+} from "@/adapters/registry";
 import {
   commitFencedBatchFailureInDb,
   commitFencedBatchResultInDb,
