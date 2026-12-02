@@ -98,7 +98,13 @@ export function createAuthApiClient(
         ? parsed.error.message
         : "Não foi possível concluir a operação. Tente novamente.";
 
-    if (response.status === 429) {
+    if (response.status === 401) {
+      message =
+        typeof parsed.error?.message === "string" &&
+        parsed.error.message.trim().length > 0
+          ? parsed.error.message
+          : "Sua sessão expirou. Entre novamente para continuar.";
+    } else if (response.status === 429) {
       message = retryAfterSeconds
         ? `Muitas tentativas seguidas. Aguarde ${retryAfterSeconds}s e tente novamente.`
         : "Muitas tentativas seguidas. Aguarde alguns segundos e tente novamente.";
@@ -117,7 +123,9 @@ export function createAuthApiClient(
     };
   }
 
-  async function ensureCsrfToken(forceRefresh = false): Promise<string | AuthApiError> {
+  async function ensureCsrfToken(
+    forceRefresh = false
+  ): Promise<string | AuthApiError> {
     if (!forceRefresh && csrfTokenInMemory) {
       return csrfTokenInMemory;
     }
@@ -154,7 +162,8 @@ export function createAuthApiClient(
         ok: false,
         status: 500,
         code: "invalid_csrf_response",
-        message: "Não foi possível validar a segurança da sessão. Recarregue a página.",
+        message:
+          "Não foi possível validar a segurança da sessão. Recarregue a página.",
       };
     }
 
@@ -162,7 +171,41 @@ export function createAuthApiClient(
     return token;
   }
 
-  async function postWithCsrf<T>(
+  async function getJson<T>(url: string): Promise<AuthApiResult<T>> {
+    let response: Response;
+    try {
+      response = await timedFetch(url, {
+        method: "GET",
+        headers: {
+          Accept: "application/json",
+        },
+      });
+    } catch (error) {
+      const isAbort = error instanceof Error && error.name === "AbortError";
+      return {
+        ok: false,
+        status: 0,
+        code: isAbort ? "timeout" : "network_error",
+        message: isAbort
+          ? "A consulta demorou mais que o esperado. Tente novamente."
+          : "Falha de conexão com o servidor. Confira sua rede e tente novamente.",
+      };
+    }
+
+    const payload = await safeParseJson(response);
+    if (!response.ok) {
+      return toErrorResult(response, payload);
+    }
+
+    return {
+      ok: true,
+      status: response.status,
+      data: payload as T,
+    };
+  }
+
+  async function mutateWithCsrf<T>(
+    method: "POST" | "PUT" | "PATCH",
     url: string,
     body: Record<string, unknown>,
     options?: { clearCsrfOnSuccess?: boolean }
@@ -176,7 +219,7 @@ export function createAuthApiClient(
       let response: Response;
       try {
         response = await timedFetch(url, {
-          method: "POST",
+          method,
           headers: {
             "Content-Type": "application/json",
             Accept: "application/json",
@@ -242,7 +285,8 @@ export function createAuthApiClient(
       ok: false,
       status: 403,
       code: "csrf_invalid",
-      message: "Token de segurança expirado. Recarregue a página e tente novamente.",
+      message:
+        "Token de segurança expirado. Recarregue a página e tente novamente.",
     };
   }
 
@@ -256,23 +300,33 @@ export function createAuthApiClient(
     prefetchCsrf(): Promise<string | AuthApiError> {
       return ensureCsrfToken(false);
     },
+    getJson,
+    mutateWithCsrf,
     register(input: {
       name: string;
       email: string;
       password: string;
     }): Promise<AuthApiResult<RegisterSuccessDto>> {
-      return postWithCsrf<RegisterSuccessDto>("/api/v1/auth/register", input);
+      return mutateWithCsrf<RegisterSuccessDto>(
+        "POST",
+        "/api/v1/auth/register",
+        input
+      );
     },
     login(input: {
       email: string;
       password: string;
     }): Promise<AuthApiResult<LoginSuccessDto>> {
-      return postWithCsrf<LoginSuccessDto>("/api/v1/auth/login", input, {
-        clearCsrfOnSuccess: true,
-      });
+      return mutateWithCsrf<LoginSuccessDto>(
+        "POST",
+        "/api/v1/auth/login",
+        input,
+        { clearCsrfOnSuccess: true }
+      );
     },
     logout(): Promise<AuthApiResult<void>> {
-      return postWithCsrf<void>(
+      return mutateWithCsrf<void>(
+        "POST",
         "/api/v1/auth/logout",
         {},
         { clearCsrfOnSuccess: true }

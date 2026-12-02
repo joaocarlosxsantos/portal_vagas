@@ -1,65 +1,111 @@
+import Link from "next/link";
 import { Info } from "lucide-react";
+import { DEMO_JOBS } from "@/fixtures/demo-jobs";
+import { getServerOptionalSession } from "@/services/auth/server-session";
+import { DemoJobsWidget } from "@/components/landing/demo-jobs-widget";
 
-export default function HomePage() {
+const CONNECTED_PORTALS = [
+  "Gupy",
+  "Jobgether",
+  "FreeHire",
+  "RemoteOK",
+  "Greenhouse",
+  "Lever",
+  "Ashby",
+  "ProgramaThor",
+] as const;
+
+export default async function HomePage() {
+  const session = await getServerOptionalSession();
+
   return (
-    <main className="main-content">
-      <div className="container shell-grid">
-        <section className="hero-block" aria-labelledby="conteudo-principal">
-          <h1 id="conteudo-principal" tabIndex={-1} className="hero-title">
-            RadarDev — Portal de vagas para desenvolvedores
-          </h1>
-          <p className="hero-subtitle">
-            Estrutura inicial em preparação para busca multi-fonte em modo só
-            links e acompanhamento pessoal de candidaturas.
-          </p>
-        </section>
+    <main className="landing-main">
+      <div className="container landing-stack">
+        <div className="landing-hero-demo">
+          <div className="landing-hero">
+            <h1 id="conteudo-principal" tabIndex={-1} className="landing-h1">
+              Todas as suas vagas de dev em um só lugar — sem preencher
+              formulários por você.
+            </h1>
+            <p className="landing-subtitle">
+              Busque em múltiplos portais com filtros técnicos reais, salve
+              oportunidades e acompanhe cada candidatura no seu perfil.
+            </p>
 
-        <div className="notice-banner" role="note">
-          <Info
-            size={18}
-            strokeWidth={1.75}
-            className="notice-icon"
-            aria-hidden="true"
-          />
-          <span>
-            Ambiente base (PR-01): autenticação, banco de dados e conectores de
-            fontes de vagas ainda não estão habilitados nesta etapa.
-          </span>
+            <div className="landing-ctas">
+              {session ? (
+                <Link href="/vagas" className="portal-btn portal-btn--primary">
+                  Ir para minhas vagas
+                </Link>
+              ) : (
+                <Link
+                  href="/cadastro"
+                  className="portal-btn portal-btn--primary"
+                >
+                  Criar conta gratuita
+                </Link>
+              )}
+              <a
+                href="#demo-ao-vivo"
+                className="portal-btn portal-btn--secondary"
+              >
+                Testar busca abaixo
+              </a>
+            </div>
+
+            <div className="sources-strip">
+              <span className="sources-strip-label">
+                Fontes Tier 1 do agregador:
+              </span>
+              <div className="sources-strip-badges">
+                {CONNECTED_PORTALS.map((portal) => (
+                  <span key={portal} className="source-pill">
+                    {portal}
+                  </span>
+                ))}
+              </div>
+              <p className="honest-links-note">
+                <Info
+                  size={14}
+                  strokeWidth={1.75}
+                  className="notice-icon"
+                  aria-hidden="true"
+                />{" "}
+                Modo só links: ao clicar em Candidatar-se, registramos o status
+                no seu histórico e abrimos a página oficial da vaga.
+              </p>
+            </div>
+          </div>
+
+          <DemoJobsWidget initialItems={DEMO_JOBS} />
         </div>
 
-        <section
-          className="blueprint-panel"
-          aria-labelledby="titulo-escopo-base"
-        >
-          <div className="blueprint-header">
-            <h2 id="titulo-escopo-base" className="blueprint-title">
-              Estado da plataforma
-            </h2>
-            <span className="mono-badge">PR-01 · Base</span>
+        <section className="landing-steps" aria-label="Como o RadarDev funciona">
+          <div className="landing-step">
+            <h2 className="landing-step-title">1. Busque com filtros de dev</h2>
+            <p className="landing-step-text">
+              Combine stack exata (C# e .NET sem ruído), senioridade, contrato,
+              modalidade e faixa salarial.
+            </p>
           </div>
-          <ul className="blueprint-list">
-            <li className="blueprint-row">
-              <span className="blueprint-label">Temas e acessibilidade</span>
-              <p className="blueprint-value">
-                Suporte nativo a Light e Dark seguindo a preferência do sistema
-                ou alternador persistido por cookie no mesmo host.
-              </p>
-            </li>
-            <li className="blueprint-row">
-              <span className="blueprint-label">Healthcheck operacional</span>
-              <p className="blueprint-value">
-                Endpoint <code className="mono-inline">GET /api/v1/health</code>{" "}
-                ativo sem dependências externas.
-              </p>
-            </li>
-            <li className="blueprint-row">
-              <span className="blueprint-label">Próximas entregas</span>
-              <p className="blueprint-value">
-                Modelagem PostgreSQL com isolamento por usuário, autenticação e
-                adaptadores em modo só links.
-              </p>
-            </li>
-          </ul>
+          <div className="landing-step">
+            <h2 className="landing-step-title">
+              2. Confira o link oficial com segurança
+            </h2>
+            <p className="landing-step-text">
+              Veja sempre o domínio HTTPS de destino antes de sair do portal e
+              abra em nova aba com proteção.
+            </p>
+          </div>
+          <div className="landing-step">
+            <h2 className="landing-step-title">
+              3. Acompanhe salvas e candidaturas
+            </h2>
+            <p className="landing-step-text">
+              Salve vagas, registre links abertos e avance manualmente de
+              candidatura até entrevista e proposta.
+            </p>
+          </div>
         </section>
       </div>
     </main>

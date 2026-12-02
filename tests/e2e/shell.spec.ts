@@ -45,7 +45,10 @@ test.describe("RadarDev PR-01 health & shell", () => {
 
     await expect(page).toHaveTitle(/RadarDev/);
     await expect(
-      page.getByRole("heading", { level: 1, name: /RadarDev/ })
+      page.getByRole("heading", {
+        level: 1,
+        name: /Todas as suas vagas de dev em um só lugar/,
+      })
     ).toBeVisible();
 
     const toggle = page.getByTestId("theme-toggle");
