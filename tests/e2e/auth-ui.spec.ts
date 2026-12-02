@@ -27,6 +27,22 @@ test.describe("RadarDev PR-05 Auth UI, CSP e acessibilidade (sem DB)", () => {
       pageErrors.push(error.message);
     });
 
+    // Isola apenas GET /api/v1/auth/csrf para validar CSP/hidratação sem DB na CI
+    await page.route("**/api/v1/auth/csrf", async (route) => {
+      if (route.request().method() !== "GET") {
+        await route.fallback();
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          csrfToken: "ci-test-only-csrf-placeholder",
+          expiresAt: "2099-01-01T00:00:00.000Z",
+        }),
+      });
+    });
+
     const response = await page.goto("/entrar");
     expect(response?.status()).toBe(200);
 
@@ -144,6 +160,36 @@ test.describe("RadarDev PR-05 Auth UI, CSP e acessibilidade (sem DB)", () => {
       .locator(".t-stagger-line--1")
       .evaluate((el) => getComputedStyle(el).animationName);
     expect(animDuration).toBe("none");
+  });
+
+  test("exibe aviso honesto de serviço indisponível quando /api/v1/auth/csrf retorna 503", async ({
+    page,
+  }) => {
+    await page.route("**/api/v1/auth/csrf", async (route) => {
+      await route.fulfill({
+        status: 503,
+        contentType: "application/json",
+        body: JSON.stringify({
+          error: {
+            code: "service_unavailable",
+            message: "Serviço temporariamente indisponível.",
+          },
+          requestId: "ci-503-csrf",
+        }),
+      });
+    });
+
+    await page.goto("/entrar");
+    await page.getByLabel(/E-mail/).fill("dev@example.invalid");
+    await page.getByLabel(/^Senha/).fill("Senha!Forte#SemDB2026");
+    await page.getByRole("button", { name: "Entrar" }).click();
+
+    const alert = page.locator(".auth-form-alert");
+    await expect(alert).toBeVisible();
+    await expect(alert).toHaveAttribute("role", "alert");
+    await expect(alert).toContainText(/indisponível/i);
+    await expect(page).toHaveURL("/entrar");
+    await expect(page.getByRole("button", { name: "Entrar" })).toBeEnabled();
   });
 
   for (const route of ["/entrar", "/cadastro"] as const) {
