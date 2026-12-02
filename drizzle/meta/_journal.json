@@ -15,6 +15,20 @@
       "when": 1796174032592,
       "tag": "0001_roles_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796183745822,
+      "tag": "0002_listing_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796186354053,
+      "tag": "0003_perf_rls_parallel",
+      "breakpoints": true
     }
   ]
 }

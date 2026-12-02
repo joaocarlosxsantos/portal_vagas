@@ -30,12 +30,12 @@ export async function withUserTransaction<T>(
   const client = await pool.connect();
 
   try {
-    await client.query("BEGIN");
+    await client.query(
+      "BEGIN; SET LOCAL statement_timeout = '5000ms'; SET LOCAL lock_timeout = '2000ms'; SET LOCAL work_mem = '10MB'"
+    );
     await client.query("SELECT set_config('app.user_id', $1, true)", [
       validContext.userId,
     ]);
-    await client.query("SET LOCAL statement_timeout = '5000ms'");
-    await client.query("SET LOCAL lock_timeout = '2000ms'");
 
     const txDb = drizzle(client, { schema });
     const result = await activeUserTxStorage.run(

@@ -58,6 +58,12 @@ export const TIER1_JOB_SOURCE_KEYS = [
 ] as const;
 export type Tier1JobSourceKey = (typeof TIER1_JOB_SOURCE_KEYS)[number];
 
+export const LINK_REL_POLICIES = [
+  "noopener_noreferrer",
+  "noopener_noreferrer_nofollow",
+] as const;
+export type LinkRelPolicy = (typeof LINK_REL_POLICIES)[number];
+
 export interface DatabaseTargetIdentity {
   host: string;
   port: number;

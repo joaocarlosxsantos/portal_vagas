@@ -14,8 +14,8 @@ let syncPool: Pool | null = null;
 function createPool(connectionString: string): Pool {
   return new Pool({
     connectionString,
-    max: 2,
-    connectionTimeoutMillis: 3000,
+    max: 20,
+    connectionTimeoutMillis: 8000,
     idleTimeoutMillis: 10_000,
     allowExitOnIdle: true,
   });
