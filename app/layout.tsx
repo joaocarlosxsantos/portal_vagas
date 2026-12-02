@@ -3,7 +3,9 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Terminal } from "lucide-react";
+import { LogoutButton } from "@/components/logout-button";
 import { ThemeToggle, type ThemePreference } from "@/components/theme-toggle";
+import { getServerOptionalSession } from "@/services/auth/server-session";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -28,6 +30,7 @@ export default async function RootLayout({
 }>) {
   const cookieStore = await cookies();
   const initialTheme = parseThemeCookie(cookieStore.get(THEME_COOKIE_NAME)?.value);
+  const session = await getServerOptionalSession();
 
   return (
     <html
@@ -44,7 +47,7 @@ export default async function RootLayout({
         </a>
         <header className="site-header">
           <div className="container header-inner">
-            <Link href="/" className="brand">
+            <Link href={session ? "/vagas" : "/"} className="brand">
               <Terminal
                 size={20}
                 strokeWidth={2}
@@ -54,6 +57,25 @@ export default async function RootLayout({
               <span>RadarDev</span>
             </Link>
             <div className="header-actions">
+              <nav aria-label="Navegação principal" className="header-nav">
+                {session ? (
+                  <>
+                    <Link href="/vagas" className="nav-link nav-link--secondary">
+                      Explorar vagas
+                    </Link>
+                    <LogoutButton />
+                  </>
+                ) : (
+                  <>
+                    <Link href="/entrar" className="nav-link nav-link--secondary">
+                      Entrar
+                    </Link>
+                    <Link href="/cadastro" className="nav-link nav-link--primary">
+                      Criar conta
+                    </Link>
+                  </>
+                )}
+              </nav>
               <ThemeToggle initialTheme={initialTheme} />
             </div>
           </div>
@@ -62,8 +84,8 @@ export default async function RootLayout({
         <footer className="site-footer">
           <div className="container">
             <p className="footer-text">
-              RadarDev · Base inicial (PR-01). Autenticação, banco de dados e
-              fontes externas ainda estão em preparação.
+              RadarDev · Modo só links. Autenticação segura ativa (PR-05);
+              catálogo e conectores externos chegam nas próximas entregas.
             </p>
           </div>
         </footer>
