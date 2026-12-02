@@ -196,6 +196,13 @@ interface JobsFiltersPanelProps {
   availableSourceKeys: string[];
   onChange: (next: JobsFilterUiState) => void;
   onClearAll: () => void;
+  isSearching?: boolean;
+  resultsCount?: number;
+  hasMore?: boolean;
+  completedSearchCount?: number;
+  lastUpdatedTime?: string | null;
+  errorMessage?: string | null;
+  announceStatus?: boolean;
 }
 
 function toggleArrayItem<T extends string>(list: T[], value: T): T[] {
@@ -210,9 +217,59 @@ export function JobsFiltersPanel({
   availableSourceKeys,
   onChange,
   onClearAll,
+  isSearching = false,
+  resultsCount = 0,
+  hasMore = false,
+  completedSearchCount = 0,
+  lastUpdatedTime = null,
+  errorMessage = null,
+  announceStatus = false,
 }: JobsFiltersPanelProps) {
+  const showCompletedStatus =
+    !isSearching && !errorMessage && completedSearchCount > 0;
+
   return (
     <div className="filter-groups">
+      <div className="filter-panel-feedback">
+        <p className="filter-panel-hint">Filtros aplicados automaticamente</p>
+        {isSearching ? (
+          <div
+            className="filter-panel-busy"
+            data-testid={`${idPrefix}-filter-searching`}
+          >
+            <progress
+              aria-label="Buscando vagas"
+              className="portal-progress-inline"
+            />
+            <span>Buscando...</span>
+          </div>
+        ) : null}
+        {!isSearching && errorMessage ? (
+          <p
+            className="filter-panel-error"
+            role={announceStatus ? "alert" : undefined}
+            data-testid={`${idPrefix}-filter-error`}
+          >
+            {errorMessage}
+          </p>
+        ) : null}
+        <p
+          className={
+            showCompletedStatus
+              ? "filter-panel-status"
+              : "filter-panel-status visually-hidden"
+          }
+          role={announceStatus ? "status" : undefined}
+          aria-live={announceStatus ? "polite" : undefined}
+          data-testid={`${idPrefix}-filter-status`}
+          data-search-seq={completedSearchCount}
+        >
+          {showCompletedStatus
+            ? `Busca concluída${lastUpdatedTime ? ` às ${lastUpdatedTime}` : ""} · ${resultsCount} ${resultsCount === 1 ? "vaga" : "vagas"}${hasMore ? "+" : ""}`
+            : ""}
+        </p>
+      </div>
+
       <div className="filter-group">
         <h3 className="filter-group-title">Stack / Tecnologias</h3>
         <div className="filter-check-list">

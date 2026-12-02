@@ -623,6 +623,88 @@
   color: var(--text-secondary);
 }
 
+.results-status {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.results-searching-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--primary);
+}
+
+.vagas-mobile-busy {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--primary);
+}
+
+.portal-progress-inline {
+  width: 56px;
+  height: 6px;
+  border: 0;
+  border-radius: 999px;
+  accent-color: var(--primary);
+  vertical-align: middle;
+}
+
+.filter-panel-feedback {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-subtle);
+}
+
+.filter-panel-hint {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.portal-dialog--drawer .filter-panel-feedback {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.filter-panel-busy {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--primary);
+}
+
+.filter-panel-status {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.filter-panel-error {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--danger);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jobs-cards-list--refreshing {
+    transition: none;
+  }
+}
+
 .sort-control {
   display: flex;
   align-items: center;
@@ -1120,6 +1202,7 @@ dialog.portal-dialog::backdrop {
   dialog.portal-dialog[open],
   .candidaturas-tabs,
   .empty-state-panel,
+  .filter-panel-feedback,
   .portal-toast {
     border-color: CanvasText;
   }
