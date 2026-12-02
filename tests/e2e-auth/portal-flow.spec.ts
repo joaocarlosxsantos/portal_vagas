@@ -10,6 +10,15 @@ let migratorClient: Client;
 const createdEmails: string[] = [];
 const createdJobIds: string[] = [];
 
+async function clearTransientRateLimitBuckets(): Promise<void> {
+  if (!migratorClient) {
+    return;
+  }
+  await migratorClient.query(
+    "DELETE FROM app.rate_limit_buckets WHERE bucket_type <> 'hash_slot'"
+  );
+}
+
 test.beforeAll(async () => {
   const migTarget = assertSafeTestTarget(
     process.env,
@@ -21,6 +30,14 @@ test.beforeAll(async () => {
   });
   await migratorClient.connect();
   await migratorClient.query("SET ROLE radardev_owner");
+});
+
+test.beforeEach(async () => {
+  await clearTransientRateLimitBuckets();
+});
+
+test.afterEach(async () => {
+  await clearTransientRateLimitBuckets();
 });
 
 test.afterAll(async () => {
@@ -40,9 +57,7 @@ test.afterAll(async () => {
       [createdEmails]
     );
   }
-  await migratorClient.query(
-    "DELETE FROM app.rate_limit_buckets WHERE bucket_type <> 'hash_slot' AND expires_at > now() - interval '1 hour'"
-  );
+  await clearTransientRateLimitBuckets();
   await migratorClient?.end();
 });
 
