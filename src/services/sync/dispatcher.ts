@@ -126,7 +126,9 @@ export async function runCronSyncCycle(
     enqueuedRuns: enqueuedIds.length,
     batchesExecuted: batches.length,
     deferredRuns: batches.filter((b) => b.outcome === "deferred").length,
-    failedRuns: batches.filter((b) => b.outcome === "failed").length,
+    failedRuns: batches.filter(
+      (b) => b.outcome === "failed" || b.outcome === "partial"
+    ).length,
     leaseConflicts: batches.filter((b) => b.outcome === "lease_lost").length,
     cleanup,
     batches,

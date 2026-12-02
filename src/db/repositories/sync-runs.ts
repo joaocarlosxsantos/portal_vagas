@@ -478,8 +478,19 @@ export async function commitFencedBatchResultInDb(
   updatedCount: number;
   deactivatedListings: number;
   deactivatedJobs: number;
-  finalRunState: "queued" | "succeeded";
+  finalRunState: "queued" | "partial" | "succeeded";
 }> {
+  if (input.hasMore && !input.nextCursor) {
+    throw new Error(
+      "Contrato inválido em commitFencedBatchResultInDb: hasMore=true exige nextCursor."
+    );
+  }
+  if (!input.hasMore && input.nextCursor !== null) {
+    throw new Error(
+      "Contrato inválido em commitFencedBatchResultInDb: hasMore=false exige nextCursor=null."
+    );
+  }
+
   return withSyncTransaction(syncPool, async (client) => {
     const fencedRes = await client.query<{
       id: string;
@@ -502,6 +513,19 @@ export async function commitFencedBatchResultInDb(
     if (fencedRes.rowCount !== 1) {
       throw new SyncLeaseLostError();
     }
+
+    const runStateRes = await client.query<{
+      rejected_count: number;
+    }>(
+      `SELECT rejected_count
+       FROM app.sync_runs
+       WHERE id = $1::uuid
+       FOR UPDATE`,
+      [input.claimed.runId]
+    );
+    const dbPriorRejectedCount = Number(
+      runStateRes.rows[0]?.rejected_count ?? 0
+    );
 
     const ttlSeconds = fencedRes.rows[0]!.ttl_seconds;
     const { nonceHash, payloadHash } = buildReceiptHashes({
@@ -820,10 +844,62 @@ export async function commitFencedBatchResultInDb(
       };
     }
 
+    const effectiveBatchFetched =
+      receiptRes.rowCount === 1 ? input.fetchedCount : 0;
+    const effectiveBatchRejected =
+      receiptRes.rowCount === 1 ? input.rejectedCount : 0;
+    const totalRejectedCount = dbPriorRejectedCount + effectiveBatchRejected;
+    const isCleanComplete = totalRejectedCount === 0;
+    const effectiveScopeAuthoritative =
+      Boolean(input.scopeAuthoritative) && isCleanComplete;
+
+    if (!isCleanComplete) {
+      // Progresso parcial válido permanece persistido, mas rejeições na rodada bloqueiam
+      // tombstone (`missed_scans`), `succeeded` e atualização de `last_success_at`/`next_refresh_at`.
+      await client.query(
+        `UPDATE app.sync_runs
+         SET
+           state = 'partial',
+           cursor = NULL,
+           finished_at = clock_timestamp(),
+           next_attempt_at = NULL,
+           fetched_count = fetched_count + $2::integer,
+           inserted_count = inserted_count + $3::integer,
+           updated_count = updated_count + $4::integer,
+           rejected_count = rejected_count + $5::integer,
+           error_code = 'partial_rejected_items'
+         WHERE id = $1::uuid`,
+        [
+          input.claimed.runId,
+          effectiveBatchFetched,
+          insertedCount,
+          updatedCount,
+          effectiveBatchRejected,
+        ]
+      );
+
+      await client.query(
+        `UPDATE app.job_sources
+         SET
+           lease_token = NULL,
+           lock_until = NULL
+         WHERE id = $1::uuid`,
+        [input.claimed.sourceId]
+      );
+
+      return {
+        insertedCount,
+        updatedCount,
+        deactivatedListings: 0,
+        deactivatedJobs: 0,
+        finalRunState: "partial",
+      };
+    }
+
     let deactivatedListings = 0;
     const tombstoneCandidateJobIds = new Set<string>(closedCandidateJobIds);
 
-    if (input.scopeAuthoritative) {
+    if (effectiveScopeAuthoritative) {
       const missedRes = await client.query<{
         id: string;
         job_id: string;
@@ -882,10 +958,10 @@ export async function commitFencedBatchResultInDb(
        WHERE id = $1::uuid`,
       [
         input.claimed.runId,
-        receiptRes.rowCount === 1 ? input.fetchedCount : 0,
+        effectiveBatchFetched,
         insertedCount,
         updatedCount,
-        receiptRes.rowCount === 1 ? input.rejectedCount : 0,
+        effectiveBatchRejected,
       ]
     );
 

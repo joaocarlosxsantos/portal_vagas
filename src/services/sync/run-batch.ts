@@ -23,11 +23,10 @@ import {
   SyncAdapterError,
 } from "@/services/sync/retry";
 import {
-  sanitizeNormalizedJobDraft,
+  prepareValidatedBatchForCommit,
   SYNC_HTTP_TIMEOUT_MS,
   SYNC_LEASE_TTL_SECONDS,
   SYNC_MAX_ITEMS_PER_BATCH,
-  type ValidatedSyncDraft,
 } from "@/services/sync/schemas";
 
 export interface ExecuteBatchOptions {
@@ -43,7 +42,13 @@ export interface ExecuteBatchOptions {
 export interface ExecutedBatchSummary {
   runId: string;
   sourceId: string;
-  outcome: "succeeded" | "continued" | "deferred" | "failed" | "lease_lost";
+  outcome:
+    | "succeeded"
+    | "continued"
+    | "deferred"
+    | "partial"
+    | "failed"
+    | "lease_lost";
   insertedCount: number;
   updatedCount: number;
   rejectedCount: number;
@@ -240,12 +245,16 @@ export async function executeClaimedBatch(
       }
     }
 
-    if (!fetchResult || !Array.isArray(fetchResult.items)) {
+    const prepared = prepareValidatedBatchForCommit(
+      fetchResult,
+      lease.run.rejectedCount
+    );
+    if (!prepared.ok) {
       await commitFencedBatchFailureInDb(syncPool, {
         mode: "fail_run",
         claimed: lease.run,
         openBreakerImmediately: false,
-        errorCode: "malformed_contract",
+        errorCode: prepared.errorCode,
       });
       return {
         runId: lease.run.runId,
@@ -255,24 +264,10 @@ export async function executeClaimedBatch(
         updatedCount: 0,
         rejectedCount: 0,
         deactivatedJobs: 0,
-        errorCode: "malformed_contract",
+        errorCode: prepared.errorCode,
       };
     }
 
-    const rawItems = fetchResult.items.slice(0, SYNC_MAX_ITEMS_PER_BATCH);
-    const validDrafts: ValidatedSyncDraft[] = [];
-    let rejectedCount = Math.max(0, fetchResult.items.length - rawItems.length);
-
-    for (const rawDraft of rawItems) {
-      const checked = sanitizeNormalizedJobDraft(rawDraft);
-      if (checked.valid) {
-        validDrafts.push(checked.draft);
-      } else {
-        rejectedCount += 1;
-      }
-    }
-
-    const hasMore = Boolean(fetchResult.hasMore && fetchResult.nextCursor);
     const batchId = resolveBatchId(
       lease.run.runId,
       lease.run.attemptCount,
@@ -282,23 +277,31 @@ export async function executeClaimedBatch(
     const committed = await commitFencedBatchResultInDb(syncPool, {
       claimed: lease.run,
       batchId,
-      fetchedCount: rawItems.length,
-      rejectedCount,
-      drafts: validDrafts,
-      nextCursor: hasMore ? fetchResult.nextCursor : null,
-      hasMore,
-      scopeAuthoritative: !hasMore && Boolean(fetchResult.scopeAuthoritative),
+      fetchedCount: prepared.fetchedCount,
+      rejectedCount: prepared.batchRejectedCount,
+      drafts: prepared.drafts,
+      nextCursor: prepared.nextCursor,
+      hasMore: prepared.hasMore,
+      scopeAuthoritative: prepared.scopeAuthoritative,
     });
+
+    const outcome: ExecutedBatchSummary["outcome"] =
+      committed.finalRunState === "queued"
+        ? "continued"
+        : committed.finalRunState === "partial"
+          ? "partial"
+          : "succeeded";
 
     return {
       runId: lease.run.runId,
       sourceId: lease.run.sourceId,
-      outcome: committed.finalRunState === "queued" ? "continued" : "succeeded",
+      outcome,
       insertedCount: committed.insertedCount,
       updatedCount: committed.updatedCount,
-      rejectedCount,
+      rejectedCount: prepared.batchRejectedCount,
       deactivatedJobs: committed.deactivatedJobs,
-      errorCode: null,
+      errorCode:
+        committed.finalRunState === "partial" ? "partial_rejected_items" : null,
     };
   } catch (error) {
     if (error instanceof SyncLeaseLostError) {

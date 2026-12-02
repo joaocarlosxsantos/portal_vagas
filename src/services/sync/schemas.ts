@@ -17,6 +17,7 @@ import { validateSafeExternalHttpsUrl } from "@/services/jobs/external-links";
 
 export const SYNC_MAX_CONCURRENT_SOURCES = 2;
 export const SYNC_MAX_ITEMS_PER_BATCH = 100;
+export const SYNC_MAX_CURSOR_BYTES = 4_096;
 export const SYNC_LEASE_TTL_SECONDS = 120;
 export const SYNC_LEASE_RENEW_INTERVAL_SECONDS = 30;
 export const SYNC_HTTP_TIMEOUT_MS = 8_000;
@@ -438,5 +439,205 @@ export function sanitizeNormalizedJobDraft(
       linkRelPolicy: data.linkRelPolicy ?? "noopener_noreferrer",
       extractionEvidence: data.extractionEvidence ?? {},
     },
+  };
+}
+
+export type SourceFetchContractValidation =
+  | {
+      ok: true;
+      items: readonly NormalizedJobDraft[];
+      hasMore: boolean;
+      nextCursor: Record<string, unknown> | null;
+      scopeAuthoritative: boolean;
+    }
+  | {
+      ok: false;
+      category: "oversize" | "malformed";
+      errorCode: "payload_oversize" | "malformed_contract";
+      message: string;
+    };
+
+function isPlainJsonRecord(value: unknown): value is Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return false;
+  }
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+/**
+ * Valida estritamente o contrato `SourceFetchResult` antes de qualquer mutação:
+ * rejeita payloads acima de 100 itens como `oversize` (sem truncar) e rejeita
+ * combinações inconsistentes ou não serializáveis de `hasMore`/`nextCursor`.
+ */
+export function validateSourceFetchResult(
+  raw: unknown
+): SourceFetchContractValidation {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return {
+      ok: false,
+      category: "malformed",
+      errorCode: "malformed_contract",
+      message: "Contrato SourceFetchResult ausente ou inválido.",
+    };
+  }
+
+  const candidate = raw as Record<string, unknown>;
+  if (!Array.isArray(candidate.items) || typeof candidate.hasMore !== "boolean") {
+    return {
+      ok: false,
+      category: "malformed",
+      errorCode: "malformed_contract",
+      message: "Campos obrigatórios items/hasMore ausentes ou inválidos.",
+    };
+  }
+
+  if (candidate.items.length > SYNC_MAX_ITEMS_PER_BATCH) {
+    return {
+      ok: false,
+      category: "oversize",
+      errorCode: "payload_oversize",
+      message: `Lote excedeu o limite máximo de ${SYNC_MAX_ITEMS_PER_BATCH} itens por página.`,
+    };
+  }
+
+  if (
+    candidate.scopeAuthoritative !== undefined &&
+    typeof candidate.scopeAuthoritative !== "boolean"
+  ) {
+    return {
+      ok: false,
+      category: "malformed",
+      errorCode: "malformed_contract",
+      message: "Campo scopeAuthoritative deve ser booleano quando informado.",
+    };
+  }
+
+  let validatedCursor: Record<string, unknown> | null = null;
+
+  if (candidate.hasMore) {
+    if (!isPlainJsonRecord(candidate.nextCursor)) {
+      return {
+        ok: false,
+        category: "malformed",
+        errorCode: "malformed_contract",
+        message: "hasMore=true exige nextCursor objeto serializável não nulo.",
+      };
+    }
+
+    let serialized: string;
+    let roundTripped: unknown;
+    try {
+      serialized = JSON.stringify(candidate.nextCursor);
+      roundTripped = JSON.parse(serialized);
+    } catch {
+      return {
+        ok: false,
+        category: "malformed",
+        errorCode: "malformed_contract",
+        message: "nextCursor não é serializável em JSON.",
+      };
+    }
+
+    if (
+      !serialized ||
+      Buffer.byteLength(serialized, "utf8") > SYNC_MAX_CURSOR_BYTES ||
+      !isPlainJsonRecord(roundTripped) ||
+      Object.keys(roundTripped).length === 0
+    ) {
+      return {
+        ok: false,
+        category: "malformed",
+        errorCode: "malformed_contract",
+        message: "nextCursor vazio ou acima do limite permitido.",
+      };
+    }
+
+    validatedCursor = roundTripped;
+  } else if (
+    candidate.nextCursor !== null &&
+    candidate.nextCursor !== undefined
+  ) {
+    return {
+      ok: false,
+      category: "malformed",
+      errorCode: "malformed_contract",
+      message: "hasMore=false não deve retornar nextCursor preenchido.",
+    };
+  }
+
+  return {
+    ok: true,
+    items: candidate.items as readonly NormalizedJobDraft[],
+    hasMore: candidate.hasMore,
+    nextCursor: validatedCursor,
+    scopeAuthoritative: Boolean(candidate.scopeAuthoritative),
+  };
+}
+
+export type PreparedBatchForCommit =
+  | {
+      ok: false;
+      category: "oversize" | "malformed";
+      errorCode: "payload_oversize" | "malformed_contract";
+      message: string;
+    }
+  | {
+      ok: true;
+      fetchedCount: number;
+      batchRejectedCount: number;
+      totalRejectedCount: number;
+      drafts: ValidatedSyncDraft[];
+      hasMore: boolean;
+      nextCursor: Record<string, unknown> | null;
+      scopeAuthoritative: boolean;
+      terminalRunState: "queued" | "partial" | "succeeded";
+    };
+
+/**
+ * Executa validação do contrato SourceFetchResult + validação por item e aplica
+ * a regra de completude usando o `rejected_count` acumulado de toda a rodada.
+ */
+export function prepareValidatedBatchForCommit(
+  rawFetchResult: unknown,
+  priorRejectedCount: number
+): PreparedBatchForCommit {
+  const contract = validateSourceFetchResult(rawFetchResult);
+  if (!contract.ok) {
+    return contract;
+  }
+
+  const validDrafts: ValidatedSyncDraft[] = [];
+  let batchRejectedCount = 0;
+
+  for (const rawDraft of contract.items) {
+    const checked = sanitizeNormalizedJobDraft(rawDraft);
+    if (checked.valid) {
+      validDrafts.push(checked.draft);
+    } else {
+      batchRejectedCount += 1;
+    }
+  }
+
+  const safePriorRejected = Math.max(0, Math.floor(priorRejectedCount));
+  const totalRejectedCount = safePriorRejected + batchRejectedCount;
+  const effectiveScopeAuthoritative =
+    !contract.hasMore && contract.scopeAuthoritative && totalRejectedCount === 0;
+  const terminalRunState: "queued" | "partial" | "succeeded" = contract.hasMore
+    ? "queued"
+    : totalRejectedCount > 0
+      ? "partial"
+      : "succeeded";
+
+  return {
+    ok: true,
+    fetchedCount: contract.items.length,
+    batchRejectedCount,
+    totalRejectedCount,
+    drafts: validDrafts,
+    hasMore: contract.hasMore,
+    nextCursor: contract.nextCursor,
+    scopeAuthoritative: effectiveScopeAuthoritative,
+    terminalRunState,
   };
 }

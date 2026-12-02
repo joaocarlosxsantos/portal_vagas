@@ -882,4 +882,395 @@ describe("QA07: fila durável, cron diário, refresh after(), retry/breaker, tom
       await brokenSyncPool.end().catch(() => undefined);
     }
   });
+
+  it(
+    "CTO07-01 Cenário 1: 101 itens terminais com vaga existente no índice 101 falham como oversize por 2 rodadas sem truncar nem causar tombstone",
+    async () => {
+      const buildDraft = (extId: string, urlSuffix: string, title: string) => ({
+        externalId: extId,
+        canonicalUrl: `https://example.invalid/jobs/cto07-${urlSuffix}`,
+        title,
+        company: "RadarDev Integrity Co",
+        descriptionText: `Descrição válida para ${title}.`,
+        stackTags: ["typescript"],
+        contractType: "clt" as const,
+        workMode: "remote" as const,
+        seniority: "junior" as const,
+        country: "BR",
+        location: "Remoto",
+        eligibleCountries: ["BR"],
+        salaryMin: null,
+        salaryMax: null,
+        currency: null,
+        salaryPeriod: "unknown" as const,
+        publishedAt: new Date("2026-12-01T12:00:00.000Z"),
+        expiresAt: null,
+        contentHash: "",
+      });
+
+      const key1 = `cto07-over-${randomUUID().slice(0, 8)}`;
+      const src1 = await createSyntheticSource({ key: key1, enabled: true });
+
+      const { runId: baseRun } = await enqueueSourceRunIdempotent(syncPool, src1, "default");
+      const baseLease = await claimNextRunnableSyncLease(syncPool, { runId: baseRun });
+      const baseRes = await executeClaimedBatch(syncPool, baseLease!, {
+        deadlineMs: Date.now() + 15_000,
+        adapterRegistry: createTestAdapterRegistry({
+          [key1]: createFakeSourceAdapter({
+            fetchBatch: async () => ({
+              items: [buildDraft("ext-101", `${key1}-ext-101`, "Vaga Indice 101")],
+              nextCursor: null,
+              hasMore: false,
+              scopeAuthoritative: true,
+            }),
+          }),
+        }),
+      });
+      expect(baseRes.outcome).toBe("succeeded");
+      const baseTs = (
+        await migratorClient.query<{ last_success_at: Date }>(
+          "SELECT last_success_at FROM app.job_sources WHERE id = $1::uuid",
+          [src1]
+        )
+      ).rows[0]!.last_success_at;
+
+      const items101 = [
+        ...Array.from({ length: 100 }, (_, i) =>
+          buildDraft(`ext-fill-${i + 1}`, `${key1}-fill-${i + 1}`, `Vaga Extra ${i + 1}`)
+        ),
+        buildDraft("ext-101", `${key1}-ext-101`, "Vaga Indice 101"),
+      ];
+      expect(items101).toHaveLength(101);
+
+      for (let round = 1; round <= 2; round += 1) {
+        const { runId } = await enqueueSourceRunIdempotent(syncPool, src1, "default");
+        const lease = await claimNextRunnableSyncLease(syncPool, { runId });
+        const batchRes = await executeClaimedBatch(syncPool, lease!, {
+          deadlineMs: Date.now() + 15_000,
+          adapterRegistry: createTestAdapterRegistry({
+            [key1]: createFakeSourceAdapter({
+              fetchBatch: async () => ({
+                items: items101,
+                nextCursor: null,
+                hasMore: false,
+                scopeAuthoritative: true,
+              }),
+            }),
+          }),
+        });
+        expect(batchRes.outcome).toBe("failed");
+        expect(batchRes.errorCode).toBe("payload_oversize");
+      }
+
+      const check = await migratorClient.query<{
+        missed_scans: number;
+        active: boolean;
+        job_active: boolean;
+        last_success_at: Date;
+      }>(
+        `SELECT l.missed_scans, l.active, j.is_active AS job_active, s.last_success_at
+         FROM app.job_source_listings l
+         JOIN app.jobs j ON j.id = l.job_id
+         JOIN app.job_sources s ON s.id = l.source_id
+         WHERE l.source_id = $1::uuid AND l.external_id = 'ext-101'`,
+        [src1]
+      );
+      expect(check.rows[0]?.missed_scans).toBe(0);
+      expect(check.rows[0]?.active).toBe(true);
+      expect(check.rows[0]?.job_active).toBe(true);
+      expect(check.rows[0]?.last_success_at.getTime()).toBe(baseTs.getTime());
+
+      // Garante que nenhum dos 100 itens excedentes foi persistido parcialmente
+      const partialListings = await migratorClient.query<{ total: string }>(
+        `SELECT COUNT(*)::text AS total
+         FROM app.job_source_listings
+         WHERE source_id = $1::uuid AND external_id <> 'ext-101'`,
+        [src1]
+      );
+      expect(Number(partialListings.rows[0]?.total ?? 0)).toBe(0);
+    },
+    45_000
+  );
+
+  it(
+    "CTO07-01 Cenários 2 e 3: hasMore sem cursor (malformed_contract) e draft rejeitado (partial) não geram tombstone nem atualização de frescura por 2 rodadas",
+    async () => {
+      const buildDraft = (extId: string, urlSuffix: string, title: string) => ({
+        externalId: extId,
+        canonicalUrl: `https://example.invalid/jobs/cto07-${urlSuffix}`,
+        title,
+        company: "RadarDev Integrity Co",
+        descriptionText: `Descrição válida para ${title}.`,
+        stackTags: ["typescript"],
+        contractType: "clt" as const,
+        workMode: "remote" as const,
+        seniority: "junior" as const,
+        country: "BR",
+        location: "Remoto",
+        eligibleCountries: ["BR"],
+        salaryMin: null,
+        salaryMax: null,
+        currency: null,
+        salaryPeriod: "unknown" as const,
+        publishedAt: new Date("2026-12-01T12:00:00.000Z"),
+        expiresAt: null,
+        contentHash: "",
+      });
+
+      const seedBaseline = async (sourceId: string, key: string, extId: string, title: string) => {
+        const { runId } = await enqueueSourceRunIdempotent(syncPool, sourceId, "default");
+        const lease = await claimNextRunnableSyncLease(syncPool, { runId });
+        const res = await executeClaimedBatch(syncPool, lease!, {
+          deadlineMs: Date.now() + 15_000,
+          adapterRegistry: createTestAdapterRegistry({
+            [key]: createFakeSourceAdapter({
+              fetchBatch: async () => ({
+                items: [buildDraft(extId, `${key}-${extId}`, title)],
+                nextCursor: null,
+                hasMore: false,
+                scopeAuthoritative: true,
+              }),
+            }),
+          }),
+        });
+        expect(res.outcome).toBe("succeeded");
+        return (
+          await migratorClient.query<{ last_success_at: Date }>(
+            "SELECT last_success_at FROM app.job_sources WHERE id = $1::uuid",
+            [sourceId]
+          )
+        ).rows[0]!.last_success_at;
+      };
+
+      // Cenário 2: hasMore=true com nextCursor=null
+      const key2 = `cto07-cur-${randomUUID().slice(0, 8)}`;
+      const src2 = await createSyntheticSource({ key: key2, enabled: true });
+      const baseTs2 = await seedBaseline(src2, key2, "ext-base-2", "Vaga Cursor Quebrado");
+
+      for (let round = 1; round <= 2; round += 1) {
+        const { runId } = await enqueueSourceRunIdempotent(syncPool, src2, "default");
+        const lease = await claimNextRunnableSyncLease(syncPool, { runId });
+        const batchRes = await executeClaimedBatch(syncPool, lease!, {
+          deadlineMs: Date.now() + 15_000,
+          adapterRegistry: createTestAdapterRegistry({
+            [key2]: createFakeSourceAdapter({
+              fetchBatch: async () => ({
+                items: [buildDraft("ext-new-2", `${key2}-ext-new-2`, "Vaga Não Gravada")],
+                nextCursor: null,
+                hasMore: true,
+                scopeAuthoritative: true,
+              }),
+            }),
+          }),
+        });
+        expect(batchRes.outcome).toBe("failed");
+        expect(batchRes.errorCode).toBe("malformed_contract");
+      }
+
+      const check2 = await migratorClient.query<{
+        missed_scans: number;
+        active: boolean;
+        job_active: boolean;
+        last_success_at: Date;
+      }>(
+        `SELECT l.missed_scans, l.active, j.is_active AS job_active, s.last_success_at
+         FROM app.job_source_listings l
+         JOIN app.jobs j ON j.id = l.job_id
+         JOIN app.job_sources s ON s.id = l.source_id
+         WHERE l.source_id = $1::uuid AND l.external_id = 'ext-base-2'`,
+        [src2]
+      );
+      expect(check2.rows[0]?.missed_scans).toBe(0);
+      expect(check2.rows[0]?.active).toBe(true);
+      expect(check2.rows[0]?.job_active).toBe(true);
+      expect(check2.rows[0]?.last_success_at.getTime()).toBe(baseTs2.getTime());
+
+      const partialMalformed = await migratorClient.query<{ total: string }>(
+        `SELECT COUNT(*)::text AS total
+         FROM app.job_source_listings
+         WHERE source_id = $1::uuid AND external_id = 'ext-new-2'`,
+        [src2]
+      );
+      expect(Number(partialMalformed.rows[0]?.total ?? 0)).toBe(0);
+
+      // Cenário 3: item existente devolvido porém rejeitado na validação de draft
+      const key3 = `cto07-rej-${randomUUID().slice(0, 8)}`;
+      const src3 = await createSyntheticSource({ key: key3, enabled: true });
+      const baseTs3 = await seedBaseline(src3, key3, "ext-base-3", "Vaga Draft Rejeitado");
+
+      for (let round = 1; round <= 2; round += 1) {
+        const { runId } = await enqueueSourceRunIdempotent(syncPool, src3, "default");
+        const lease = await claimNextRunnableSyncLease(syncPool, { runId });
+        const batchRes = await executeClaimedBatch(syncPool, lease!, {
+          deadlineMs: Date.now() + 15_000,
+          adapterRegistry: createTestAdapterRegistry({
+            [key3]: createFakeSourceAdapter({
+              fetchBatch: async () => ({
+                items: [
+                  {
+                    ...buildDraft("ext-base-3", `${key3}-ext-base-3`, "Vaga Draft Rejeitado"),
+                    canonicalUrl: "http://insecure.invalid/job/3",
+                  },
+                ],
+                nextCursor: null,
+                hasMore: false,
+                scopeAuthoritative: true,
+              }),
+            }),
+          }),
+        });
+        expect(batchRes.outcome).toBe("partial");
+        const runRow = await migratorClient.query<{
+          state: string;
+          rejected_count: number;
+        }>("SELECT state, rejected_count FROM app.sync_runs WHERE id = $1::uuid", [
+          runId,
+        ]);
+        expect(runRow.rows[0]).toEqual({ state: "partial", rejected_count: 1 });
+      }
+
+      const check3 = await migratorClient.query<{
+        missed_scans: number;
+        active: boolean;
+        job_active: boolean;
+        last_success_at: Date;
+      }>(
+        `SELECT l.missed_scans, l.active, j.is_active AS job_active, s.last_success_at
+         FROM app.job_source_listings l
+         JOIN app.jobs j ON j.id = l.job_id
+         JOIN app.job_sources s ON s.id = l.source_id
+         WHERE l.source_id = $1::uuid AND l.external_id = 'ext-base-3'`,
+        [src3]
+      );
+      expect(check3.rows[0]?.missed_scans).toBe(0);
+      expect(check3.rows[0]?.active).toBe(true);
+      expect(check3.rows[0]?.job_active).toBe(true);
+      expect(check3.rows[0]?.last_success_at.getTime()).toBe(baseTs3.getTime());
+    },
+    45_000
+  );
+
+  it(
+    "CTO07-01 Cenário 4: rejeição na página 1 impede succeeded/tombstone mesmo quando página 2 terminal volta limpa e autoritativa",
+    async () => {
+      const buildDraft = (extId: string, urlSuffix: string, title: string) => ({
+        externalId: extId,
+        canonicalUrl: `https://example.invalid/jobs/cto07-${urlSuffix}`,
+        title,
+        company: "RadarDev Integrity Co",
+        descriptionText: `Descrição válida para ${title}.`,
+        stackTags: ["typescript"],
+        contractType: "clt" as const,
+        workMode: "remote" as const,
+        seniority: "junior" as const,
+        country: "BR",
+        location: "Remoto",
+        eligibleCountries: ["BR"],
+        salaryMin: null,
+        salaryMax: null,
+        currency: null,
+        salaryPeriod: "unknown" as const,
+        publishedAt: new Date("2026-12-01T12:00:00.000Z"),
+        expiresAt: null,
+        contentHash: "",
+      });
+
+      const key4 = `cto07-pag-${randomUUID().slice(0, 8)}`;
+      const src4 = await createSyntheticSource({ key: key4, enabled: true });
+
+      const { runId: baseRun } = await enqueueSourceRunIdempotent(syncPool, src4, "default");
+      const baseLease = await claimNextRunnableSyncLease(syncPool, { runId: baseRun });
+      const baseRes = await executeClaimedBatch(syncPool, baseLease!, {
+        deadlineMs: Date.now() + 15_000,
+        adapterRegistry: createTestAdapterRegistry({
+          [key4]: createFakeSourceAdapter({
+            fetchBatch: async () => ({
+              items: [buildDraft("ext-absent-4", `${key4}-absent`, "Vaga Ausente Pag 1 Rejeitada")],
+              nextCursor: null,
+              hasMore: false,
+              scopeAuthoritative: true,
+            }),
+          }),
+        }),
+      });
+      expect(baseRes.outcome).toBe("succeeded");
+      const baseTs4 = (
+        await migratorClient.query<{ last_success_at: Date }>(
+          "SELECT last_success_at FROM app.job_sources WHERE id = $1::uuid",
+          [src4]
+        )
+      ).rows[0]!.last_success_at;
+
+      const registry4 = createTestAdapterRegistry({
+        [key4]: createFakeSourceAdapter({
+          fetchBatch: async ({ cursor }) => {
+            if (!cursor) {
+              return {
+                items: [
+                  buildDraft("ext-p1", `${key4}-p1`, "Vaga P1"),
+                  {
+                    ...buildDraft("ext-bad-p1", `${key4}-bad`, "Vaga Rejeitada P1"),
+                    canonicalUrl: "https://127.0.0.1/ssrf-bad",
+                  },
+                ],
+                nextCursor: { page: 2 },
+                hasMore: true,
+                scopeAuthoritative: false,
+              };
+            }
+            return {
+              items: [buildDraft("ext-p2", `${key4}-p2`, "Vaga P2")],
+              nextCursor: null,
+              hasMore: false,
+              scopeAuthoritative: true,
+            };
+          },
+        }),
+      });
+
+      for (let round = 1; round <= 2; round += 1) {
+        const { runId } = await enqueueSourceRunIdempotent(syncPool, src4, "default");
+        const leaseP1 = await claimNextRunnableSyncLease(syncPool, { runId });
+        const resP1 = await executeClaimedBatch(syncPool, leaseP1!, {
+          deadlineMs: Date.now() + 15_000,
+          adapterRegistry: registry4,
+        });
+        expect(resP1.outcome).toBe("continued");
+
+        const leaseP2 = await claimNextRunnableSyncLease(syncPool, { runId });
+        const resP2 = await executeClaimedBatch(syncPool, leaseP2!, {
+          deadlineMs: Date.now() + 15_000,
+          adapterRegistry: registry4,
+        });
+        expect(resP2.outcome).toBe("partial");
+
+        const runRow = await migratorClient.query<{
+          state: string;
+          rejected_count: number;
+        }>("SELECT state, rejected_count FROM app.sync_runs WHERE id = $1::uuid", [
+          runId,
+        ]);
+        expect(runRow.rows[0]).toEqual({ state: "partial", rejected_count: 1 });
+      }
+
+      const check4 = await migratorClient.query<{
+        missed_scans: number;
+        active: boolean;
+        job_active: boolean;
+        last_success_at: Date;
+      }>(
+        `SELECT l.missed_scans, l.active, j.is_active AS job_active, s.last_success_at
+         FROM app.job_source_listings l
+         JOIN app.jobs j ON j.id = l.job_id
+         JOIN app.job_sources s ON s.id = l.source_id
+         WHERE l.source_id = $1::uuid AND l.external_id = 'ext-absent-4'`,
+        [src4]
+      );
+      expect(check4.rows[0]?.missed_scans).toBe(0);
+      expect(check4.rows[0]?.active).toBe(true);
+      expect(check4.rows[0]?.job_active).toBe(true);
+      expect(check4.rows[0]?.last_success_at.getTime()).toBe(baseTs4.getTime());
+    },
+    45_000
+  );
 });
