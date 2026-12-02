@@ -69,6 +69,8 @@ jobs:
           --health-retries=10
     env:
       APP_ENV: test
+      APP_ORIGIN: http://localhost:3000
+      SIGNUP_MODE: open
       DB_MIGRATION_TARGET: test
       DB_SEED_TARGET: test
       DB_CHECK_TARGET: test
@@ -77,6 +79,10 @@ jobs:
       TEST_SYNC_DATABASE_URL: postgres://radardev_test_sync:ci_sync_password@127.0.0.1:5432/radardev_test
       DB_ALLOWED_TEST_TARGETS: '[{"host":"127.0.0.1","port":5432,"database":"radardev_test","username":"ci_migrator"},{"host":"127.0.0.1","port":5432,"database":"radardev_test","username":"radardev_test_app"},{"host":"127.0.0.1","port":5432,"database":"radardev_test","username":"radardev_test_sync"}]'
       DB_PRODUCTION_TARGETS: '[{"host":"prod-placeholder.invalid","port":5432,"database":"neondb","username":"neondb_owner"}]'
+      CRON_SECRET: ci-test-only-cron-secret-value-at-least-32-chars-0001
+      CSRF_SECRET: ci-test-only-csrf-secret-value-at-least-32-chars-0002
+      RATE_LIMIT_HMAC_SECRET: ci-test-only-rate-limit-hmac-secret-32-chars-0003
+      INGEST_HMAC_SECRET: ci-test-only-ingest-hmac-secret-value-32-chars-0004
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
