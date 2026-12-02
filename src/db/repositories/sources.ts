@@ -1,27 +1,16 @@
 import "server-only";
 import { sql } from "drizzle-orm";
-import type { Tier1JobSourceKey } from "@/db/contracts";
 import type { UserTransactionDb } from "@/db/with-user-transaction";
+import {
+  formatJobSourceLabel,
+  SOURCE_LABELS,
+} from "@/lib/client/jobs-format";
 import type {
   SourceFreshnessDto,
   SourceFreshnessState,
 } from "@/services/jobs/dto";
 
-export const SOURCE_LABELS: Record<Tier1JobSourceKey | string, string> = {
-  gupy: "Gupy",
-  jobgether: "Jobgether",
-  freehire: "FreeHire",
-  "github-issues-br": "GitHub Issues BR",
-  inhire: "InHire",
-  remoteok: "RemoteOK",
-  himalayas: "Himalayas",
-  jobicy: "Jobicy",
-  greenhouse: "Greenhouse",
-  lever: "Lever",
-  ashby: "Ashby",
-  geekhunter: "GeekHunter",
-  programathor: "ProgramaThor",
-};
+export { formatJobSourceLabel, SOURCE_LABELS };
 
 interface DbSourceWithNowRow extends Record<string, unknown> {
   db_now_exact: string;
@@ -40,10 +29,6 @@ function toDateOrNull(value: Date | string | null | undefined): Date | null {
   }
   const date = value instanceof Date ? value : new Date(value);
   return Number.isNaN(date.getTime()) ? null : date;
-}
-
-export function formatJobSourceLabel(key: string): string {
-  return SOURCE_LABELS[key] ?? key;
 }
 
 export function deriveSourceFreshnessState(

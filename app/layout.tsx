@@ -7,11 +7,12 @@ import { LogoutButton } from "@/components/logout-button";
 import { ThemeToggle, type ThemePreference } from "@/components/theme-toggle";
 import { getServerOptionalSession } from "@/services/auth/server-session";
 import "./globals.css";
+import "./portal.css";
 
 export const metadata: Metadata = {
   title: "RadarDev — Portal de vagas para desenvolvedores",
   description:
-    "Agregador de vagas para desenvolvedores em modo só links com rastreamento de candidaturas.",
+    "Agregador de vagas para desenvolvedores em modo só links com filtros técnicos e rastreamento pessoal de candidaturas.",
 };
 
 const THEME_COOKIE_NAME = "radardev_theme";
@@ -63,10 +64,22 @@ export default async function RootLayout({
                     <Link href="/vagas" className="nav-link nav-link--secondary">
                       Explorar vagas
                     </Link>
+                    <Link
+                      href="/candidaturas"
+                      className="nav-link nav-link--secondary"
+                    >
+                      Minhas Candidaturas
+                    </Link>
                     <LogoutButton />
                   </>
                 ) : (
                   <>
+                    <Link
+                      href="/#demo-ao-vivo"
+                      className="nav-link nav-link--secondary header-demo-link"
+                    >
+                      Demo ao vivo
+                    </Link>
                     <Link href="/entrar" className="nav-link nav-link--secondary">
                       Entrar
                     </Link>
@@ -82,11 +95,23 @@ export default async function RootLayout({
         </header>
         {children}
         <footer className="site-footer">
-          <div className="container">
+          <div className="container footer-inner">
             <p className="footer-text">
-              RadarDev · Modo só links. Autenticação segura ativa (PR-05);
-              catálogo e conectores externos chegam nas próximas entregas.
+              RadarDev · Modo só links com histórico pessoal isolado. Descrições
+              externas pertencem às fontes originais; confira sempre o domínio
+              oficial antes de enviar seus dados.
             </p>
+            <nav aria-label="Links do rodapé" className="footer-links">
+              <Link href="/#demo-ao-vivo" className="footer-link">
+                Demo ao vivo
+              </Link>
+              <Link href="/vagas" className="footer-link">
+                Explorar vagas
+              </Link>
+              <Link href="/candidaturas" className="footer-link">
+                Minhas Candidaturas
+              </Link>
+            </nav>
           </div>
         </footer>
       </body>
