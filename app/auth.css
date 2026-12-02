@@ -256,7 +256,7 @@
     transform: translateX(var(--shake-distance));
     animation-timing-function: var(--shake-ease);
   }
-  57.14% {
+  50% {
     transform: translateX(calc(var(--shake-distance) * -1));
     animation-timing-function: var(--shake-ease);
   }

@@ -140,4 +140,91 @@ describe("client auth validation and API client", () => {
     }
     expect(rateLimitedFetch).toHaveBeenCalledTimes(2);
   });
+
+  it("trata falhas de logout (503, 403 csrf_invalid esgotado, erro de rede) sem mascarar sucesso e confirma 204", async () => {
+    // 503 Service Unavailable
+    const fetch503 = vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input) === "/api/v1/auth/csrf") {
+        return new Response(
+          JSON.stringify({ csrfToken: "tok-1", expiresAt: "2026-12-01T23:59:00.000Z" }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          error: { code: "service_unavailable", message: "Banco indisponível." },
+          requestId: "req-503",
+        }),
+        { status: 503, headers: { "content-type": "application/json" } }
+      );
+    });
+    const res503 = await createAuthApiClient(
+      fetch503 as unknown as typeof fetch
+    ).logout();
+    expect(res503.ok).toBe(false);
+    if (!res503.ok) {
+      expect(res503.status).toBe(503);
+      expect(res503.message).toMatch(/indisponível/i);
+    }
+
+    // 403 csrf_invalid persistente esgota 1 renovação e retorna falha
+    const fetch403 = vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input) === "/api/v1/auth/csrf") {
+        return new Response(
+          JSON.stringify({ csrfToken: "tok-x", expiresAt: "2026-12-01T23:59:00.000Z" }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          error: { code: "csrf_invalid", message: "CSRF inválido." },
+          requestId: "req-403",
+        }),
+        { status: 403, headers: { "content-type": "application/json" } }
+      );
+    });
+    const res403 = await createAuthApiClient(
+      fetch403 as unknown as typeof fetch
+    ).logout();
+    expect(res403.ok).toBe(false);
+    if (!res403.ok) {
+      expect(res403.status).toBe(403);
+      expect(res403.code).toBe("csrf_invalid");
+    }
+    expect(fetch403).toHaveBeenCalledTimes(4);
+
+    // Erro de rede
+    const fetchNetErr = vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input) === "/api/v1/auth/csrf") {
+        return new Response(
+          JSON.stringify({ csrfToken: "tok-ok", expiresAt: "2026-12-01T23:59:00.000Z" }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      throw new TypeError("Failed to fetch");
+    });
+    const resNet = await createAuthApiClient(
+      fetchNetErr as unknown as typeof fetch
+    ).logout();
+    expect(resNet.ok).toBe(false);
+    if (!resNet.ok) {
+      expect(resNet.status).toBe(0);
+      expect(resNet.code).toBe("network_error");
+    }
+
+    // Sucesso 204
+    const fetch204 = vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input) === "/api/v1/auth/csrf") {
+        return new Response(
+          JSON.stringify({ csrfToken: "tok-ok", expiresAt: "2026-12-01T23:59:00.000Z" }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      return new Response(null, { status: 204 });
+    });
+    const client204 = createAuthApiClient(fetch204 as unknown as typeof fetch);
+    const res204 = await client204.logout();
+    expect(res204).toEqual({ ok: true, status: 204, data: undefined });
+    expect(client204.getCachedCsrfToken()).toBeNull();
+  });
 });

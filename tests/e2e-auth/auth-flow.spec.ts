@@ -6,6 +6,15 @@ import { assertSafeTestTarget } from "@/db/guard";
 // Sem trace/HAR/storageState para não registrar cookies, CSRF ou senhas
 test.use({ trace: "off", screenshot: "off", video: "off" });
 
+const VIEWPORTS = [
+  { width: 1920, height: 1080 },
+  { width: 1440, height: 900 },
+  { width: 1366, height: 768 },
+  { width: 1280, height: 720 },
+  { width: 390, height: 844 },
+  { width: 360, height: 640 },
+] as const;
+
 let migratorClient: Client;
 const createdEmails: string[] = [];
 
@@ -100,25 +109,116 @@ test("fluxo E2E autenticado real em radardev_test: cadastro 202 -> login 200 -> 
   ).toBeVisible();
   await expect(page.getByTestId("vaga-skeleton")).toHaveCount(5);
 
-  // Reload preserva sessão real no servidor
+  // Reload preserva sessão real no servidor sem erros de console/hidratação
   await page.reload();
   await expect(page).toHaveURL("/vagas");
   await expect(page.getByText(email)).toBeVisible();
+  expect(consoleErrors).toEqual([]);
+  expect(pageErrors).toEqual([]);
 
-  // 3. Logout -> 204 -> acesso direto a /vagas exige login novamente
+  const simulatedLogoutErrorsStart = consoleErrors.length;
+
+  // 3a. Falha 503 no logout: mantém /vagas, exibe role="alert" acessível, reabilita botão e não encerra sessão
+  await page.route("**/api/v1/auth/logout", async (route) => {
+    await route.fulfill({
+      status: 503,
+      contentType: "application/json",
+      body: JSON.stringify({
+        error: {
+          code: "service_unavailable",
+          message: "Serviço temporariamente indisponível.",
+        },
+        requestId: "e2e-503",
+      }),
+    });
+  });
+
+  const logoutBtn = page.getByTestId("logout-button").first();
+  await logoutBtn.click();
+  await expect(page).toHaveURL("/vagas");
+  await expect(page.getByTestId("logout-error").first()).toBeVisible();
+  await expect(page.getByTestId("logout-error").first()).toHaveAttribute(
+    "role",
+    "alert"
+  );
+  await expect(page.getByTestId("logout-error").first()).toContainText(
+    /Tente novamente/i
+  );
+  await expect(logoutBtn).toBeEnabled();
+  await page.unroute("**/api/v1/auth/logout");
+
+  // 3b. Falha 403 csrf_invalid após esgotar renovação única: no máx. 2 POSTs, sem navegar, e sem overflow nos 6 viewports Light/Dark
+  let csrf403Attempts = 0;
+  await page.route("**/api/v1/auth/logout", async (route) => {
+    csrf403Attempts += 1;
+    await route.fulfill({
+      status: 403,
+      contentType: "application/json",
+      body: JSON.stringify({
+        error: {
+          code: "csrf_invalid",
+          message: "Token CSRF inválido.",
+        },
+        requestId: "e2e-403",
+      }),
+    });
+  });
+  await logoutBtn.click();
+  await expect(page.getByTestId("logout-error").first()).toContainText(
+    /Tente novamente/i
+  );
+  expect(csrf403Attempts).toBe(2);
+  await expect(page).toHaveURL("/vagas");
+  await expect(logoutBtn).toBeEnabled();
+
+  for (const theme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: theme });
+    for (const vp of VIEWPORTS) {
+      await page.setViewportSize(vp);
+      const overflow = await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth >
+          document.documentElement.clientWidth
+      );
+      expect(overflow).toBe(false);
+    }
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.unroute("**/api/v1/auth/logout");
+
+  // 3c. Erro de rede no logout: mantém /vagas, exibe aviso e permite nova tentativa
+  await page.route("**/api/v1/auth/logout", async (route) => {
+    await route.abort("failed");
+  });
+  await logoutBtn.click();
+  await expect(page.getByTestId("logout-error").first()).toContainText(
+    /Falha de conexão/i
+  );
+  await expect(page).toHaveURL("/vagas");
+  await expect(logoutBtn).toBeEnabled();
+  await page.unroute("**/api/v1/auth/logout");
+
+  // 3d. Nova tentativa bem-sucedida -> 204 real -> revoga sessão no banco e navega para /entrar
   const logoutResponsePromise = page.waitForResponse(
     (res) =>
       res.url().includes("/api/v1/auth/logout") &&
       res.request().method() === "POST"
   );
-  await page.getByTestId("logout-button").first().click();
+  await logoutBtn.click();
   const logoutResponse = await logoutResponsePromise;
   expect(logoutResponse.status()).toBe(204);
   await expect(page).toHaveURL("/entrar", { timeout: 10_000 });
 
+  const sessionCheck = await page.request.get("/api/v1/auth/session");
+  expect(sessionCheck.status()).toBe(401);
+
   await page.goto("/vagas");
   await expect(page).toHaveURL("/entrar?next=/vagas");
 
-  expect(consoleErrors).toEqual([]);
+  const unexpectedPostErrors = consoleErrors
+    .slice(simulatedLogoutErrorsStart)
+    .filter((msg) => !msg.startsWith("Failed to load resource:"));
+  expect(unexpectedPostErrors).toEqual([]);
   expect(pageErrors).toEqual([]);
 });
