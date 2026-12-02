@@ -12,6 +12,11 @@ import {
   X,
 } from "lucide-react";
 import type {
+  ContractType,
+  SeniorityLevel,
+  WorkMode,
+} from "@/db/contracts";
+import type {
   JobDetailDto,
   JobSummaryDto,
   SourceFreshnessDto,
@@ -39,6 +44,30 @@ import {
 import { ModalDialog } from "@/components/ui/modal-dialog";
 
 const SKELETON_IDS = [1, 2, 3, 4, 5] as const;
+
+function formatSearchTimeLabel(asOfIso: string | null): string | null {
+  if (!asOfIso) return null;
+  const parsed = new Date(asOfIso);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return new Intl.DateTimeFormat("pt-BR", {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  }).format(parsed);
+}
+
+type ActiveChipDescriptor =
+  | { id: string; label: string; kind: "q" }
+  | { id: string; label: string; kind: "stack"; value: string }
+  | { id: string; label: string; kind: "workMode"; value: WorkMode }
+  | { id: string; label: string; kind: "seniority"; value: SeniorityLevel }
+  | { id: string; label: string; kind: "contract"; value: ContractType }
+  | { id: string; label: string; kind: "country" }
+  | { id: string; label: string; kind: "location" }
+  | { id: string; label: string; kind: "salary" }
+  | { id: string; label: string; kind: "source"; value: string }
+  | { id: string; label: string; kind: "postedRange" }
+  | { id: string; label: string; kind: "hideApplied" };
 
 interface JobsExplorerProps {
   userName: string;
@@ -84,10 +113,12 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
   const [detailJob, setDetailJob] = useState<JobDetailDto | null>(null);
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const [searchNonce, setSearchNonce] = useState(0);
+  const [completedSearchCount, setCompletedSearchCount] = useState(0);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const requestSeqRef = useRef(0);
+  const hasLoadedOnceRef = useRef(false);
+  const mountedRef = useRef(true);
   const activeGenerationRef = useRef<SearchGenerationBaseParams | null>(null);
 
   const showToast = useCallback((message: string) => {
@@ -137,15 +168,21 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
       mode: "replace" | "append",
       result: Awaited<ReturnType<typeof jobsApiClient.searchJobs>>
     ) => {
-      if (seq !== requestSeqRef.current) {
+      if (!mountedRef.current || seq !== requestSeqRef.current) {
         return;
       }
 
+      hasLoadedOnceRef.current = true;
       setInitialLoading(false);
       setRefreshing(false);
       setLoadingMore(false);
 
       if (!result.ok) {
+        if (mode === "replace") {
+          setItems([]);
+          setNextCursor(null);
+          setHasMore(false);
+        }
         setErrorState({ status: result.status, message: result.message });
         return;
       }
@@ -158,22 +195,55 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
       setItems((prev) =>
         mode === "append" ? [...prev, ...result.data.items] : result.data.items
       );
+      setCompletedSearchCount((c) => c + 1);
     },
     []
   );
 
-  const updateFilters = useCallback(
+  const startReplaceSearch = useCallback(
     (
-      updater:
-        | JobsFilterUiState
-        | ((prev: JobsFilterUiState) => JobsFilterUiState)
+      nextQuery: string,
+      nextSort: "newest" | "relevance" | "salary_desc",
+      nextFilters: JobsFilterUiState
     ) => {
+      const seq = ++requestSeqRef.current;
+      if (!hasLoadedOnceRef.current) {
+        setInitialLoading(true);
+      } else {
+        setRefreshing(true);
+      }
+      setLoadingMore(false);
       setNextCursor(null);
       setHasMore(false);
-      setFilters(updater);
+      setErrorState(null);
+
+      const generationParams = createSearchGenerationParams(
+        nextQuery,
+        nextSort,
+        nextFilters,
+        20
+      );
+      activeGenerationRef.current = generationParams;
+      void jobsApiClient.searchJobs(generationParams).then((result) => {
+        applySearchResult(seq, "replace", result);
+      });
     },
-    []
+    [applySearchResult]
   );
+
+  const updateFilters = useCallback(
+    (nextFilters: JobsFilterUiState) => {
+      setFilters(nextFilters);
+      startReplaceSearch(appliedQuery, sort, nextFilters);
+    },
+    [appliedQuery, sort, startReplaceSearch]
+  );
+
+  const clearQuerySearch = useCallback(() => {
+    setQueryInput("");
+    setAppliedQuery("");
+    startReplaceSearch("", sort, filters);
+  }, [sort, filters, startReplaceSearch]);
 
   const loadJobs = useCallback(
     (mode: "replace" | "append", cursorOverride?: string | null) => {
@@ -196,48 +266,28 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
         return;
       }
 
-      const seq = ++requestSeqRef.current;
-      if (items.length === 0) {
-        setInitialLoading(true);
-      } else {
-        setRefreshing(true);
-      }
-      setNextCursor(null);
-      setHasMore(false);
-      setErrorState(null);
-
-      const generationParams = createSearchGenerationParams(
-        appliedQuery,
-        sort,
-        filters,
-        20
-      );
-      activeGenerationRef.current = generationParams;
-      void jobsApiClient.searchJobs(generationParams).then((result) => {
-        applySearchResult(seq, "replace", result);
-      });
+      startReplaceSearch(appliedQuery, sort, filters);
     },
-    [appliedQuery, sort, filters, items.length, applySearchResult]
+    [appliedQuery, sort, filters, applySearchResult, startReplaceSearch]
   );
 
   useEffect(() => {
-    let cancelled = false;
+    mountedRef.current = true;
     const seq = ++requestSeqRef.current;
     const generationParams = createSearchGenerationParams(
-      appliedQuery,
-      sort,
-      filters,
+      "",
+      "newest",
+      EMPTY_FILTERS_STATE,
       20
     );
     activeGenerationRef.current = generationParams;
     void jobsApiClient.searchJobs(generationParams).then((result) => {
-      if (cancelled) return;
       applySearchResult(seq, "replace", result);
     });
     return () => {
-      cancelled = true;
+      mountedRef.current = false;
     };
-  }, [appliedQuery, sort, filters, searchNonce, applySearchResult]);
+  }, [applySearchResult]);
 
   const availableSourceKeys = useMemo(() => {
     const keys = new Set<string>();
@@ -248,125 +298,155 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
   }, [sourceFreshness]);
 
   const activeChips = useMemo(() => {
-    const chips: Array<{ id: string; label: string; remove: () => void }> = [];
+    const chips: ActiveChipDescriptor[] = [];
 
     if (appliedQuery.trim()) {
       chips.push({
         id: "q",
         label: `Busca: ${appliedQuery.trim()}`,
-        remove: () => {
-          setNextCursor(null);
-          setHasMore(false);
-          setQueryInput("");
-          setAppliedQuery("");
-        },
+        kind: "q",
       });
     }
     for (const tag of filters.stack) {
       chips.push({
         id: `stack-${tag}`,
         label: `Stack: ${tag}`,
-        remove: () =>
-          updateFilters((f) => ({
-            ...f,
-            stack: f.stack.filter((x) => x !== tag),
-          })),
+        kind: "stack",
+        value: tag,
       });
     }
     for (const wm of filters.workMode) {
       chips.push({
         id: `wm-${wm}`,
         label: formatWorkModeLabel(wm),
-        remove: () =>
-          updateFilters((f) => ({
-            ...f,
-            workMode: f.workMode.filter((x) => x !== wm),
-          })),
+        kind: "workMode",
+        value: wm,
       });
     }
     for (const sen of filters.seniority) {
       chips.push({
         id: `sen-${sen}`,
         label: formatSeniorityLabel(sen),
-        remove: () =>
-          updateFilters((f) => ({
-            ...f,
-            seniority: f.seniority.filter((x) => x !== sen),
-          })),
+        kind: "seniority",
+        value: sen,
       });
     }
     for (const c of filters.contract) {
       chips.push({
         id: `contract-${c}`,
         label: formatContractLabel(c),
-        remove: () =>
-          updateFilters((f) => ({
-            ...f,
-            contract: f.contract.filter((x) => x !== c),
-          })),
+        kind: "contract",
+        value: c,
       });
     }
     if (filters.country) {
       chips.push({
         id: "country",
         label: `País: ${filters.country}`,
-        remove: () => updateFilters((f) => ({ ...f, country: "" })),
+        kind: "country",
       });
     }
     if (filters.location.trim()) {
       chips.push({
         id: "location",
         label: `Local: ${filters.location.trim()}`,
-        remove: () => updateFilters((f) => ({ ...f, location: "" })),
+        kind: "location",
       });
     }
     if (filters.salaryMin || filters.salaryMax || filters.hasSalary) {
       chips.push({
         id: "salary",
         label: filters.hasSalary ? "Com salário" : "Faixa salarial",
-        remove: () =>
-          updateFilters((f) => ({
-            ...f,
-            salaryMin: "",
-            salaryMax: "",
-            hasSalary: false,
-          })),
+        kind: "salary",
       });
     }
     for (const src of filters.source) {
       chips.push({
         id: `src-${src}`,
         label: `Portal: ${src}`,
-        remove: () =>
-          updateFilters((f) => ({
-            ...f,
-            source: f.source.filter((x) => x !== src),
-          })),
+        kind: "source",
+        value: src,
       });
     }
     if (filters.postedRange) {
       chips.push({
         id: "posted",
         label: `Período: ${filters.postedRange}`,
-        remove: () => updateFilters((f) => ({ ...f, postedRange: "" })),
+        kind: "postedRange",
       });
     }
     if (filters.hideApplied) {
       chips.push({
         id: "hideApplied",
         label: "Ocultar candidatadas/arquivadas",
-        remove: () => updateFilters((f) => ({ ...f, hideApplied: false })),
+        kind: "hideApplied",
       });
     }
     return chips;
-  }, [appliedQuery, filters, updateFilters]);
+  }, [appliedQuery, filters]);
+
+  function removeChip(chip: ActiveChipDescriptor) {
+    switch (chip.kind) {
+      case "q":
+        clearQuerySearch();
+        return;
+      case "stack":
+        updateFilters({
+          ...filters,
+          stack: filters.stack.filter((x) => x !== chip.value),
+        });
+        return;
+      case "workMode":
+        updateFilters({
+          ...filters,
+          workMode: filters.workMode.filter((x) => x !== chip.value),
+        });
+        return;
+      case "seniority":
+        updateFilters({
+          ...filters,
+          seniority: filters.seniority.filter((x) => x !== chip.value),
+        });
+        return;
+      case "contract":
+        updateFilters({
+          ...filters,
+          contract: filters.contract.filter((x) => x !== chip.value),
+        });
+        return;
+      case "country":
+        updateFilters({ ...filters, country: "" });
+        return;
+      case "location":
+        updateFilters({ ...filters, location: "" });
+        return;
+      case "salary":
+        updateFilters({
+          ...filters,
+          salaryMin: "",
+          salaryMax: "",
+          hasSalary: false,
+        });
+        return;
+      case "source":
+        updateFilters({
+          ...filters,
+          source: filters.source.filter((x) => x !== chip.value),
+        });
+        return;
+      case "postedRange":
+        updateFilters({ ...filters, postedRange: "" });
+        return;
+      case "hideApplied":
+        updateFilters({ ...filters, hideApplied: false });
+    }
+  }
 
   function clearAllFilters() {
-    setNextCursor(null);
-    setHasMore(false);
     setQueryInput("");
     setAppliedQuery("");
     setFilters(EMPTY_FILTERS_STATE);
+    startReplaceSearch("", sort, EMPTY_FILTERS_STATE);
   }
 
   function updateItemMyAction(
@@ -473,9 +553,21 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
     setDetailJob(result.data.job);
   }
 
+  const isSearching = initialLoading || refreshing;
+  const allSourcesNeverSynced = useMemo(
+    () =>
+      sourceFreshness.length > 0 &&
+      sourceFreshness.every((s) => s.lastSuccessAt === null),
+    [sourceFreshness]
+  );
+  const lastUpdatedTime = useMemo(() => formatSearchTimeLabel(asOf), [asOf]);
+
   const freshnessSummaryText = useMemo(() => {
     if (sourceFreshness.length === 0) {
-      return "Frescor de fontes carregado pelo catálogo";
+      return "Status das fontes carregado pelo catálogo";
+    }
+    if (allSourcesNeverSynced) {
+      return `${sourceFreshness.length} fontes configuradas · aguardando primeira sincronização.`;
     }
     const freshCount = sourceFreshness.filter((s) => s.state === "fresh").length;
     const staleCount = sourceFreshness.filter((s) => s.state === "stale").length;
@@ -484,8 +576,8 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
     )
       .slice(0, 2)
       .join(", ");
-    return `${sourceFreshness.length} fontes (${freshCount} atualizadas, ${staleCount} desatualizadas · ${statesSample}). Atualização automática entra no PR-07.`;
-  }, [sourceFreshness]);
+    return `${sourceFreshness.length} fontes (${freshCount} atualizadas, ${staleCount} pendentes · ${statesSample}).`;
+  }, [sourceFreshness, allSourcesNeverSynced]);
 
   const referenceNowMs = useMemo(
     () => (asOf ? Date.parse(asOf) : undefined),
@@ -524,24 +616,27 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
               availableSourceKeys={availableSourceKeys}
               onChange={updateFilters}
               onClearAll={clearAllFilters}
+              isSearching={isSearching}
+              resultsCount={items.length}
+              hasMore={hasMore}
+              completedSearchCount={completedSearchCount}
+              lastUpdatedTime={lastUpdatedTime}
+              errorMessage={errorState?.message ?? null}
+              announceStatus={false}
             />
           </aside>
 
           <section
             className="vagas-results-col"
             aria-label="Pesquisa e resultados de vagas"
+            aria-busy={isSearching}
           >
             <form
               className="search-form-row"
               onSubmit={(e) => {
                 e.preventDefault();
-                setNextCursor(null);
-                setHasMore(false);
-                if (queryInput === appliedQuery) {
-                  setSearchNonce((n) => n + 1);
-                } else {
-                  setAppliedQuery(queryInput);
-                }
+                setAppliedQuery(queryInput);
+                startReplaceSearch(queryInput, sort, filters);
               }}
             >
               <div className="search-input-wrap">
@@ -569,12 +664,7 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
                   <button
                     type="button"
                     className="search-clear-btn"
-                    onClick={() => {
-                      setNextCursor(null);
-                      setHasMore(false);
-                      setQueryInput("");
-                      setAppliedQuery("");
-                    }}
+                    onClick={clearQuerySearch}
                     aria-label="Limpar busca"
                   >
                     <X size={15} strokeWidth={2} aria-hidden="true" />
@@ -582,8 +672,12 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
                 ) : null}
               </div>
 
-              <button type="submit" className="portal-btn portal-btn--primary">
-                Buscar
+              <button
+                type="submit"
+                className="portal-btn portal-btn--primary"
+                data-testid="jobs-search-submit"
+              >
+                {isSearching ? "Buscando..." : "Buscar"}
               </button>
             </form>
 
@@ -600,14 +694,56 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
                 />
                 <span>Filtros ({activeChips.length})</span>
               </button>
+              {refreshing ? (
+                <span
+                  className="vagas-mobile-busy"
+                  data-testid="mobile-bar-searching"
+                >
+                  Buscando...
+                </span>
+              ) : null}
             </div>
 
             <div className="results-toolbar">
               <div className="results-meta">
-                <span className="results-count" aria-live="polite">
-                  {initialLoading
-                    ? "Carregando catálogo..."
-                    : `${items.length} ${items.length === 1 ? "vaga exibida" : "vagas exibidas"}${hasMore ? "+" : ""}`}
+                <span className="results-count">
+                  {initialLoading ? (
+                    "Carregando catálogo..."
+                  ) : refreshing ? (
+                    <span
+                      className="results-searching-inline"
+                      data-testid="results-searching"
+                    >
+                      <progress
+                        aria-label="Buscando vagas"
+                        className="portal-progress-inline"
+                      />
+                      <span>Buscando...</span>
+                    </span>
+                  ) : errorState ? (
+                    items.length > 0 ? (
+                      `${items.length} ${items.length === 1 ? "vaga exibida" : "vagas exibidas"} (atualização falhou)`
+                    ) : (
+                      "Não foi possível atualizar o catálogo"
+                    )
+                  ) : (
+                    `${items.length} ${items.length === 1 ? "vaga exibida" : "vagas exibidas"}${hasMore ? "+" : ""}`
+                  )}
+                </span>
+                <span
+                  className={
+                    !isSearching && !errorState && completedSearchCount > 0
+                      ? "results-status"
+                      : "results-status visually-hidden"
+                  }
+                  role={mobileFiltersOpen ? undefined : "status"}
+                  aria-live={mobileFiltersOpen ? undefined : "polite"}
+                  data-testid="results-status"
+                  data-search-seq={completedSearchCount}
+                >
+                  {!isSearching && !errorState && completedSearchCount > 0
+                    ? `Busca concluída${lastUpdatedTime ? ` às ${lastUpdatedTime}` : ""} · ${items.length} ${items.length === 1 ? "vaga" : "vagas"}${hasMore ? "+" : ""}`
+                    : ""}
                 </span>
                 <span className="results-freshness">{freshnessSummaryText}</span>
               </div>
@@ -621,11 +757,12 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
                   className="portal-select"
                   value={sort}
                   onChange={(e) => {
-                    setNextCursor(null);
-                    setHasMore(false);
-                    setSort(
-                      e.target.value as "newest" | "relevance" | "salary_desc"
-                    );
+                    const nextSort = e.target.value as
+                      | "newest"
+                      | "relevance"
+                      | "salary_desc";
+                    setSort(nextSort);
+                    startReplaceSearch(appliedQuery, nextSort, filters);
                   }}
                 >
                   <option value="newest">Mais recentes</option>
@@ -645,7 +782,7 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
                     key={chip.id}
                     type="button"
                     className="active-chip-btn"
-                    onClick={chip.remove}
+                    onClick={() => removeChip(chip)}
                     aria-label={`Remover filtro ${chip.label}`}
                   >
                     <span>{chip.label}</span>
@@ -707,15 +844,29 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
                   </div>
                 ))}
               </div>
-            ) : items.length === 0 ? (
-              <div className="empty-state-panel">
-                <h2 className="empty-state-title">
-                  Nenhuma vaga encontrada para esses filtros
-                </h2>
-                <p className="empty-state-text">
-                  Ajuste os critérios de tecnologia, modalidade ou período para
-                  ver mais oportunidades.
-                </p>
+            ) : (errorState || refreshing) && items.length === 0 ? null : items.length === 0 ? (
+              <div className="empty-state-panel" data-testid="empty-state-panel">
+                {allSourcesNeverSynced ? (
+                  <>
+                    <h2 className="empty-state-title">
+                      Catálogo aguardando primeira sincronização
+                    </h2>
+                    <p className="empty-state-text">
+                      As fontes ainda não tiveram uma sincronização. Aguarde a
+                      primeira atualização do catálogo.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <h2 className="empty-state-title">
+                      Nenhuma vaga encontrada para esses filtros
+                    </h2>
+                    <p className="empty-state-text">
+                      Ajuste os critérios de tecnologia, modalidade ou período
+                      para ver mais oportunidades.
+                    </p>
+                  </>
+                )}
                 {activeChips.length > 0 ? (
                   <button
                     type="button"
@@ -900,6 +1051,13 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
           availableSourceKeys={availableSourceKeys}
           onChange={updateFilters}
           onClearAll={clearAllFilters}
+          isSearching={isSearching}
+          resultsCount={items.length}
+          hasMore={hasMore}
+          completedSearchCount={completedSearchCount}
+          lastUpdatedTime={lastUpdatedTime}
+          errorMessage={errorState?.message ?? null}
+          announceStatus={mobileFiltersOpen}
         />
       </ModalDialog>
 

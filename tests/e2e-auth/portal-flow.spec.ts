@@ -431,3 +431,571 @@ test("paginação Carregar mais mantém posted_after idêntico ao avançar reló
     }
   }
 });
+
+test("desktop 1280x720 e 1440x900: feedback Buscando..., proteção contra resposta atrasada, estados vazios e erros 500/401", async ({
+  page,
+}) => {
+  test.setTimeout(45_000);
+  const consoleErrors: string[] = [];
+  const pageErrors: string[] = [];
+  let allowIntentionalHttpErrors = false;
+  page.on("console", (msg) => {
+    if (msg.type() === "error") {
+      if (
+        allowIntentionalHttpErrors &&
+        msg.text().includes("Failed to load resource")
+      ) {
+        return;
+      }
+      consoleErrors.push(msg.text());
+    }
+  });
+  page.on("pageerror", (error) => {
+    pageErrors.push(error.message);
+  });
+
+  await page.setViewportSize({ width: 1280, height: 720 });
+
+  const email = `e2e-fb-desk-${randomUUID()}@radardev.test`;
+  createdEmails.push(email);
+  const password = "Senha!Forte#PortalFeedback2026";
+
+  await page.goto("/cadastro");
+  await page.getByLabel(/Nome completo/).fill("Dev Feedback Desktop");
+  await page.getByLabel(/E-mail/).fill(email);
+  await page.getByLabel(/^Senha/).fill(password);
+  const regPromise = page.waitForResponse(
+    (res) => res.url().includes("/api/v1/auth/register") && res.status() === 202
+  );
+  await page.getByRole("button", { name: "Criar conta" }).click();
+  await regPromise;
+
+  await page.goto("/entrar");
+  await page.getByLabel(/E-mail/).fill(email);
+  await page.getByLabel(/^Senha/).fill(password);
+  const loginPromise = page.waitForResponse(
+    (res) => res.url().includes("/api/v1/auth/login") && res.status() === 200
+  );
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await loginPromise;
+
+  await expect(page).toHaveURL("/vagas", { timeout: 10_000 });
+  await expect(page.getByTestId("job-card").first()).toBeVisible({
+    timeout: 10_000,
+  });
+
+  // Confirma aviso automático e ausência de termos internos de implementação
+  await expect(page.locator(".vagas-sidebar")).toContainText(
+    "Filtros aplicados automaticamente"
+  );
+  await expect(page.locator("body")).not.toContainText("PR-07");
+
+  const overflow1280 = await page.evaluate(
+    () =>
+      document.documentElement.scrollWidth >
+      document.documentElement.clientWidth
+  );
+  expect(overflow1280).toBe(false);
+
+  // Intercepta /api/v1/jobs para controlar latência, ordem de resolução e erros sem tocar produção
+  type DeferredRoute = {
+    url: URL;
+    fulfill: (options: {
+      status: number;
+      body: Record<string, unknown>;
+    }) => Promise<void>;
+  };
+  const pendingRoutes: DeferredRoute[] = [];
+  const nextPendingRoute = async (expectedCount: number) => {
+    await expect
+      .poll(() => pendingRoutes.length, { timeout: 5_000 })
+      .toBeGreaterThanOrEqual(expectedCount);
+    return pendingRoutes[expectedCount - 1]!;
+  };
+
+  await page.route("**/api/v1/jobs?*", async (route) => {
+    const url = new URL(route.request().url());
+    await new Promise<void>((resolve) => {
+      pendingRoutes.push({
+        url,
+        fulfill: async ({ status, body }) => {
+          await route.fulfill({
+            status,
+            contentType: "application/json",
+            body: JSON.stringify(body),
+          });
+          resolve();
+        },
+      });
+    });
+  });
+
+  // 1) Dispara filtro lateral "Remoto" e segura resposta 1
+  await page
+    .locator(".vagas-sidebar")
+    .getByLabel("Remoto", { exact: true })
+    .check();
+
+  const req1 = await nextPendingRoute(1);
+  expect(req1.url.searchParams.getAll("work_mode")).toEqual(["remote"]);
+
+  const resultsSection = page.getByLabel("Pesquisa e resultados de vagas");
+  await expect(resultsSection).toHaveAttribute("aria-busy", "true");
+  await expect(page.getByTestId("jobs-search-submit")).toHaveText(
+    "Buscando..."
+  );
+  await expect(page.getByTestId("results-searching")).toHaveText(/Buscando/);
+  await expect(page.getByTestId("desktop-filter-searching")).toHaveText(
+    /Buscando/
+  );
+
+  // 2) Enquanto resposta 1 ainda está pendente, dispara busca textual "Rust" (resposta 2)
+  await page
+    .getByLabel("Buscar por cargo, tecnologia ou empresa")
+    .fill("Rust");
+  await page.getByTestId("jobs-search-submit").click();
+
+  const req2 = await nextPendingRoute(2);
+  expect(req2.url.searchParams.get("q")).toBe("Rust");
+  expect(req2.url.searchParams.getAll("work_mode")).toEqual(["remote"]);
+
+  // 3) Resposta antiga (req1) chega atrasada: NÃO pode desligar Buscando... nem sobrescrever estado
+  await req1.fulfill({
+    status: 200,
+    body: {
+      items: [
+        {
+          id: "00000000-0000-4000-8000-000000000999",
+          title: "Vaga Antiga Descartada",
+          company: "Stale Co",
+          stackTags: ["go"],
+          contractType: "clt",
+          workMode: "remote",
+          seniority: "senior",
+          location: "Remoto",
+          country: "BR",
+          eligibleCountries: ["BR"],
+          salary: null,
+          publishedAt: "2026-12-01T10:00:00.000Z",
+          expiresAt: null,
+          isActive: true,
+          source: { id: "s1", key: "gupy", label: "Gupy" },
+          externalHost: "example.invalid",
+          attribution: [],
+          myAction: null,
+        },
+      ],
+      nextCursor: null,
+      hasMore: false,
+      asOf: "2026-12-02T15:00:00.000Z",
+      sourceFreshness: [
+        {
+          sourceId: "s1",
+          key: "gupy",
+          lastSuccessAt: "2026-12-02T14:50:00.000Z",
+          expiresAt: null,
+          state: "fresh",
+          canRequestRefresh: false,
+        },
+      ],
+    },
+  });
+
+  await expect(resultsSection).toHaveAttribute("aria-busy", "true");
+  await expect(page.getByTestId("jobs-search-submit")).toHaveText(
+    "Buscando..."
+  );
+  await expect(page.getByText("Vaga Antiga Descartada")).toHaveCount(0);
+
+  // 4) Resposta mais recente (req2) conclui vazia com todas as fontes nunca sincronizadas
+  await req2.fulfill({
+    status: 200,
+    body: {
+      items: [],
+      nextCursor: null,
+      hasMore: false,
+      asOf: "2026-12-02T15:00:01.000Z",
+      sourceFreshness: [
+        {
+          sourceId: "s1",
+          key: "gupy",
+          lastSuccessAt: null,
+          expiresAt: null,
+          state: "stale",
+          canRequestRefresh: true,
+        },
+      ],
+    },
+  });
+
+  await expect(resultsSection).toHaveAttribute("aria-busy", "false");
+  await expect(page.getByTestId("jobs-search-submit")).toHaveText("Buscar");
+  const statusEl = page.getByTestId("results-status");
+  await expect(statusEl).toHaveAttribute("role", "status");
+  await expect(statusEl).toHaveAttribute("aria-live", "polite");
+  await expect(statusEl).toContainText("Busca concluída");
+  const seqAfter2 = await statusEl.getAttribute("data-search-seq");
+  expect(Number(seqAfter2)).toBeGreaterThanOrEqual(2);
+
+  await expect(page.getByTestId("empty-state-panel")).toContainText(
+    "As fontes ainda não tiveram uma sincronização. Aguarde a primeira atualização do catálogo."
+  );
+
+  // 5) Repetir a mesma busca ("Rust") via teclado (Enter) ainda gera GET, mostra Buscando... e atualiza confirmação mesmo retornando 0
+  await page.getByTestId("jobs-search-submit").focus();
+  await page.keyboard.press("Enter");
+  const req3 = await nextPendingRoute(3);
+  expect(req3.url.searchParams.get("q")).toBe("Rust");
+  await expect(page.getByTestId("jobs-search-submit")).toHaveText(
+    "Buscando..."
+  );
+
+  await req3.fulfill({
+    status: 200,
+    body: {
+      items: [],
+      nextCursor: null,
+      hasMore: false,
+      asOf: "2026-12-02T15:00:05.000Z",
+      sourceFreshness: [
+        {
+          sourceId: "s1",
+          key: "gupy",
+          lastSuccessAt: "2026-12-02T14:55:00.000Z",
+          expiresAt: null,
+          state: "fresh",
+          canRequestRefresh: false,
+        },
+      ],
+    },
+  });
+
+  await expect(page.getByTestId("jobs-search-submit")).toHaveText("Buscar");
+  const seqAfter3 = await statusEl.getAttribute("data-search-seq");
+  expect(Number(seqAfter3)).toBe(Number(seqAfter2) + 1);
+  await expect(page.getByTestId("empty-state-panel")).toContainText(
+    "Nenhuma vaga encontrada para esses filtros"
+  );
+
+  // 6) Erro 500 encerra Buscando... e exibe alerta sem mostrar estado vazio como sucesso
+  allowIntentionalHttpErrors = true;
+  await page.getByTestId("jobs-search-submit").click();
+  const req4 = await nextPendingRoute(4);
+  await expect(page.getByTestId("jobs-search-submit")).toHaveText(
+    "Buscando..."
+  );
+
+  await req4.fulfill({
+    status: 500,
+    body: {
+      error: {
+        code: "internal_error",
+        message: "Falha simulada no catálogo.",
+      },
+    },
+  });
+
+  await expect(resultsSection).toHaveAttribute("aria-busy", "false");
+  await expect(page.getByTestId("jobs-search-submit")).toHaveText("Buscar");
+  await expect(page.getByRole("alert").first()).toContainText(
+    "Serviço temporariamente indisponível."
+  );
+  await expect(page.getByTestId("empty-state-panel")).toHaveCount(0);
+
+  // 7) Tentar novamente com erro 401 oferece "Entrar novamente" e encerra indicador
+  await page.getByRole("button", { name: "Tentar novamente" }).click();
+  const req5 = await nextPendingRoute(5);
+  await expect(page.getByTestId("jobs-search-submit")).toHaveText(
+    "Buscando..."
+  );
+  await req5.fulfill({
+    status: 401,
+    body: {
+      error: {
+        code: "unauthorized",
+        message: "Sessão expirada simulada.",
+      },
+    },
+  });
+
+  await expect(resultsSection).toHaveAttribute("aria-busy", "false");
+  await expect(page.getByRole("alert").first()).toContainText(
+    "Sessão expirada simulada."
+  );
+  await expect(
+    page.getByRole("link", { name: "Entrar novamente" })
+  ).toHaveAttribute("href", "/entrar?next=/vagas");
+  await expect(page.getByTestId("empty-state-panel")).toHaveCount(0);
+
+  // Os demais erros HTTP também encerram a busca sem anunciar sucesso vazio.
+  for (const status of [400, 403, 503]) {
+    const expectedCount = pendingRoutes.length + 1;
+    await page.getByTestId("jobs-search-submit").click();
+    const request = await nextPendingRoute(expectedCount);
+    await request.fulfill({
+      status,
+      body: { error: { code: "simulated_error", message: `Falha simulada ${status}.` } },
+    });
+    await expect(resultsSection).toHaveAttribute("aria-busy", "false");
+    await expect(page.getByRole("alert").first()).toContainText(
+      status >= 500 ? "Serviço temporariamente indisponível." : `Falha simulada ${status}.`
+    );
+    await expect(statusEl).toBeEmpty();
+    await expect(page.getByTestId("empty-state-panel")).toHaveCount(0);
+  }
+
+  // 8) Limpar filtros pela sidebar em 1440x900 restaura catálogo sem overflow horizontal
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.locator(".vagas-sidebar").getByRole("button", { name: "Limpar filtros" }).click();
+  const req6 = await nextPendingRoute(9);
+  expect(req6.url.searchParams.get("q")).toBeNull();
+  expect(req6.url.searchParams.getAll("work_mode")).toEqual([]);
+  await req6.fulfill({
+    status: 200,
+    body: {
+      items: [],
+      nextCursor: null,
+      hasMore: false,
+      asOf: "2026-12-02T15:00:10.000Z",
+      sourceFreshness: [],
+    },
+  });
+
+  const overflow1440 = await page.evaluate(
+    () =>
+      document.documentElement.scrollWidth >
+      document.documentElement.clientWidth
+  );
+  expect(overflow1440).toBe(false);
+
+  // Ordenação usa a mesma busca; uma falha de rede oferece recuperação.
+  const sortRequestCount = pendingRoutes.length + 1;
+  await page.getByLabel("Ordenar:").selectOption("salary_desc");
+  const sortRequest = await nextPendingRoute(sortRequestCount);
+  expect(sortRequest.url.searchParams.get("sort")).toBe("salary_desc");
+  await expect(page.getByTestId("empty-state-panel")).toHaveCount(0);
+  await sortRequest.fulfill({ status: 200, body: {
+    items: [], nextCursor: null, hasMore: false,
+    asOf: "2026-12-02T15:00:11.000Z", sourceFreshness: [],
+  } });
+  await expect(statusEl).toContainText("Busca concluída");
+  await page.unroute("**/api/v1/jobs?*");
+  await page.route("**/api/v1/jobs?*", (route) => route.abort("failed"));
+  await page.getByTestId("jobs-search-submit").click();
+  await expect(resultsSection).toHaveAttribute("aria-busy", "false");
+  await expect(page.getByRole("alert").first()).toContainText("Falha de conexão");
+  await expect(page.getByRole("button", { name: "Tentar novamente" })).toBeVisible();
+  await expect(page.getByTestId("empty-state-panel")).toHaveCount(0);
+
+  // A resposta retida até o timeout termina o indicador pelo mesmo caminho.
+  await page.unroute("**/api/v1/jobs?*");
+  await page.route("**/api/v1/jobs?*", () => {});
+  const timeoutRequest = page.waitForRequest("**/api/v1/jobs?*");
+  await page.getByRole("button", { name: "Tentar novamente" }).click();
+  await timeoutRequest;
+  await expect(resultsSection).toHaveAttribute("aria-busy", "true");
+  await expect(page.getByRole("alert").first()).toContainText(
+    "A consulta demorou mais que o esperado. Tente novamente.", { timeout: 15_000 }
+  );
+  await expect(resultsSection).toHaveAttribute("aria-busy", "false");
+  await expect(statusEl).toBeEmpty();
+  await expect(page.getByTestId("empty-state-panel")).toHaveCount(0);
+  expect(consoleErrors).toEqual([]);
+  expect(pageErrors).toEqual([]);
+});
+
+test("mobile 390x844 e 360x640: drawer exibe status da busca, Ver resultados fecha drawer e Limpar funciona em drawer e chips", async ({
+  page,
+}) => {
+  const consoleErrors: string[] = [];
+  const pageErrors: string[] = [];
+  page.on("console", (msg) => {
+    if (msg.type() === "error") {
+      consoleErrors.push(msg.text());
+    }
+  });
+  page.on("pageerror", (error) => {
+    pageErrors.push(error.message);
+  });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  const email = `e2e-fb-mob-${randomUUID()}@radardev.test`;
+  createdEmails.push(email);
+  const password = "Senha!Forte#PortalMobile2026";
+
+  await page.goto("/cadastro");
+  await page.getByLabel(/Nome completo/).fill("Dev Feedback Mobile");
+  await page.getByLabel(/E-mail/).fill(email);
+  await page.getByLabel(/^Senha/).fill(password);
+  const regPromise = page.waitForResponse(
+    (res) => res.url().includes("/api/v1/auth/register") && res.status() === 202
+  );
+  await page.getByRole("button", { name: "Criar conta" }).click();
+  await regPromise;
+
+  await page.goto("/entrar");
+  await page.getByLabel(/E-mail/).fill(email);
+  await page.getByLabel(/^Senha/).fill(password);
+  const loginPromise = page.waitForResponse(
+    (res) => res.url().includes("/api/v1/auth/login") && res.status() === 200
+  );
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await loginPromise;
+
+  await expect(page).toHaveURL("/vagas", { timeout: 10_000 });
+  await expect(page.getByTestId("job-card").first()).toBeVisible({
+    timeout: 10_000,
+  });
+
+  type DeferredRoute = {
+    url: URL;
+    fulfill: (body: Record<string, unknown>) => Promise<void>;
+  };
+  const pendingRoutes: DeferredRoute[] = [];
+  const nextPendingRoute = async (expectedCount: number) => {
+    await expect
+      .poll(() => pendingRoutes.length, { timeout: 5_000 })
+      .toBeGreaterThanOrEqual(expectedCount);
+    return pendingRoutes[expectedCount - 1]!;
+  };
+
+  await page.route("**/api/v1/jobs?*", async (route) => {
+    const url = new URL(route.request().url());
+    await new Promise<void>((resolve) => {
+      pendingRoutes.push({
+        url,
+        fulfill: async (body) => {
+          await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify(body),
+          });
+          resolve();
+        },
+      });
+    });
+  });
+
+  // Abre drawer mobile, altera filtro e confirma feedback Buscando... dentro do próprio drawer
+  await page.getByRole("button", { name: /Filtros \(0\)/ }).click();
+  const drawer = page.locator("dialog.portal-dialog--drawer[open]");
+  await expect(drawer).toBeVisible();
+  await expect(drawer).toContainText("Filtros aplicados automaticamente");
+
+  await drawer.getByLabel("Remoto", { exact: true }).check();
+  const req1 = await nextPendingRoute(1);
+  expect(req1.url.searchParams.getAll("work_mode")).toEqual(["remote"]);
+  await expect(drawer.getByTestId("mobile-filter-searching")).toContainText(
+    "Buscando..."
+  );
+  await expect(drawer.getByTestId("mobile-filter-searching")).toBeInViewport();
+
+  // Clicar Ver resultados enquanto ainda busca fecha o drawer e mostra a busca atual na coluna
+  await drawer.getByRole("button", { name: "Ver resultados" }).click();
+  await expect(drawer).toBeHidden();
+  await expect(page.getByTestId("mobile-bar-searching")).toHaveText(
+    "Buscando..."
+  );
+  await expect(page.getByTestId("results-searching")).toContainText(
+    "Buscando..."
+  );
+
+  await req1.fulfill({
+    items: [],
+    nextCursor: null,
+    hasMore: false,
+    asOf: "2026-12-02T15:01:00.000Z",
+    sourceFreshness: [
+      {
+        sourceId: "s1",
+        key: "gupy",
+        lastSuccessAt: "2026-12-02T14:55:00.000Z",
+        expiresAt: null,
+        state: "fresh",
+        canRequestRefresh: false,
+      },
+    ],
+  });
+
+  await expect(page.getByTestId("results-status")).toContainText(
+    "Busca concluída"
+  );
+
+  // Reabrir drawer e limpar pelo botão Limpar filtros do drawer
+  await page.getByRole("button", { name: /Filtros \(1\)/ }).click();
+  await expect(drawer).toBeVisible();
+  await drawer.getByRole("button", { name: "Limpar filtros" }).click();
+  const req2 = await nextPendingRoute(2);
+  expect(req2.url.searchParams.getAll("work_mode")).toEqual([]);
+  await req2.fulfill({
+    items: [],
+    nextCursor: null,
+    hasMore: false,
+    asOf: "2026-12-02T15:01:05.000Z",
+    sourceFreshness: [],
+  });
+  await expect(drawer.getByTestId("mobile-filter-status")).toContainText(
+    "Busca concluída"
+  );
+
+  // Ativa "Híbrido", fecha drawer e limpa pela barra de chips em 360x640
+  await drawer.getByLabel("Híbrido", { exact: true }).check();
+  const req3 = await nextPendingRoute(3);
+  expect(req3.url.searchParams.getAll("work_mode")).toEqual(["hybrid"]);
+  await req3.fulfill({
+    items: [],
+    nextCursor: null,
+    hasMore: false,
+    asOf: "2026-12-02T15:01:10.000Z",
+    sourceFreshness: [],
+  });
+  await drawer.getByRole("button", { name: "Ver resultados" }).click();
+  await expect(drawer).toBeHidden();
+
+  await page.setViewportSize({ width: 360, height: 640 });
+  const overflow360 = await page.evaluate(
+    () =>
+      document.documentElement.scrollWidth >
+      document.documentElement.clientWidth
+  );
+  expect(overflow360).toBe(false);
+
+  await page
+    .locator(".active-chips-bar")
+    .getByRole("button", { name: "Limpar filtros" })
+    .click();
+  const req4 = await nextPendingRoute(4);
+  expect(req4.url.searchParams.getAll("work_mode")).toEqual([]);
+  await req4.fulfill({
+    items: [],
+    nextCursor: null,
+    hasMore: false,
+    asOf: "2026-12-02T15:01:15.000Z",
+    sourceFreshness: [],
+  });
+  await expect(page.locator(".active-chips-bar")).toHaveCount(0);
+
+  // Repete a interação no drawer menor e remove um chip individual pelo teclado.
+  await page.getByRole("button", { name: /Filtros \(0\)/ }).click();
+  await drawer.getByLabel("Remoto", { exact: true }).check();
+  const req5 = await nextPendingRoute(5);
+  expect(req5.url.searchParams.getAll("work_mode")).toEqual(["remote"]);
+  await expect(drawer.getByTestId("mobile-filter-searching")).toBeVisible();
+  await expect(drawer.getByTestId("mobile-filter-searching")).toBeInViewport();
+  await req5.fulfill({ items: [], nextCursor: null, hasMore: false,
+    asOf: "2026-12-02T15:01:20.000Z", sourceFreshness: [] });
+  await expect(drawer.getByTestId("mobile-filter-status")).toHaveAttribute("role", "status");
+  await expect(drawer.getByTestId("mobile-filter-status")).toBeVisible();
+  await drawer.getByRole("button", { name: "Ver resultados" }).click();
+  await page.getByRole("button", { name: "Remover filtro Remoto" }).focus();
+  await page.keyboard.press("Enter");
+  const req6 = await nextPendingRoute(6);
+  expect(req6.url.searchParams.getAll("work_mode")).toEqual([]);
+  await req6.fulfill({ items: [], nextCursor: null, hasMore: false,
+    asOf: "2026-12-02T15:01:25.000Z", sourceFreshness: [] });
+  await expect(page.locator(".active-chips-bar")).toHaveCount(0);
+
+  expect(consoleErrors).toEqual([]);
+  expect(pageErrors).toEqual([]);
+});
