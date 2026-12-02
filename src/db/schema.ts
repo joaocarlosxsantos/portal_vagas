@@ -281,6 +281,12 @@ export const jobSourceListings = appSchema.table(
       .references(() => jobSources.id, { onDelete: "restrict" }),
     externalId: text("external_id").notNull(),
     canonicalUrl: text("canonical_url").notNull(),
+    applicationUrl: text("application_url"),
+    attributionText: varchar("attribution_text", { length: 120 }),
+    attributionUrl: text("attribution_url"),
+    linkRelPolicy: varchar("link_rel_policy", { length: 32 })
+      .notNull()
+      .default("noopener_noreferrer"),
     lastSeenAt: timestamp("last_seen_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -302,6 +308,18 @@ export const jobSourceListings = appSchema.table(
     check(
       "job_source_listings_url_https",
       sql`${table.canonicalUrl} ~ '^https://[^\\s]+$'`
+    ),
+    check(
+      "job_source_listings_application_url_https",
+      sql`${table.applicationUrl} IS NULL OR ${table.applicationUrl} ~ '^https://[^\\s]+$'`
+    ),
+    check(
+      "job_source_listings_attribution_url_https",
+      sql`${table.attributionUrl} IS NULL OR ${table.attributionUrl} ~ '^https://[^\\s]+$'`
+    ),
+    check(
+      "job_source_listings_rel_policy_chk",
+      sql`${table.linkRelPolicy} IN ('noopener_noreferrer', 'noopener_noreferrer_nofollow')`
     ),
   ]
 );

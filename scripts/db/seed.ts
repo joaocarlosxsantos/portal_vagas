@@ -128,12 +128,20 @@ async function main(): Promise<void> {
             sourceId: job.primarySourceId,
             externalId: job.externalId,
             canonicalUrl: job.canonicalUrl,
+            applicationUrl: job.canonicalUrl,
+            attributionText: `Publicado originalmente via ${job.primarySourceId}`,
+            attributionUrl: null,
+            linkRelPolicy: "noopener_noreferrer",
             active: job.isActive,
           })
           .onConflictDoUpdate({
             target: [jobSourceListings.sourceId, jobSourceListings.externalId],
             set: {
               canonicalUrl: sql`excluded.canonical_url`,
+              applicationUrl: sql`excluded.application_url`,
+              attributionText: sql`excluded.attribution_text`,
+              attributionUrl: sql`excluded.attribution_url`,
+              linkRelPolicy: sql`excluded.link_rel_policy`,
               active: sql`excluded.active`,
             },
           });
