@@ -8,10 +8,36 @@ export const CURSOR_VERSION = 1 as const;
 export const CURSOR_TTL_MS = 15 * 60 * 1000;
 const CURSOR_KEY_NAMESPACE = "radardev:cursor:v1";
 
+// Accepts PostgreSQL timestamptz UTC strings up to 6 microsecond digits (never truncated to ms).
+export const PG_UTC_TIMESTAMP_REGEX =
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$/;
+
+export const pgUtcTimestampSchema = z
+  .string()
+  .regex(PG_UTC_TIMESTAMP_REGEX, "Timestamp UTC inválido.")
+  .refine((value) => {
+    const [datePart, timePart] = value.split("T");
+    const [year, month, day] = datePart.split("-").map(Number);
+    const [hms] = timePart.slice(0, -1).split(".");
+    const [hour, minute, second] = hms.split(":").map(Number);
+    const parsed = new Date(
+      Date.UTC(year, month - 1, day, hour, minute, second, 0)
+    );
+    return (
+      !Number.isNaN(parsed.getTime()) &&
+      parsed.getUTCFullYear() === year &&
+      parsed.getUTCMonth() === month - 1 &&
+      parsed.getUTCDate() === day &&
+      parsed.getUTCHours() === hour &&
+      parsed.getUTCMinutes() === minute &&
+      parsed.getUTCSeconds() === second
+    );
+  }, "Data UTC inválida no cursor.");
+
 const newestLastSchema = z
   .object({
     kind: z.literal("newest"),
-    publishedAt: z.string().datetime().nullable(),
+    publishedAt: pgUtcTimestampSchema.nullable(),
     id: z.string().uuid(),
   })
   .strict();
@@ -20,7 +46,7 @@ const relevanceLastSchema = z
   .object({
     kind: z.literal("relevance"),
     rank: z.string().regex(/^\d+\.\d{8}$/),
-    publishedAt: z.string().datetime().nullable(),
+    publishedAt: pgUtcTimestampSchema.nullable(),
     id: z.string().uuid(),
   })
   .strict();
@@ -29,7 +55,7 @@ const salaryDescLastSchema = z
   .object({
     kind: z.literal("salary_desc"),
     salaryMin: z.string().regex(/^\d+(?:\.\d{2})?$/).nullable(),
-    publishedAt: z.string().datetime().nullable(),
+    publishedAt: pgUtcTimestampSchema.nullable(),
     id: z.string().uuid(),
   })
   .strict();
@@ -37,7 +63,7 @@ const salaryDescLastSchema = z
 const actionsLastSchema = z
   .object({
     kind: z.literal("actions_default"),
-    statusUpdatedAt: z.string().datetime(),
+    statusUpdatedAt: pgUtcTimestampSchema,
     jobId: z.string().uuid(),
   })
   .strict();
@@ -58,7 +84,7 @@ const cursorPayloadSchema = z
     userId: z.string().uuid(),
     filterHash: z.string().regex(/^[0-9a-f]{64}$/),
     sort: z.enum(["newest", "relevance", "salary_desc", "actions_default"]),
-    asOf: z.string().datetime(),
+    asOf: pgUtcTimestampSchema,
     last: cursorLastSchema,
     expiresAt: z.string().datetime(),
   })

@@ -17,8 +17,6 @@ import {
 import type { JobSearchResponseDto } from "@/services/jobs/dto";
 import { parseJobsSearchQuery } from "@/services/jobs/schemas";
 
-const STALE_SOURCE_HIDE_DAYS = 7;
-
 export interface JobsRouteOptions {
   pool?: Pool;
   env?: NodeJS.ProcessEnv;
@@ -59,7 +57,7 @@ export async function handleSearchJobsRequest(
   const decodedCursor: CursorPayload | null = filters.cursor
     ? preVerifyCursorToken(filters.cursor, { env })
     : null;
-  const cursorAsOf = decodedCursor ? new Date(decodedCursor.asOf) : null;
+  const cursorAsOfExact = decodedCursor ? decodedCursor.asOf : null;
 
   const payload = await withAuthenticatedTransaction<JobSearchResponseDto>(
     request,
@@ -73,10 +71,11 @@ export async function handleSearchJobsRequest(
         });
       }
 
-      const freshnessResult = await listSourceFreshnessWithDbNow(tx, cursorAsOf);
-      const asOf = freshnessResult.asOf;
-      const staleCutoffMs =
-        asOf.getTime() - STALE_SOURCE_HIDE_DAYS * 24 * 60 * 60 * 1000;
+      const freshnessResult = await listSourceFreshnessWithDbNow(
+        tx,
+        cursorAsOfExact
+      );
+      const asOfExact = freshnessResult.asOfExact;
 
       const sourceFilterSet =
         filters.sources.length > 0 ? new Set(filters.sources) : null;
@@ -85,16 +84,14 @@ export async function handleSearchJobsRequest(
           if (sourceFilterSet && !sourceFilterSet.has(s.key)) {
             return false;
           }
-          return (
-            s.lastSuccessAt === null || s.lastSuccessAt.getTime() >= staleCutoffMs
-          );
+          return s.withinStaleWindow;
         })
         .map((s) => s.sourceId);
 
       const searchResult = await searchCatalogJobs(tx, {
         userId: context.userId,
         filters,
-        asOf,
+        asOfExact,
         cursorLast: decodedCursor ? decodedCursor.last : null,
         eligibleSourceIds,
       });
@@ -107,7 +104,7 @@ export async function handleSearchJobsRequest(
                 userId: context.userId,
                 filterHash,
                 sort: filters.effectiveSort,
-                asOf: asOf.toISOString(),
+                asOf: asOfExact,
                 last: searchResult.lastCursorTuple,
               },
               { env }
@@ -118,7 +115,7 @@ export async function handleSearchJobsRequest(
         items: searchResult.items,
         nextCursor,
         hasMore: searchResult.hasMore,
-        asOf: asOf.toISOString(),
+        asOf: asOfExact,
         sourceFreshness: freshnessResult.sourceFreshness,
       };
     },

@@ -49,8 +49,7 @@ function buildNewestKeysetCondition(publishedAt: string | null, id: string): SQL
 
 function buildSearchWhereConditions(input: {
   filters: NormalizedJobsSearchFilters;
-  asOfIso: string;
-  staleCutoffIso: string;
+  asOfExact: string;
   eligibleSourceIds?: readonly string[];
   tsQueryExpr: SQL | null;
   rankExpr: SQL | null;
@@ -58,8 +57,7 @@ function buildSearchWhereConditions(input: {
 }): SQL[] {
   const {
     filters,
-    asOfIso,
-    staleCutoffIso,
+    asOfExact,
     eligibleSourceIds,
     tsQueryExpr,
     rankExpr,
@@ -67,9 +65,9 @@ function buildSearchWhereConditions(input: {
   } = input;
   const conditions: SQL[] = [
     sql`j.is_active = true`,
-    sql`(j.expires_at IS NULL OR j.expires_at > ${asOfIso}::timestamptz)`,
-    sql`j.first_seen_at <= ${asOfIso}::timestamptz`,
-    sql`j.updated_at <= ${asOfIso}::timestamptz`,
+    sql`(j.expires_at IS NULL OR j.expires_at > ${asOfExact}::timestamptz)`,
+    sql`j.first_seen_at <= ${asOfExact}::timestamptz`,
+    sql`j.updated_at <= ${asOfExact}::timestamptz`,
   ];
 
   // Active listing check via EXISTS prevents duplicate rows across multi-source listings
@@ -97,7 +95,7 @@ function buildSearchWhereConditions(input: {
         WHERE ls.job_id = j.id
           AND ls.active = true
           AND ss.key IN (${sourceFilterList})
-          AND (ss.last_success_at IS NULL OR ss.last_success_at >= ${staleCutoffIso}::timestamptz)
+          AND (ss.last_success_at IS NULL OR ss.last_success_at >= (${asOfExact}::timestamptz - make_interval(days => ${STALE_SOURCE_HIDE_DAYS})))
       )
     `);
   } else {
@@ -108,7 +106,7 @@ function buildSearchWhereConditions(input: {
         INNER JOIN app.job_sources ss ON ss.id = ls.source_id
         WHERE ls.job_id = j.id
           AND ls.active = true
-          AND (ss.last_success_at IS NULL OR ss.last_success_at >= ${staleCutoffIso}::timestamptz)
+          AND (ss.last_success_at IS NULL OR ss.last_success_at >= (${asOfExact}::timestamptz - make_interval(days => ${STALE_SOURCE_HIDE_DAYS})))
       )
     `);
   }
@@ -248,12 +246,12 @@ export async function searchCatalogJobs(
   input: {
     userId: string;
     filters: NormalizedJobsSearchFilters;
-    asOf: Date;
+    asOfExact: string;
     cursorLast: CursorLastTuple | null;
     eligibleSourceIds?: readonly string[];
   }
 ): Promise<SearchJobsRepoResult> {
-  const { userId, filters, asOf, cursorLast, eligibleSourceIds } = input;
+  const { userId, filters, asOfExact, cursorLast, eligibleSourceIds } = input;
 
   if (eligibleSourceIds && eligibleSourceIds.length === 0) {
     return {
@@ -264,10 +262,7 @@ export async function searchCatalogJobs(
     };
   }
 
-  const asOfIso = asOf.toISOString();
-  const staleCutoffIso = new Date(
-    asOf.getTime() - STALE_SOURCE_HIDE_DAYS * 24 * 60 * 60 * 1000
-  ).toISOString();
+  const asOfDate = new Date(asOfExact);
 
   const tsQueryExpr = filters.textQuery
     ? sql`(websearch_to_tsquery('portuguese', ${filters.textQuery}) || websearch_to_tsquery('simple', ${filters.textQuery}))`
@@ -279,8 +274,7 @@ export async function searchCatalogJobs(
 
   const conditions = buildSearchWhereConditions({
     filters,
-    asOfIso,
-    staleCutoffIso,
+    asOfExact,
     eligibleSourceIds,
     tsQueryExpr,
     rankExpr,
@@ -317,8 +311,7 @@ export async function searchCatalogJobs(
 
   const fetchLimit = filters.limit + 1;
 
-  // Materialize up to limit+1 ranked candidate IDs first so LATERAL listing resolution,
-  // source lookup and user_job_actions run only on the final page rows instead of all matches.
+  // Preserve full 6-digit microsecond UTC string on published_at_exact for lossless cursor keyset predicates.
   const result = await tx.execute<JobCatalogDbRow>(sql`
     WITH ranked_ids AS MATERIALIZED (
       SELECT
@@ -348,6 +341,7 @@ export async function searchCatalogJobs(
       j.currency,
       j.salary_period,
       j.published_at,
+      to_char(r.published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS published_at_exact,
       j.expires_at,
       j.is_active,
       ps.id AS source_id,
@@ -381,32 +375,33 @@ export async function searchCatalogJobs(
     : result.rows;
 
   const items = pageRows.map(
-    (row) => mapJobRowToSummaryDto(row, asOf).summary
+    (row) => mapJobRowToSummaryDto(row, asOfDate).summary
   );
 
   let lastCursorTuple: CursorLastTuple | null = null;
   if (hasMore && pageRows.length > 0) {
     const lastRow = pageRows[pageRows.length - 1];
     const lastDto = items[items.length - 1];
+    const exactPublishedAt = lastRow.published_at_exact ?? null;
 
     if (filters.effectiveSort === "relevance") {
       lastCursorTuple = {
         kind: "relevance",
         rank: lastRow.relevance_rank ?? "0.00000000",
-        publishedAt: lastDto.publishedAt,
+        publishedAt: exactPublishedAt,
         id: lastDto.id,
       };
     } else if (filters.effectiveSort === "salary_desc") {
       lastCursorTuple = {
         kind: "salary_desc",
         salaryMin: lastRow.salary_min,
-        publishedAt: lastDto.publishedAt,
+        publishedAt: exactPublishedAt,
         id: lastDto.id,
       };
     } else {
       lastCursorTuple = {
         kind: "newest",
-        publishedAt: lastDto.publishedAt,
+        publishedAt: exactPublishedAt,
         id: lastDto.id,
       };
     }

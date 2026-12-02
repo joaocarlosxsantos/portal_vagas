@@ -24,13 +24,14 @@ export const SOURCE_LABELS: Record<Tier1JobSourceKey | string, string> = {
 };
 
 interface DbSourceWithNowRow extends Record<string, unknown> {
-  db_now: Date | string;
+  db_now_exact: string;
   id: string | null;
   key: string | null;
   enabled: boolean | null;
   ttl_seconds: number | null;
   last_success_at: Date | string | null;
   lock_until: Date | string | null;
+  within_stale_window: boolean | null;
 }
 
 function toDateOrNull(value: Date | string | null | undefined): Date | null {
@@ -78,50 +79,63 @@ export function deriveSourceFreshnessState(
   return { state: "stale", expiresAt };
 }
 
-export async function getDatabaseNow(tx: UserTransactionDb): Promise<Date> {
-  const result = await tx.execute<{ db_now: Date | string }>(
-    sql`SELECT now()::timestamptz AS db_now`
-  );
-  const raw = result.rows[0]?.db_now;
-  return toDateOrNull(raw) ?? new Date();
+export async function getDatabaseNowExact(
+  tx: UserTransactionDb
+): Promise<string> {
+  const result = await tx.execute<{ db_now_exact: string }>(sql`
+    SELECT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS db_now_exact
+  `);
+  return result.rows[0]?.db_now_exact ?? new Date().toISOString();
 }
 
 export async function listSourceFreshnessWithDbNow(
   tx: UserTransactionDb,
-  overrideAsOf?: Date | null
+  overrideAsOfExact?: string | null
 ): Promise<{
-  dbNow: Date;
   asOf: Date;
+  asOfExact: string;
   sourceFreshness: SourceFreshnessDto[];
   rows: Array<{
     sourceId: string;
     key: string;
-    lastSuccessAt: Date | null;
+    withinStaleWindow: boolean;
   }>;
 }> {
+  const refTimestampSql = overrideAsOfExact
+    ? sql`${overrideAsOfExact}::timestamptz`
+    : sql`now()::timestamptz`;
+
   const result = await tx.execute<DbSourceWithNowRow>(sql`
-    WITH ts AS (SELECT now()::timestamptz AS db_now)
+    WITH ts AS (
+      SELECT
+        ${refTimestampSql} AS ref_ts,
+        to_char((${refTimestampSql}) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS db_now_exact
+    )
     SELECT
-      ts.db_now,
+      ts.db_now_exact,
       s.id,
       s.key,
       s.enabled,
       s.ttl_seconds,
       s.last_success_at,
-      s.lock_until
+      s.lock_until,
+      (s.last_success_at IS NULL OR s.last_success_at >= ts.ref_ts - interval '7 days') AS within_stale_window
     FROM ts
     LEFT JOIN app.job_sources s ON true
     ORDER BY s.key ASC, s.scope_key ASC, s.tenant ASC
   `);
 
-  const dbNow = toDateOrNull(result.rows[0]?.db_now) ?? new Date();
-  const asOf = overrideAsOf ?? dbNow;
+  const asOfExact =
+    overrideAsOfExact ??
+    result.rows[0]?.db_now_exact ??
+    new Date().toISOString();
+  const asOf = new Date(asOfExact);
 
   const sourceFreshness: SourceFreshnessDto[] = [];
   const rows: Array<{
     sourceId: string;
     key: string;
-    lastSuccessAt: Date | null;
+    withinStaleWindow: boolean;
   }> = [];
 
   for (const row of result.rows) {
@@ -144,7 +158,7 @@ export async function listSourceFreshnessWithDbNow(
     rows.push({
       sourceId: row.id,
       key: row.key,
-      lastSuccessAt,
+      withinStaleWindow: Boolean(row.within_stale_window),
     });
 
     sourceFreshness.push({
@@ -159,8 +173,8 @@ export async function listSourceFreshnessWithDbNow(
   }
 
   return {
-    dbNow,
     asOf,
+    asOfExact,
     sourceFreshness,
     rows,
   };
@@ -168,8 +182,8 @@ export async function listSourceFreshnessWithDbNow(
 
 export async function listSourceFreshness(
   tx: UserTransactionDb,
-  asOf: Date
+  asOfExact: string
 ): Promise<SourceFreshnessDto[]> {
-  const { sourceFreshness } = await listSourceFreshnessWithDbNow(tx, asOf);
+  const { sourceFreshness } = await listSourceFreshnessWithDbNow(tx, asOfExact);
   return sourceFreshness;
 }

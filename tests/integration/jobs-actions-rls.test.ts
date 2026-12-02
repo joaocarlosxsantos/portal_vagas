@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { Client, Pool } from "pg";
 import { closeDbPools } from "@/db/client";
 import { assertSafeTestTarget } from "@/db/guard";
+import { withUserTransaction } from "@/db/with-user-transaction";
 import { withAuthRoute } from "@/lib/http/error-response";
 import { handleLoginRequest } from "@/services/auth/login";
 import { handleRegisterRequest } from "@/services/auth/register";
@@ -546,5 +547,194 @@ describe("QA06: ações pessoais com RLS, CSRF e integridade de links", () => {
       )
     );
     expect(extraUserIdRes.status).toBe(400);
+  });
+
+  it("pagina /me/job-actions sem omissões/duplicatas com status_updated_at em microssegundos, now() e isolamento A/B", async () => {
+    const userA = await createSessionWithCsrf("act-us-a");
+    const userB = await createSessionWithCsrf("act-us-b");
+
+    const userARes = await migratorClient.query<{ id: string }>(
+      "SELECT id FROM app.users WHERE email_normalized = $1",
+      [userA.email]
+    );
+    const userAId = userARes.rows[0].id;
+
+    const job900a = await seedJob({ title: "Micros Action 900a" });
+    const job900b = await seedJob({ title: "Micros Action 900b" });
+    const job456a = await seedJob({ title: "Micros Action 456a" });
+    const job456b = await seedJob({ title: "Micros Action 456b" });
+    const job100 = await seedJob({ title: "Micros Action 100" });
+    const jobNow = await seedJob({ title: "Micros Action Real Now" });
+
+    for (const jid of [job900a, job900b, job456a, job456b, job100]) {
+      const res = await withAuthRoute(() =>
+        handlePutSavedJobRequest(
+          new Request(`http://localhost:3000/api/v1/me/jobs/${jid}/saved`, {
+            method: "PUT",
+            headers: {
+              origin: "http://localhost:3000",
+              "content-type": "application/json",
+              "x-csrf-token": userA.csrfToken,
+              cookie: userA.cookieHeader,
+            },
+            body: JSON.stringify({ saved: true }),
+          }),
+          jid,
+          { pool: appPool, env: testEnv }
+        )
+      );
+      expect(res.status).toBe(200);
+    }
+
+    // Grava o último via now() de transação real (será o mais recente no topo)
+    const realNowRes = await withAuthRoute(() =>
+      handlePatchJobStatusRequest(
+        new Request(`http://localhost:3000/api/v1/me/jobs/${jobNow}/status`, {
+          method: "PATCH",
+          headers: {
+            origin: "http://localhost:3000",
+            "content-type": "application/json",
+            "x-csrf-token": userA.csrfToken,
+            cookie: userA.cookieHeader,
+          },
+          body: JSON.stringify({ status: "applied" }),
+        }),
+        jobNow,
+        { pool: appPool, env: testEnv }
+      )
+    );
+    expect(realNowRes.status).toBe(200);
+
+    // Ajusta status_updated_at para frações no mesmo milissegundo sob RLS de A
+    await withUserTransaction(
+      { userId: userAId, sessionId: randomUUID(), expiresAt: new Date(Date.now() + 60_000) },
+      async (tx) => {
+        await tx.execute(
+          `UPDATE app.user_job_actions SET status_updated_at = '2026-12-02T05:00:00.123900Z'::timestamptz WHERE user_id = '${userAId}'::uuid AND job_id IN ('${job900a}'::uuid, '${job900b}'::uuid)`
+        );
+        await tx.execute(
+          `UPDATE app.user_job_actions SET status_updated_at = '2026-12-02T05:00:00.123456Z'::timestamptz WHERE user_id = '${userAId}'::uuid AND job_id IN ('${job456a}'::uuid, '${job456b}'::uuid)`
+        );
+        await tx.execute(
+          `UPDATE app.user_job_actions SET status_updated_at = '2026-12-02T05:00:00.123100Z'::timestamptz WHERE user_id = '${userAId}'::uuid AND job_id = '${job100}'::uuid`
+        );
+      },
+      { pool: appPool }
+    );
+
+    const expectedOrder = [
+      jobNow,
+      ...[job900a, job900b].sort((a, b) => b.localeCompare(a)),
+      ...[job456a, job456b].sort((a, b) => b.localeCompare(a)),
+      job100,
+    ];
+
+    async function collectActionPages(limit: number): Promise<{ ids: string[]; cursors: string[] }> {
+      const ids: string[] = [];
+      const cursors: string[] = [];
+      let cursor: string | null = null;
+      let firstAsOf: string | null = null;
+
+      do {
+        const cursorQuery = cursor ? `&cursor=${encodeURIComponent(cursor)}` : "";
+        const res = await withAuthRoute(() =>
+          handleListUserJobActionsRequest(
+            new Request(
+              `http://localhost:3000/api/v1/me/job-actions?limit=${limit}${cursorQuery}`,
+              { headers: { cookie: userA.cookieHeader } }
+            ),
+            { pool: appPool, env: testEnv }
+          )
+        );
+        expect(res.status).toBe(200);
+        const body = (await res.json()) as UserJobActionsResponseDto;
+        expect(body.asOf).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/);
+        if (!firstAsOf) firstAsOf = body.asOf;
+        else expect(body.asOf).toBe(firstAsOf);
+
+        ids.push(...body.items.map((i) => i.id));
+        if (body.nextCursor) cursors.push(body.nextCursor);
+        cursor = body.nextCursor;
+      } while (cursor);
+
+      return { ids, cursors };
+    }
+
+    const resLimit1 = await collectActionPages(1);
+    expect(resLimit1.ids).toEqual(expectedOrder);
+
+    const resLimit2 = await collectActionPages(2);
+    expect(resLimit2.ids).toEqual(expectedOrder);
+
+    // Isolamento A/B + replay de cursor de A por B retorna 409
+    const bList = await withAuthRoute(() =>
+      handleListUserJobActionsRequest(
+        new Request("http://localhost:3000/api/v1/me/job-actions", {
+          headers: { cookie: userB.cookieHeader },
+        }),
+        { pool: appPool, env: testEnv }
+      )
+    );
+    expect(((await bList.json()) as UserJobActionsResponseDto).items).toHaveLength(0);
+
+    const replayByB = await withAuthRoute(() =>
+      handleListUserJobActionsRequest(
+        new Request(
+          `http://localhost:3000/api/v1/me/job-actions?limit=2&cursor=${encodeURIComponent(resLimit2.cursors[0]!)}`,
+          { headers: { cookie: userB.cookieHeader } }
+        ),
+        { pool: appPool, env: testEnv }
+      )
+    );
+    expect(replayByB.status).toBe(409);
+
+    // Atualização concorrente após asOf da página 1 não gera duplicata na travessia
+    const p1Res = await withAuthRoute(() =>
+      handleListUserJobActionsRequest(
+        new Request("http://localhost:3000/api/v1/me/job-actions?limit=2", {
+          headers: { cookie: userA.cookieHeader },
+        }),
+        { pool: appPool, env: testEnv }
+      )
+    );
+    const p1Body = (await p1Res.json()) as UserJobActionsResponseDto;
+    expect(p1Body.items.map((x) => x.id)).toEqual(expectedOrder.slice(0, 2));
+
+    // Atualiza job100 via API (updated_at > p1Body.asOf); página 2+ não deve duplicar nem deslocar
+    await withAuthRoute(() =>
+      handlePatchJobStatusRequest(
+        new Request(`http://localhost:3000/api/v1/me/jobs/${job100}/status`, {
+          method: "PATCH",
+          headers: {
+            origin: "http://localhost:3000",
+            "content-type": "application/json",
+            "x-csrf-token": userA.csrfToken,
+            cookie: userA.cookieHeader,
+          },
+          body: JSON.stringify({ status: "interview" }),
+        }),
+        job100,
+        { pool: appPool, env: testEnv }
+      )
+    );
+
+    const traversedIds = [...p1Body.items.map((x) => x.id)];
+    let cur = p1Body.nextCursor;
+    while (cur) {
+      const nextRes = await withAuthRoute(() =>
+        handleListUserJobActionsRequest(
+          new Request(
+            `http://localhost:3000/api/v1/me/job-actions?limit=2&cursor=${encodeURIComponent(cur!)}`,
+            { headers: { cookie: userA.cookieHeader } }
+          ),
+          { pool: appPool, env: testEnv }
+        )
+      );
+      const nextBody = (await nextRes.json()) as UserJobActionsResponseDto;
+      traversedIds.push(...nextBody.items.map((x) => x.id));
+      cur = nextBody.nextCursor;
+    }
+    expect(new Set(traversedIds).size).toBe(traversedIds.length);
+    expect(traversedIds).toEqual(expectedOrder.slice(0, 5));
   });
 });

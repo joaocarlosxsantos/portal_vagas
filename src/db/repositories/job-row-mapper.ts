@@ -34,6 +34,7 @@ export interface JobCatalogDbRow extends Record<string, unknown> {
   currency: string | null;
   salary_period: SalaryPeriod;
   published_at: Date | string | null;
+  published_at_exact?: string | null;
   expires_at: Date | string | null;
   is_active: boolean;
   source_id: string;
@@ -48,6 +49,7 @@ export interface JobCatalogDbRow extends Record<string, unknown> {
   action_apply_clicked_at: Date | string | null;
   action_status: ApplicationStatus | null;
   action_status_updated_at: Date | string | null;
+  action_status_updated_at_exact?: string | null;
   action_archived_at: Date | string | null;
   relevance_rank?: string | null;
 }

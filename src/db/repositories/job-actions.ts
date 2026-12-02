@@ -43,7 +43,7 @@ export interface ListUserJobActionsRepoResult {
   items: JobSummaryDto[];
   hasMore: boolean;
   lastCursorTuple: CursorLastTuple | null;
-  asOf: Date;
+  asOfExact: string;
 }
 
 export async function listUserJobActions(
@@ -51,11 +51,11 @@ export async function listUserJobActions(
   input: {
     userId: string;
     filters: NormalizedUserJobActionsFilters;
-    cursorAsOf?: Date | null;
+    cursorAsOfExact?: string | null;
     cursorLast: CursorLastTuple | null;
   }
 ): Promise<ListUserJobActionsRepoResult> {
-  const { userId, filters, cursorAsOf, cursorLast } = input;
+  const { userId, filters, cursorAsOfExact, cursorLast } = input;
 
   const conditions: SQL[] = [
     sql`uja.user_id = ${userId}::uuid`,
@@ -63,9 +63,9 @@ export async function listUserJobActions(
     sql`(uja.saved_at IS NOT NULL OR uja.apply_clicked_at IS NOT NULL OR uja.application_status <> 'none'::app.application_status)`,
   ];
 
-  if (cursorAsOf) {
+  if (cursorAsOfExact) {
     conditions.push(
-      sql`uja.updated_at <= ${cursorAsOf.toISOString()}::timestamptz`
+      sql`uja.updated_at <= ${cursorAsOfExact}::timestamptz`
     );
   } else {
     conditions.push(sql`uja.updated_at <= now()`);
@@ -110,11 +110,13 @@ export async function listUserJobActions(
   const whereSql = sql.join(conditions, sql` AND `);
   const fetchLimit = filters.limit + 1;
 
-  // CROSS JOIN single-row timestamp guarantees db_now comes back even when result set is empty.
+  // Preserve full 6-digit microsecond precision for both asOf and action_status_updated_at_exact.
   const result = await tx.execute<
-    JobCatalogDbRow & { db_now: Date | string }
+    JobCatalogDbRow & { db_now_exact: string }
   >(sql`
-    WITH ts AS (SELECT now()::timestamptz AS db_now),
+    WITH ts AS (
+      SELECT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS db_now_exact
+    ),
     matched_actions AS (
       SELECT
         j.id,
@@ -146,6 +148,7 @@ export async function listUserJobActions(
         uja.apply_clicked_at AS action_apply_clicked_at,
         uja.application_status AS action_status,
         uja.status_updated_at AS action_status_updated_at,
+        to_char(uja.status_updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS action_status_updated_at_exact,
         uja.archived_at AS action_archived_at
       FROM app.user_job_actions uja
       INNER JOIN app.jobs j ON j.id = uja.job_id
@@ -155,32 +158,33 @@ export async function listUserJobActions(
       ORDER BY uja.status_updated_at DESC, uja.job_id DESC
       LIMIT ${fetchLimit}
     )
-    SELECT ts.db_now, ma.*
+    SELECT ts.db_now_exact, ma.*
     FROM ts
     LEFT JOIN matched_actions ma ON true
     ORDER BY ma.action_status_updated_at DESC NULLS LAST, ma.id DESC NULLS LAST
   `);
 
-  const dbNowIso = toIsoOrNull(result.rows[0]?.db_now);
-  const effectiveAsOf = cursorAsOf ?? (dbNowIso ? new Date(dbNowIso) : new Date());
+  const effectiveAsOfExact =
+    cursorAsOfExact ?? result.rows[0]?.db_now_exact ?? new Date().toISOString();
+  const effectiveAsOfDate = new Date(effectiveAsOfExact);
 
   const validRows = result.rows.filter((row) => Boolean(row.id));
   const hasMore = validRows.length > filters.limit;
   const pageRows = hasMore ? validRows.slice(0, filters.limit) : validRows;
 
   const items = pageRows.map(
-    (row) => mapJobRowToSummaryDto(row, effectiveAsOf).summary
+    (row) => mapJobRowToSummaryDto(row, effectiveAsOfDate).summary
   );
 
   let lastCursorTuple: CursorLastTuple | null = null;
   if (hasMore && pageRows.length > 0) {
     const lastRow = pageRows[pageRows.length - 1];
-    const lastStatusUpdatedAt =
-      toIsoOrNull(lastRow.action_status_updated_at) ?? new Date(0).toISOString();
+    const lastStatusUpdatedAtExact =
+      lastRow.action_status_updated_at_exact ?? new Date(0).toISOString();
 
     lastCursorTuple = {
       kind: "actions_default",
-      statusUpdatedAt: lastStatusUpdatedAt,
+      statusUpdatedAt: lastStatusUpdatedAtExact,
       jobId: lastRow.id,
     };
   }
@@ -189,7 +193,7 @@ export async function listUserJobActions(
     items,
     hasMore,
     lastCursorTuple,
-    asOf: effectiveAsOf,
+    asOfExact: effectiveAsOfExact,
   };
 }
 

@@ -729,4 +729,207 @@ describe("QA06: busca full-text, filtros, paginação por cursor e freshness", (
     const statuses = responses.map((r) => r.status);
     expect(statuses).toEqual(Array(20).fill(200));
   });
+
+  it("atravessa todas as páginas sem omissões/duplicatas com timestamps de microssegundos no mesmo ms (newest, relevance, salary_desc)", async () => {
+    const user = await createAuthenticatedUser("micros-search");
+    const srcKey = `qa_us_${randomUUID().slice(0, 6)}`;
+    const srcId = await insertTestSource({
+      key: srcKey,
+      scopeKey: "micros",
+    });
+
+    const commonTitle = `Engenharia Sistemas Microssegundos ${srcKey}`;
+    const commonDesc = `Arquitetura distribuída determinística para ${srcKey}`;
+
+    const id900a = await insertTestJob({
+      sourceId: srcId,
+      slug: "us-900-a",
+      title: commonTitle,
+      descriptionText: commonDesc,
+      stackTags: ["TypeScript"],
+      salaryMin: "15000.00",
+      salaryMax: "18000.00",
+      currency: "BRL",
+      salaryPeriod: "month",
+      publishedAt: null,
+    });
+    const id900b = await insertTestJob({
+      sourceId: srcId,
+      slug: "us-900-b",
+      title: commonTitle,
+      descriptionText: commonDesc,
+      stackTags: ["TypeScript"],
+      salaryMin: "15000.00",
+      salaryMax: "18000.00",
+      currency: "BRL",
+      salaryPeriod: "month",
+      publishedAt: null,
+    });
+    const id456a = await insertTestJob({
+      sourceId: srcId,
+      slug: "us-456-a",
+      title: commonTitle,
+      descriptionText: commonDesc,
+      stackTags: ["TypeScript"],
+      salaryMin: "15000.00",
+      salaryMax: "18000.00",
+      currency: "BRL",
+      salaryPeriod: "month",
+      publishedAt: null,
+    });
+    const id456b = await insertTestJob({
+      sourceId: srcId,
+      slug: "us-456-b",
+      title: commonTitle,
+      descriptionText: commonDesc,
+      stackTags: ["TypeScript"],
+      salaryMin: "15000.00",
+      salaryMax: "18000.00",
+      currency: "BRL",
+      salaryPeriod: "month",
+      publishedAt: null,
+    });
+    const id100 = await insertTestJob({
+      sourceId: srcId,
+      slug: "us-100",
+      title: commonTitle,
+      descriptionText: commonDesc,
+      stackTags: ["TypeScript"],
+      salaryMin: "12000.00",
+      salaryMax: "14000.00",
+      currency: "BRL",
+      salaryPeriod: "month",
+      publishedAt: null,
+    });
+    const idNull = await insertTestJob({
+      sourceId: srcId,
+      slug: "us-null",
+      title: commonTitle,
+      descriptionText: commonDesc,
+      stackTags: ["TypeScript"],
+      salaryMin: null,
+      salaryMax: null,
+      currency: null,
+      salaryPeriod: "unknown",
+      publishedAt: null,
+    });
+
+    // Grava frações de 6 dígitos diretamente no PostgreSQL (sem truncar via JS Date)
+    await migratorClient.query(
+      `UPDATE app.jobs SET published_at = '2026-12-02T05:00:00.123900Z'::timestamptz WHERE id = ANY($1::uuid[])`,
+      [[id900a, id900b]]
+    );
+    await migratorClient.query(
+      `UPDATE app.jobs SET published_at = '2026-12-02T05:00:00.123456Z'::timestamptz WHERE id = ANY($1::uuid[])`,
+      [[id456a, id456b]]
+    );
+    await migratorClient.query(
+      `UPDATE app.jobs SET published_at = '2026-12-02T05:00:00.123100Z'::timestamptz WHERE id = $1::uuid`,
+      [id100]
+    );
+
+    const expectedOrder = [
+      ...[id900a, id900b].sort((a, b) => b.localeCompare(a)),
+      ...[id456a, id456b].sort((a, b) => b.localeCompare(a)),
+      id100,
+      idNull,
+    ];
+
+    async function collectAllPages(querySuffix: string): Promise<string[]> {
+      const seen: string[] = [];
+      let cursor: string | null = null;
+      let firstAsOf: string | null = null;
+
+      do {
+        const cursorParam = cursor ? `&cursor=${encodeURIComponent(cursor)}` : "";
+        const res = await withAuthRoute(() =>
+          handleSearchJobsRequest(
+            new Request(
+              `http://localhost:3000/api/v1/jobs?source=${srcKey}${querySuffix}${cursorParam}`,
+              { headers: { cookie: user.cookieHeader } }
+            ),
+            { pool: appPool, env: testEnv }
+          )
+        );
+        expect(res.status).toBe(200);
+        const body = (await res.json()) as JobSearchResponseDto;
+        expect(body.asOf).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/);
+        if (!firstAsOf) {
+          firstAsOf = body.asOf;
+        } else {
+          expect(body.asOf).toBe(firstAsOf);
+        }
+        seen.push(...body.items.map((x) => x.id));
+        cursor = body.nextCursor;
+        if (!body.hasMore) {
+          expect(cursor).toBeNull();
+        }
+      } while (cursor);
+
+      return seen;
+    }
+
+    for (const limit of [1, 2]) {
+      const newestIds = await collectAllPages(`&sort=newest&limit=${limit}`);
+      expect(newestIds).toEqual(expectedOrder);
+
+      const relevanceIds = await collectAllPages(
+        `&q=${encodeURIComponent(srcKey)}&sort=relevance&limit=${limit}`
+      );
+      expect(relevanceIds).toEqual(expectedOrder);
+
+      const salaryIds = await collectAllPages(
+        `&currency=BRL&salary_period=month&sort=salary_desc&limit=${limit}`
+      );
+      // With currency=BRL&salary_period=month filter active, the 5 BRL jobs match in exact order
+      expect(salaryIds).toEqual(expectedOrder.slice(0, 5));
+    }
+
+    // Inserção concorrente com asOf + 100 microssegundos não pode vazar para página 2
+    const p1Res = await withAuthRoute(() =>
+      handleSearchJobsRequest(
+        new Request(
+          `http://localhost:3000/api/v1/jobs?source=${srcKey}&sort=newest&limit=2`,
+          { headers: { cookie: user.cookieHeader } }
+        ),
+        { pool: appPool, env: testEnv }
+      )
+    );
+    const p1 = (await p1Res.json()) as JobSearchResponseDto;
+    const lateId = await insertTestJob({
+      sourceId: srcId,
+      slug: "us-late-100us",
+      title: commonTitle,
+      descriptionText: commonDesc,
+      stackTags: ["TypeScript"],
+      publishedAt: new Date("2026-12-02T05:00:00.123Z"),
+    });
+    await migratorClient.query(
+      `UPDATE app.jobs
+       SET published_at = '2026-12-02T05:00:00.123500Z'::timestamptz,
+           first_seen_at = ($1::timestamptz + interval '100 microseconds'),
+           updated_at = ($1::timestamptz + interval '100 microseconds')
+       WHERE id = $2::uuid`,
+      [p1.asOf, lateId]
+    );
+
+    const remaining: string[] = [...p1.items.map((x) => x.id)];
+    let cur = p1.nextCursor;
+    while (cur) {
+      const r = await withAuthRoute(() =>
+        handleSearchJobsRequest(
+          new Request(
+            `http://localhost:3000/api/v1/jobs?source=${srcKey}&sort=newest&limit=2&cursor=${encodeURIComponent(cur!)}`,
+            { headers: { cookie: user.cookieHeader } }
+          ),
+          { pool: appPool, env: testEnv }
+        )
+      );
+      const b = (await r.json()) as JobSearchResponseDto;
+      remaining.push(...b.items.map((x) => x.id));
+      cur = b.nextCursor;
+    }
+    expect(remaining).toEqual(expectedOrder);
+    expect(remaining).not.toContain(lateId);
+  }, 60_000);
 });

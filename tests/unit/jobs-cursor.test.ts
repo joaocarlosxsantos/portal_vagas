@@ -165,4 +165,107 @@ describe("jobs HMAC cursor", () => {
       )
     ).toThrow(ConflictError);
   });
+
+  it("preserva precisão exata de 6 dígitos de microssegundos em asOf, publishedAt e statusUpdatedAt", () => {
+    const userId = randomUUID();
+    const jobId = randomUUID();
+    const filterHash = computeCanonicalFilterHash({ sort: "newest" });
+    const now = new Date("2026-12-02T05:00:00.000Z");
+
+    const asOfMicros = "2026-12-02T05:00:00.123456Z";
+    const publishedMicros = "2026-12-02T05:00:00.123100Z";
+    const statusMicros = "2026-12-02T05:00:00.123900Z";
+
+    const jobsCursor = signCursorToken(
+      {
+        endpoint: "jobs",
+        userId,
+        filterHash,
+        sort: "newest",
+        asOf: asOfMicros,
+        last: {
+          kind: "newest",
+          publishedAt: publishedMicros,
+          id: jobId,
+        },
+        now,
+      },
+      { env: TEST_ENV }
+    );
+
+    const decodedJobs = verifyAndDecodeCursor(
+      jobsCursor,
+      { endpoint: "jobs", userId, filterHash, sort: "newest", now },
+      { env: TEST_ENV }
+    );
+    expect(decodedJobs.asOf).toBe(asOfMicros);
+    expect(decodedJobs.last).toEqual({
+      kind: "newest",
+      publishedAt: publishedMicros,
+      id: jobId,
+    });
+
+    const actionsCursor = signCursorToken(
+      {
+        endpoint: "me_job_actions",
+        userId,
+        filterHash,
+        sort: "actions_default",
+        asOf: asOfMicros,
+        last: {
+          kind: "actions_default",
+          statusUpdatedAt: statusMicros,
+          jobId,
+        },
+        now,
+      },
+      { env: TEST_ENV }
+    );
+
+    const decodedActions = verifyAndDecodeCursor(
+      actionsCursor,
+      {
+        endpoint: "me_job_actions",
+        userId,
+        filterHash,
+        sort: "actions_default",
+        now,
+      },
+      { env: TEST_ENV }
+    );
+    expect(decodedActions.asOf).toBe(asOfMicros);
+    expect(decodedActions.last).toEqual({
+      kind: "actions_default",
+      statusUpdatedAt: statusMicros,
+      jobId,
+    });
+
+    // Rejeita >6 dígitos fracionários ou offset não-UTC
+    for (const badTs of [
+      "2026-12-02T05:00:00.1234567Z",
+      "2026-12-02T05:00:00.123456+00:00",
+      "2026-13-02T05:00:00.123456Z",
+    ]) {
+      const badPayload = Buffer.from(
+        JSON.stringify({
+          v: 1,
+          endpoint: "jobs",
+          userId,
+          filterHash,
+          sort: "newest",
+          asOf: badTs,
+          last: { kind: "newest", publishedAt: badTs, id: jobId },
+          expiresAt: new Date(now.getTime() + 60_000).toISOString(),
+        }),
+        "utf8"
+      ).toString("base64url");
+      expect(() =>
+        verifyAndDecodeCursor(
+          `${badPayload}.invalid`,
+          { endpoint: "jobs", userId, filterHash, sort: "newest", now },
+          { env: TEST_ENV }
+        )
+      ).toThrow(ValidationError);
+    }
+  });
 });

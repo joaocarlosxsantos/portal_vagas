@@ -62,7 +62,7 @@ export async function handleListUserJobActionsRequest(
   const decodedCursor: CursorPayload | null = filters.cursor
     ? preVerifyCursorToken(filters.cursor, { env })
     : null;
-  const cursorAsOf = decodedCursor ? new Date(decodedCursor.asOf) : null;
+  const cursorAsOfExact = decodedCursor ? decodedCursor.asOf : null;
 
   const payload = await withAuthenticatedTransaction<UserJobActionsResponseDto>(
     request,
@@ -79,7 +79,7 @@ export async function handleListUserJobActionsRequest(
       const result = await listUserJobActions(tx, {
         userId: context.userId,
         filters,
-        cursorAsOf,
+        cursorAsOfExact,
         cursorLast: decodedCursor ? decodedCursor.last : null,
       });
 
@@ -91,7 +91,7 @@ export async function handleListUserJobActionsRequest(
                 userId: context.userId,
                 filterHash,
                 sort: "actions_default",
-                asOf: result.asOf.toISOString(),
+                asOf: result.asOfExact,
                 last: result.lastCursorTuple,
               },
               { env }
@@ -102,7 +102,7 @@ export async function handleListUserJobActionsRequest(
         items: result.items,
         nextCursor,
         hasMore: result.hasMore,
-        asOf: result.asOf.toISOString(),
+        asOf: result.asOfExact,
       };
     },
     options
