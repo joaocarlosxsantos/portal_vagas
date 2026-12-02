@@ -104,6 +104,23 @@ test.describe("RadarDev PR-06b Landing Demo & rotas protegidas (sem DB)", () => 
         .getByRole("button", { name: "Salva" })
     ).toHaveAttribute("aria-pressed", "true");
 
+    // Isola apenas GET /api/v1/auth/csrf ao validar o redirecionamento /candidaturas -> /entrar sem DB na CI
+    await page.route("**/api/v1/auth/csrf", async (route) => {
+      if (route.request().method() !== "GET") {
+        await route.fallback();
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          ok: true,
+          csrfToken: "ci-test-only-csrf-placeholder",
+          expiresAt: "2099-01-01T00:00:00.000Z",
+        }),
+      });
+    });
+
     // /candidaturas sem sessão -> /entrar?next=/candidaturas
     await page.goto("/candidaturas");
     await expect(page).toHaveURL("/entrar?next=/candidaturas");
