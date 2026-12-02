@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { TIER1_JOB_SOURCE_KEYS } from "@/db/contracts";
+import { formatJobSourceLabel } from "@/db/repositories/sources";
 import { ValidationError } from "@/lib/errors";
 import {
   normalizeStackTag,
@@ -145,5 +147,19 @@ describe("jobs query schemas and alias parsing", () => {
     expect(
       patchJobStatusBodySchema.safeParse({ status: "applied", extra: 1 }).success
     ).toBe(false);
+  });
+
+  it("mapeia labels amigáveis para todas as 13 fontes Tier 1 incluindo github-issues-br", () => {
+    expect(formatJobSourceLabel("github-issues-br")).toBe("GitHub Issues BR");
+    expect(formatJobSourceLabel("freehire")).toBe("FreeHire");
+    expect(formatJobSourceLabel("inhire")).toBe("InHire");
+    expect(formatJobSourceLabel("jobicy")).toBe("Jobicy");
+    expect(formatJobSourceLabel("geekhunter")).toBe("GeekHunter");
+
+    for (const key of TIER1_JOB_SOURCE_KEYS) {
+      const label = formatJobSourceLabel(key);
+      expect(label).not.toBe(key);
+      expect(label.length).toBeGreaterThan(2);
+    }
   });
 });

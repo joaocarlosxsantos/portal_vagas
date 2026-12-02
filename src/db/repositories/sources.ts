@@ -1,32 +1,34 @@
 import "server-only";
 import { sql } from "drizzle-orm";
+import type { Tier1JobSourceKey } from "@/db/contracts";
 import type { UserTransactionDb } from "@/db/with-user-transaction";
 import type {
   SourceFreshnessDto,
   SourceFreshnessState,
 } from "@/services/jobs/dto";
 
-const SOURCE_LABELS: Record<string, string> = {
+export const SOURCE_LABELS: Record<Tier1JobSourceKey | string, string> = {
   gupy: "Gupy",
   jobgether: "Jobgether",
-  greenhouse: "Greenhouse",
-  lever: "Lever",
-  workable: "Workable",
-  ashby: "Ashby",
-  remotive: "Remotive",
-  weworkremotely: "We Work Remotely",
+  freehire: "FreeHire",
+  "github-issues-br": "GitHub Issues BR",
+  inhire: "InHire",
   remoteok: "RemoteOK",
   himalayas: "Himalayas",
-  arbeitnow: "Arbeitnow",
+  jobicy: "Jobicy",
+  greenhouse: "Greenhouse",
+  lever: "Lever",
+  ashby: "Ashby",
+  geekhunter: "GeekHunter",
   programathor: "ProgramaThor",
-  github_issues_br: "GitHub Issues BR",
 };
 
-interface DbSourceRow extends Record<string, unknown> {
-  id: string;
-  key: string;
-  enabled: boolean;
-  ttl_seconds: number;
+interface DbSourceWithNowRow extends Record<string, unknown> {
+  db_now: Date | string;
+  id: string | null;
+  key: string | null;
+  enabled: boolean | null;
+  ttl_seconds: number | null;
   last_success_at: Date | string | null;
   lock_until: Date | string | null;
 }
@@ -84,36 +86,68 @@ export async function getDatabaseNow(tx: UserTransactionDb): Promise<Date> {
   return toDateOrNull(raw) ?? new Date();
 }
 
-export async function listSourceFreshness(
+export async function listSourceFreshnessWithDbNow(
   tx: UserTransactionDb,
-  asOf: Date
-): Promise<SourceFreshnessDto[]> {
-  const result = await tx.execute<DbSourceRow>(sql`
+  overrideAsOf?: Date | null
+): Promise<{
+  dbNow: Date;
+  asOf: Date;
+  sourceFreshness: SourceFreshnessDto[];
+  rows: Array<{
+    sourceId: string;
+    key: string;
+    lastSuccessAt: Date | null;
+  }>;
+}> {
+  const result = await tx.execute<DbSourceWithNowRow>(sql`
+    WITH ts AS (SELECT now()::timestamptz AS db_now)
     SELECT
-      id,
-      key,
-      enabled,
-      ttl_seconds,
-      last_success_at,
-      lock_until
-    FROM app.job_sources
-    ORDER BY key ASC, scope_key ASC, tenant ASC
+      ts.db_now,
+      s.id,
+      s.key,
+      s.enabled,
+      s.ttl_seconds,
+      s.last_success_at,
+      s.lock_until
+    FROM ts
+    LEFT JOIN app.job_sources s ON true
+    ORDER BY s.key ASC, s.scope_key ASC, s.tenant ASC
   `);
 
-  return result.rows.map((row) => {
+  const dbNow = toDateOrNull(result.rows[0]?.db_now) ?? new Date();
+  const asOf = overrideAsOf ?? dbNow;
+
+  const sourceFreshness: SourceFreshnessDto[] = [];
+  const rows: Array<{
+    sourceId: string;
+    key: string;
+    lastSuccessAt: Date | null;
+  }> = [];
+
+  for (const row of result.rows) {
+    if (!row.id || !row.key) {
+      continue;
+    }
+
     const lastSuccessAt = toDateOrNull(row.last_success_at);
     const lockUntil = toDateOrNull(row.lock_until);
     const { state, expiresAt } = deriveSourceFreshnessState(
       {
         enabled: Boolean(row.enabled),
-        ttlSeconds: Number(row.ttl_seconds),
+        ttlSeconds: Number(row.ttl_seconds ?? 7200),
         lastSuccessAt,
         lockUntil,
       },
       asOf
     );
 
-    return {
+    rows.push({
+      sourceId: row.id,
+      key: row.key,
+      lastSuccessAt,
+    });
+
+    sourceFreshness.push({
       sourceId: row.id,
       key: row.key,
       lastSuccessAt: lastSuccessAt ? lastSuccessAt.toISOString() : null,
@@ -121,6 +155,21 @@ export async function listSourceFreshness(
       state,
       // PR-07 introduces idempotent refresh enqueue; PR-06 never triggers HTTP or enqueue.
       canRequestRefresh: false,
-    };
-  });
+    });
+  }
+
+  return {
+    dbNow,
+    asOf,
+    sourceFreshness,
+    rows,
+  };
+}
+
+export async function listSourceFreshness(
+  tx: UserTransactionDb,
+  asOf: Date
+): Promise<SourceFreshnessDto[]> {
+  const { sourceFreshness } = await listSourceFreshnessWithDbNow(tx, asOf);
+  return sourceFreshness;
 }

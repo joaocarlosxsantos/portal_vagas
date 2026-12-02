@@ -1,22 +1,25 @@
 import "server-only";
 import type { NextResponse } from "next/server";
 import type { Pool } from "pg";
+import type { VerifiedSessionContext } from "@/db/contracts";
 import {
   listUserJobActions,
   recordUserJobApplyClick,
   setUserJobSavedState,
   updateUserJobStatus,
 } from "@/db/repositories/job-actions";
-import { getDatabaseNow } from "@/db/repositories/sources";
+import { UnauthorizedError } from "@/lib/errors";
 import { jsonNoStore, parseJsonBody } from "@/lib/http/json";
 import { assertRequestCsrf } from "@/services/auth/csrf";
 import { requireSession, withAuthenticatedTransaction } from "@/services/auth/dal";
 import { assertAllowedMutationOrigin } from "@/services/auth/origin";
+import { inspectSessionCookie } from "@/services/auth/session";
 import {
+  assertCursorBinding,
   computeCanonicalFilterHash,
+  preVerifyCursorToken,
   signCursorToken,
-  verifyAndDecodeCursor,
-  type CursorLastTuple,
+  type CursorPayload,
 } from "@/services/jobs/cursor";
 import type {
   ApplyClickMutationResponseDto,
@@ -42,43 +45,42 @@ export async function handleListUserJobActionsRequest(
   request: Request,
   options: JobActionsRouteOptions = {}
 ): Promise<NextResponse> {
+  const env = options.env ?? process.env;
+  const cookieLookup = inspectSessionCookie(request, env);
+  if (cookieLookup.status !== "present") {
+    throw new UnauthorizedError("Autenticação necessária ou sessão inválida.");
+  }
+
   const url = new URL(request.url);
+  const filters = parseUserJobActionsQuery(url.searchParams);
+  const filterHash = computeCanonicalFilterHash({
+    kind: filters.kind,
+    status: filters.status,
+    q: filters.q,
+  });
+
+  const decodedCursor: CursorPayload | null = filters.cursor
+    ? preVerifyCursorToken(filters.cursor, { env })
+    : null;
+  const cursorAsOf = decodedCursor ? new Date(decodedCursor.asOf) : null;
 
   const payload = await withAuthenticatedTransaction<UserJobActionsResponseDto>(
     request,
     async (tx, context) => {
-      const filters = parseUserJobActionsQuery(url.searchParams);
-      const filterHash = computeCanonicalFilterHash({
-        kind: filters.kind,
-        status: filters.status,
-        q: filters.q,
-      });
-
-      let asOf: Date;
-      let cursorLast: CursorLastTuple | null = null;
-
-      if (filters.cursor) {
-        const decoded = verifyAndDecodeCursor(
-          filters.cursor,
-          {
-            endpoint: "me_job_actions",
-            userId: context.userId,
-            filterHash,
-            sort: "actions_default",
-          },
-          { env: options.env }
-        );
-        asOf = new Date(decoded.asOf);
-        cursorLast = decoded.last;
-      } else {
-        asOf = await getDatabaseNow(tx);
+      if (decodedCursor) {
+        assertCursorBinding(decodedCursor, {
+          endpoint: "me_job_actions",
+          userId: context.userId,
+          filterHash,
+          sort: "actions_default",
+        });
       }
 
       const result = await listUserJobActions(tx, {
         userId: context.userId,
         filters,
-        asOf,
-        cursorLast,
+        cursorAsOf,
+        cursorLast: decodedCursor ? decodedCursor.last : null,
       });
 
       const nextCursor =
@@ -89,10 +91,10 @@ export async function handleListUserJobActionsRequest(
                 userId: context.userId,
                 filterHash,
                 sort: "actions_default",
-                asOf: asOf.toISOString(),
+                asOf: result.asOf.toISOString(),
                 last: result.lastCursorTuple,
               },
-              { env: options.env }
+              { env }
             )
           : null;
 
@@ -100,7 +102,7 @@ export async function handleListUserJobActionsRequest(
         items: result.items,
         nextCursor,
         hasMore: result.hasMore,
-        asOf: asOf.toISOString(),
+        asOf: result.asOf.toISOString(),
       };
     },
     options
@@ -113,7 +115,7 @@ async function authorizeAndRateLimitMutation(
   request: Request,
   rawJobId: string,
   options: JobActionsRouteOptions
-): Promise<{ userId: string; jobId: string }> {
+): Promise<{ session: VerifiedSessionContext; jobId: string }> {
   assertAllowedMutationOrigin(request, options.env);
   const session = await requireSession(request, options);
   assertRequestCsrf(request, {
@@ -122,7 +124,7 @@ async function authorizeAndRateLimitMutation(
   });
   await enforceAuthenticatedUserRateLimit({ userId: session.userId }, options);
   const jobId = assertUuidParam(rawJobId, "id");
-  return { userId: session.userId, jobId };
+  return { session, jobId };
 }
 
 export async function handlePutSavedJobRequest(
@@ -130,7 +132,7 @@ export async function handlePutSavedJobRequest(
   rawJobId: string,
   options: JobActionsRouteOptions = {}
 ): Promise<NextResponse> {
-  const { jobId } = await authorizeAndRateLimitMutation(
+  const { session, jobId } = await authorizeAndRateLimitMutation(
     request,
     rawJobId,
     options
@@ -147,7 +149,7 @@ export async function handlePutSavedJobRequest(
       });
       return { action };
     },
-    options
+    { ...options, session }
   );
 
   return jsonNoStore(payload, 200);
@@ -158,7 +160,7 @@ export async function handlePostApplyClickRequest(
   rawJobId: string,
   options: JobActionsRouteOptions = {}
 ): Promise<NextResponse> {
-  const { jobId } = await authorizeAndRateLimitMutation(
+  const { session, jobId } = await authorizeAndRateLimitMutation(
     request,
     rawJobId,
     options
@@ -167,15 +169,12 @@ export async function handlePostApplyClickRequest(
 
   const payload = await withAuthenticatedTransaction<ApplyClickMutationResponseDto>(
     request,
-    async (tx, context) => {
-      const dbNow = await getDatabaseNow(tx);
-      return recordUserJobApplyClick(tx, {
+    async (tx, context) =>
+      recordUserJobApplyClick(tx, {
         userId: context.userId,
         jobId,
-        referenceNow: dbNow,
-      });
-    },
-    options
+      }),
+    { ...options, session }
   );
 
   return jsonNoStore(payload, 200);
@@ -186,7 +185,7 @@ export async function handlePatchJobStatusRequest(
   rawJobId: string,
   options: JobActionsRouteOptions = {}
 ): Promise<NextResponse> {
-  const { jobId } = await authorizeAndRateLimitMutation(
+  const { session, jobId } = await authorizeAndRateLimitMutation(
     request,
     rawJobId,
     options
@@ -203,7 +202,7 @@ export async function handlePatchJobStatusRequest(
       });
       return { action };
     },
-    options
+    { ...options, session }
   );
 
   return jsonNoStore(payload, 200);

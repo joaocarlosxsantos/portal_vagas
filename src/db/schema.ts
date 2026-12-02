@@ -305,6 +305,9 @@ export const jobSourceListings = appSchema.table(
     ),
     index("job_source_listings_source_job_idx").on(table.sourceId, table.jobId),
     index("job_source_listings_job_id_idx").on(table.jobId),
+    index("job_source_listings_active_job_source_idx")
+      .on(table.jobId, table.sourceId)
+      .where(sql`${table.active} = true`),
     check(
       "job_source_listings_url_https",
       sql`${table.canonicalUrl} ~ '^https://[^\\s]+$'`

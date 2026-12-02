@@ -27,6 +27,7 @@ import {
 } from "@/services/jobs/schemas";
 
 interface ApplyTargetJobRow extends Record<string, unknown> {
+  db_now: Date | string;
   id: string;
   is_active: boolean;
   expires_at: Date | string | null;
@@ -42,6 +43,7 @@ export interface ListUserJobActionsRepoResult {
   items: JobSummaryDto[];
   hasMore: boolean;
   lastCursorTuple: CursorLastTuple | null;
+  asOf: Date;
 }
 
 export async function listUserJobActions(
@@ -49,19 +51,25 @@ export async function listUserJobActions(
   input: {
     userId: string;
     filters: NormalizedUserJobActionsFilters;
-    asOf: Date;
+    cursorAsOf?: Date | null;
     cursorLast: CursorLastTuple | null;
   }
 ): Promise<ListUserJobActionsRepoResult> {
-  const { userId, filters, asOf, cursorLast } = input;
-  const asOfIso = asOf.toISOString();
+  const { userId, filters, cursorAsOf, cursorLast } = input;
 
   const conditions: SQL[] = [
     sql`uja.user_id = ${userId}::uuid`,
     sql`uja.removed_at IS NULL`,
-    sql`uja.updated_at <= ${asOfIso}::timestamptz`,
     sql`(uja.saved_at IS NOT NULL OR uja.apply_clicked_at IS NOT NULL OR uja.application_status <> 'none'::app.application_status)`,
   ];
+
+  if (cursorAsOf) {
+    conditions.push(
+      sql`uja.updated_at <= ${cursorAsOf.toISOString()}::timestamptz`
+    );
+  } else {
+    conditions.push(sql`uja.updated_at <= now()`);
+  }
 
   if (filters.kind === "saved") {
     conditions.push(sql`uja.saved_at IS NOT NULL`);
@@ -102,54 +110,66 @@ export async function listUserJobActions(
   const whereSql = sql.join(conditions, sql` AND `);
   const fetchLimit = filters.limit + 1;
 
-  const result = await tx.execute<JobCatalogDbRow>(sql`
-    SELECT
-      j.id,
-      j.title,
-      j.company,
-      j.stack_tags,
-      j.contract_type,
-      j.work_mode,
-      j.seniority,
-      j.location,
-      j.country,
-      j.eligible_countries,
-      j.salary_min::text AS salary_min,
-      j.salary_max::text AS salary_max,
-      j.currency,
-      j.salary_period,
-      j.published_at,
-      j.expires_at,
-      j.is_active,
-      ps.id AS source_id,
-      ps.key AS source_key,
-      j.canonical_url AS job_canonical_url,
-      pl.canonical_url AS listing_canonical_url,
-      pl.application_url AS listing_application_url,
-      pl.attribution_text AS listing_attribution_text,
-      pl.attribution_url AS listing_attribution_url,
-      pl.link_rel_policy AS listing_link_rel_policy,
-      uja.saved_at AS action_saved_at,
-      uja.apply_clicked_at AS action_apply_clicked_at,
-      uja.application_status AS action_status,
-      uja.status_updated_at AS action_status_updated_at,
-      uja.archived_at AS action_archived_at
-    FROM app.user_job_actions uja
-    INNER JOIN app.jobs j ON j.id = uja.job_id
-    INNER JOIN app.job_sources ps ON ps.id = j.primary_source_id
-    ${buildPrimaryListingLateralJoin()}
-    WHERE ${whereSql}
-    ORDER BY uja.status_updated_at DESC, uja.job_id DESC
-    LIMIT ${fetchLimit}
+  // CROSS JOIN single-row timestamp guarantees db_now comes back even when result set is empty.
+  const result = await tx.execute<
+    JobCatalogDbRow & { db_now: Date | string }
+  >(sql`
+    WITH ts AS (SELECT now()::timestamptz AS db_now),
+    matched_actions AS (
+      SELECT
+        j.id,
+        j.title,
+        j.company,
+        j.stack_tags,
+        j.contract_type,
+        j.work_mode,
+        j.seniority,
+        j.location,
+        j.country,
+        j.eligible_countries,
+        j.salary_min::text AS salary_min,
+        j.salary_max::text AS salary_max,
+        j.currency,
+        j.salary_period,
+        j.published_at,
+        j.expires_at,
+        j.is_active,
+        ps.id AS source_id,
+        ps.key AS source_key,
+        j.canonical_url AS job_canonical_url,
+        pl.canonical_url AS listing_canonical_url,
+        pl.application_url AS listing_application_url,
+        pl.attribution_text AS listing_attribution_text,
+        pl.attribution_url AS listing_attribution_url,
+        pl.link_rel_policy AS listing_link_rel_policy,
+        uja.saved_at AS action_saved_at,
+        uja.apply_clicked_at AS action_apply_clicked_at,
+        uja.application_status AS action_status,
+        uja.status_updated_at AS action_status_updated_at,
+        uja.archived_at AS action_archived_at
+      FROM app.user_job_actions uja
+      INNER JOIN app.jobs j ON j.id = uja.job_id
+      INNER JOIN app.job_sources ps ON ps.id = j.primary_source_id
+      ${buildPrimaryListingLateralJoin()}
+      WHERE ${whereSql}
+      ORDER BY uja.status_updated_at DESC, uja.job_id DESC
+      LIMIT ${fetchLimit}
+    )
+    SELECT ts.db_now, ma.*
+    FROM ts
+    LEFT JOIN matched_actions ma ON true
+    ORDER BY ma.action_status_updated_at DESC NULLS LAST, ma.id DESC NULLS LAST
   `);
 
-  const hasMore = result.rows.length > filters.limit;
-  const pageRows = hasMore
-    ? result.rows.slice(0, filters.limit)
-    : result.rows;
+  const dbNowIso = toIsoOrNull(result.rows[0]?.db_now);
+  const effectiveAsOf = cursorAsOf ?? (dbNowIso ? new Date(dbNowIso) : new Date());
+
+  const validRows = result.rows.filter((row) => Boolean(row.id));
+  const hasMore = validRows.length > filters.limit;
+  const pageRows = hasMore ? validRows.slice(0, filters.limit) : validRows;
 
   const items = pageRows.map(
-    (row) => mapJobRowToSummaryDto(row, asOf).summary
+    (row) => mapJobRowToSummaryDto(row, effectiveAsOf).summary
   );
 
   let lastCursorTuple: CursorLastTuple | null = null;
@@ -169,6 +189,7 @@ export async function listUserJobActions(
     items,
     hasMore,
     lastCursorTuple,
+    asOf: effectiveAsOf,
   };
 }
 
@@ -289,11 +310,11 @@ export async function recordUserJobApplyClick(
   input: {
     userId: string;
     jobId: string;
-    referenceNow: Date;
   }
 ): Promise<ApplyClickMutationResponseDto> {
   const jobResult = await tx.execute<ApplyTargetJobRow>(sql`
     SELECT
+      now()::timestamptz AS db_now,
       j.id,
       j.is_active,
       j.expires_at,
@@ -314,10 +335,13 @@ export async function recordUserJobApplyClick(
     throw new NotFoundError("Vaga não encontrada.");
   }
 
+  const dbNowIso = toIsoOrNull(jobRow.db_now);
+  const referenceNow = dbNowIso ? new Date(dbNowIso) : new Date();
+
   const effectiveIsActive = computeEffectiveIsActive(
     Boolean(jobRow.is_active),
     toIsoOrNull(jobRow.expires_at),
-    input.referenceNow
+    referenceNow
   );
   if (!effectiveIsActive) {
     throw new ConflictError(

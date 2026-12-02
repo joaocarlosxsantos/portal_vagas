@@ -7,6 +7,7 @@ import {
   escapeLikePattern,
   mapJobRowToDetailDto,
   mapJobRowToSummaryDto,
+  toIsoOrNull,
   type JobCatalogDbRow,
 } from "@/db/repositories/job-row-mapper";
 import type { CursorLastTuple } from "@/services/jobs/cursor";
@@ -25,6 +26,13 @@ export interface SearchJobsRepoResult {
   lastCursorTuple: CursorLastTuple | null;
 }
 
+function buildUuidArraySql(ids: readonly string[]): SQL {
+  return sql`ARRAY[${sql.join(
+    ids.map((id) => sql`${id}::uuid`),
+    sql`, `
+  )}]::uuid[]`;
+}
+
 function buildNewestKeysetCondition(publishedAt: string | null, id: string): SQL {
   if (publishedAt !== null) {
     return sql`(
@@ -40,10 +48,10 @@ function buildNewestKeysetCondition(publishedAt: string | null, id: string): SQL
 }
 
 function buildSearchWhereConditions(input: {
-  userId: string;
   filters: NormalizedJobsSearchFilters;
   asOfIso: string;
   staleCutoffIso: string;
+  eligibleSourceIds?: readonly string[];
   tsQueryExpr: SQL | null;
   rankExpr: SQL | null;
   cursorLast: CursorLastTuple | null;
@@ -52,6 +60,7 @@ function buildSearchWhereConditions(input: {
     filters,
     asOfIso,
     staleCutoffIso,
+    eligibleSourceIds,
     tsQueryExpr,
     rankExpr,
     cursorLast,
@@ -65,7 +74,17 @@ function buildSearchWhereConditions(input: {
 
   // Active listing check via EXISTS prevents duplicate rows across multi-source listings
   // and hides jobs whose active sources stopped succeeding for >7 days.
-  if (filters.sources.length > 0) {
+  if (eligibleSourceIds && eligibleSourceIds.length > 0) {
+    conditions.push(sql`
+      EXISTS (
+        SELECT 1
+        FROM app.job_source_listings ls
+        WHERE ls.job_id = j.id
+          AND ls.active = true
+          AND ls.source_id = ANY(${buildUuidArraySql(eligibleSourceIds)})
+      )
+    `);
+  } else if (filters.sources.length > 0) {
     const sourceFilterList = sql.join(
       filters.sources.map((key) => sql`${key}`),
       sql`, `
@@ -183,7 +202,7 @@ function buildSearchWhereConditions(input: {
 
   if (filters.hideApplied) {
     conditions.push(
-      sql`(uja.application_status IS NULL OR uja.application_status IN ('none'::app.application_status, 'opened'::app.application_status))`
+      sql`(uja_filter.application_status IS NULL OR uja_filter.application_status IN ('none'::app.application_status, 'opened'::app.application_status))`
     );
   }
 
@@ -231,9 +250,20 @@ export async function searchCatalogJobs(
     filters: NormalizedJobsSearchFilters;
     asOf: Date;
     cursorLast: CursorLastTuple | null;
+    eligibleSourceIds?: readonly string[];
   }
 ): Promise<SearchJobsRepoResult> {
-  const { userId, filters, asOf, cursorLast } = input;
+  const { userId, filters, asOf, cursorLast, eligibleSourceIds } = input;
+
+  if (eligibleSourceIds && eligibleSourceIds.length === 0) {
+    return {
+      rows: [],
+      items: [],
+      hasMore: false,
+      lastCursorTuple: null,
+    };
+  }
+
   const asOfIso = asOf.toISOString();
   const staleCutoffIso = new Date(
     asOf.getTime() - STALE_SOURCE_HIDE_DAYS * 24 * 60 * 60 * 1000
@@ -244,14 +274,14 @@ export async function searchCatalogJobs(
     : null;
 
   const rankExpr = tsQueryExpr
-    ? sql`round(ts_rank_cd(j.search_document, ${tsQueryExpr})::numeric, 8)::numeric(12,8)`
+    ? sql`round(ts_rank(j.search_document, ${tsQueryExpr})::numeric, 8)::numeric(12,8)`
     : null;
 
   const conditions = buildSearchWhereConditions({
-    userId,
     filters,
     asOfIso,
     staleCutoffIso,
+    eligibleSourceIds,
     tsQueryExpr,
     rankExpr,
     cursorLast,
@@ -259,22 +289,49 @@ export async function searchCatalogJobs(
 
   const whereSql = sql.join(conditions, sql` AND `);
 
-  let orderBySql: SQL;
+  const hideAppliedJoinSql = filters.hideApplied
+    ? sql`
+        LEFT JOIN app.user_job_actions uja_filter
+          ON uja_filter.job_id = j.id
+          AND uja_filter.user_id = ${userId}::uuid
+          AND uja_filter.removed_at IS NULL
+      `
+    : sql``;
+
+  let innerOrderBySql: SQL;
+  let outerOrderBySql: SQL;
   if (filters.effectiveSort === "relevance" && rankExpr) {
-    orderBySql = sql`ORDER BY ${rankExpr} DESC, j.published_at DESC NULLS LAST, j.id DESC`;
+    innerOrderBySql = sql`ORDER BY relevance_rank DESC, j.published_at DESC NULLS LAST, j.id DESC`;
+    outerOrderBySql = sql`ORDER BY r.relevance_rank DESC, r.published_at DESC NULLS LAST, r.id DESC`;
   } else if (filters.effectiveSort === "salary_desc") {
-    orderBySql = sql`ORDER BY j.salary_min DESC NULLS LAST, j.published_at DESC NULLS LAST, j.id DESC`;
+    innerOrderBySql = sql`ORDER BY j.salary_min DESC NULLS LAST, j.published_at DESC NULLS LAST, j.id DESC`;
+    outerOrderBySql = sql`ORDER BY r.ranked_salary_min DESC NULLS LAST, r.published_at DESC NULLS LAST, r.id DESC`;
   } else {
-    orderBySql = sql`ORDER BY j.published_at DESC NULLS LAST, j.id DESC`;
+    innerOrderBySql = sql`ORDER BY j.published_at DESC NULLS LAST, j.id DESC`;
+    outerOrderBySql = sql`ORDER BY r.published_at DESC NULLS LAST, r.id DESC`;
   }
 
-  const rankSelectSql = rankExpr
-    ? sql`, ${rankExpr}::text AS relevance_rank`
-    : sql`, NULL::text AS relevance_rank`;
+  const innerRankSelectSql = rankExpr
+    ? sql`, ${rankExpr} AS relevance_rank`
+    : sql`, NULL::numeric(12,8) AS relevance_rank`;
 
   const fetchLimit = filters.limit + 1;
 
+  // Materialize up to limit+1 ranked candidate IDs first so LATERAL listing resolution,
+  // source lookup and user_job_actions run only on the final page rows instead of all matches.
   const result = await tx.execute<JobCatalogDbRow>(sql`
+    WITH ranked_ids AS MATERIALIZED (
+      SELECT
+        j.id,
+        j.published_at,
+        j.salary_min AS ranked_salary_min
+        ${innerRankSelectSql}
+      FROM app.jobs j
+      ${hideAppliedJoinSql}
+      WHERE ${whereSql}
+      ${innerOrderBySql}
+      LIMIT ${fetchLimit}
+    )
     SELECT
       j.id,
       j.title,
@@ -305,18 +362,17 @@ export async function searchCatalogJobs(
       uja.apply_clicked_at AS action_apply_clicked_at,
       uja.application_status AS action_status,
       uja.status_updated_at AS action_status_updated_at,
-      uja.archived_at AS action_archived_at
-      ${rankSelectSql}
-    FROM app.jobs j
+      uja.archived_at AS action_archived_at,
+      r.relevance_rank::text AS relevance_rank
+    FROM ranked_ids r
+    INNER JOIN app.jobs j ON j.id = r.id
     INNER JOIN app.job_sources ps ON ps.id = j.primary_source_id
     ${buildPrimaryListingLateralJoin()}
     LEFT JOIN app.user_job_actions uja
       ON uja.job_id = j.id
       AND uja.user_id = ${userId}::uuid
       AND uja.removed_at IS NULL
-    WHERE ${whereSql}
-    ${orderBySql}
-    LIMIT ${fetchLimit}
+    ${outerOrderBySql}
   `);
 
   const hasMore = result.rows.length > filters.limit;
@@ -369,11 +425,13 @@ export async function findCatalogJobDetailById(
   input: {
     userId: string;
     jobId: string;
-    asOf: Date;
   }
 ): Promise<JobDetailDto | null> {
-  const result = await tx.execute<JobCatalogDbRow>(sql`
+  const result = await tx.execute<
+    JobCatalogDbRow & { db_now: Date | string }
+  >(sql`
     SELECT
+      now()::timestamptz AS db_now,
       j.id,
       j.title,
       j.company,
@@ -421,5 +479,7 @@ export async function findCatalogJobDetailById(
     return null;
   }
 
-  return mapJobRowToDetailDto(row, input.asOf);
+  const dbNowIso = toIsoOrNull(row.db_now);
+  const referenceNow = dbNowIso ? new Date(dbNowIso) : new Date();
+  return mapJobRowToDetailDto(row, referenceNow);
 }

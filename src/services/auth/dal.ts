@@ -16,6 +16,7 @@ import { assertVerifiedSessionContext } from "./session-context.ts";
 export interface DalOptions {
   pool?: Pool;
   env?: NodeJS.ProcessEnv;
+  session?: VerifiedSessionContext;
 }
 
 export async function requireSession(
@@ -49,7 +50,10 @@ export async function withAuthenticatedTransaction<T>(
 ): Promise<T> {
   const env = options?.env ?? process.env;
   const pool = options?.pool ?? getAppPool(env);
-  const context = await requireSession(request, { pool, env });
+  const context =
+    options?.session !== undefined
+      ? assertVerifiedSessionContext(options.session)
+      : await requireSession(request, { pool, env });
 
   return withUserTransaction(
     context,

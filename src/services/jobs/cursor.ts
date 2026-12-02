@@ -105,16 +105,9 @@ export function signCursorToken(
   return `${payloadEncoded}.${signature}`;
 }
 
-export function verifyAndDecodeCursor(
+export function preVerifyCursorToken(
   token: string,
-  expectedContext: {
-    endpoint: CursorPayload["endpoint"];
-    userId: string;
-    filterHash: string;
-    sort: CursorPayload["sort"];
-    now?: Date;
-  },
-  options: { env?: NodeJS.ProcessEnv } = {}
+  options: { now?: Date; env?: NodeJS.ProcessEnv } = {}
 ): CursorPayload {
   if (token.length === 0 || token.length > 2048) {
     throw new ValidationError("Cursor inválido.");
@@ -159,11 +152,25 @@ export function verifyAndDecodeCursor(
   }
 
   const payload = parsed.data;
-  const now = expectedContext.now ?? new Date();
+  const now = options.now ?? new Date();
   if (new Date(payload.expiresAt).getTime() <= now.getTime()) {
-    throw new ValidationError("Cursor expirado. Reexecute a busca a partir da primeira página.");
+    throw new ValidationError(
+      "Cursor expirado. Reexecute a busca a partir da primeira página."
+    );
   }
 
+  return payload;
+}
+
+export function assertCursorBinding(
+  payload: CursorPayload,
+  expectedContext: {
+    endpoint: CursorPayload["endpoint"];
+    userId: string;
+    filterHash: string;
+    sort: CursorPayload["sort"];
+  }
+): void {
   if (
     payload.endpoint !== expectedContext.endpoint ||
     payload.userId !== expectedContext.userId ||
@@ -172,6 +179,23 @@ export function verifyAndDecodeCursor(
   ) {
     throw new ConflictError("Cursor não corresponde à busca ou conta atual.");
   }
+}
 
+export function verifyAndDecodeCursor(
+  token: string,
+  expectedContext: {
+    endpoint: CursorPayload["endpoint"];
+    userId: string;
+    filterHash: string;
+    sort: CursorPayload["sort"];
+    now?: Date;
+  },
+  options: { env?: NodeJS.ProcessEnv } = {}
+): CursorPayload {
+  const payload = preVerifyCursorToken(token, {
+    now: expectedContext.now,
+    env: options.env,
+  });
+  assertCursorBinding(payload, expectedContext);
   return payload;
 }

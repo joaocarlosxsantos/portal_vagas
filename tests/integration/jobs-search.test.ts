@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { Client, Pool } from "pg";
-import { closeDbPools } from "@/db/client";
+import { closeDbPools, getAppPool } from "@/db/client";
 import { assertSafeTestTarget } from "@/db/guard";
 import { withAuthRoute } from "@/lib/http/error-response";
 import { handleLoginRequest } from "@/services/auth/login";
@@ -652,5 +652,81 @@ describe("QA06: busca full-text, filtros, paginação por cursor e freshness", (
     expect(page2.hasMore).toBe(false);
     expect(page2.nextCursor).toBeNull();
     expect(page2.items.map((x) => x.id)).toEqual([expectedOrder[2]]);
+  });
+
+  it("valida query/cursor/cookie antes de tocar o banco e atende 20 clientes simultâneos via getAppPool sem 503", async () => {
+    const user = await createAuthenticatedUser("conc-20");
+
+    // Pre-warm role verification once on real production appPool config (max=20)
+    const prodPool = getAppPool(testEnv);
+    expect(prodPool.options.max).toBe(20);
+
+    const warmRes = await withAuthRoute(() =>
+      handleSearchJobsRequest(
+        new Request("http://localhost:3000/api/v1/jobs?limit=5", {
+          headers: { cookie: user.cookieHeader },
+        }),
+        { pool: prodPool, env: testEnv }
+      )
+    );
+    expect(warmRes.status).toBe(200);
+
+    // Proves missing cookie, invalid query & tampered cursor fail BEFORE checking out a DB connection
+    const connectSpy = vi.spyOn(prodPool, "connect");
+    const querySpy = vi.spyOn(prodPool, "query");
+    try {
+      const noCookieRes = await withAuthRoute(() =>
+        handleSearchJobsRequest(new Request("http://localhost:3000/api/v1/jobs"), {
+          pool: prodPool,
+          env: testEnv,
+        })
+      );
+      expect(noCookieRes.status).toBe(401);
+
+      const badQueryRes = await withAuthRoute(() =>
+        handleSearchJobsRequest(
+          new Request("http://localhost:3000/api/v1/jobs?unknown=1", {
+            headers: { cookie: user.cookieHeader },
+          }),
+          { pool: prodPool, env: testEnv }
+        )
+      );
+      expect(badQueryRes.status).toBe(400);
+
+      const badCursorRes = await withAuthRoute(() =>
+        handleSearchJobsRequest(
+          new Request(
+            "http://localhost:3000/api/v1/jobs?cursor=tampered.signature",
+            { headers: { cookie: user.cookieHeader } }
+          ),
+          { pool: prodPool, env: testEnv }
+        )
+      );
+      expect(badCursorRes.status).toBe(400);
+
+      expect(connectSpy).not.toHaveBeenCalled();
+      expect(querySpy).not.toHaveBeenCalled();
+    } finally {
+      connectSpy.mockRestore();
+      querySpy.mockRestore();
+    }
+
+    // Fire 20 simultaneous search requests against real getAppPool (max: 20)
+    const responses = await Promise.all(
+      Array.from({ length: 20 }, (_, i) =>
+        withAuthRoute(() =>
+          handleSearchJobsRequest(
+            new Request(
+              `http://localhost:3000/api/v1/jobs?q=Backend&sort=relevance&limit=${(i % 5) + 5}`,
+              { headers: { cookie: user.cookieHeader } }
+            ),
+            { pool: prodPool, env: testEnv }
+          )
+        )
+      )
+    );
+
+    const statuses = responses.map((r) => r.status);
+    expect(statuses).toEqual(Array(20).fill(200));
   });
 });
