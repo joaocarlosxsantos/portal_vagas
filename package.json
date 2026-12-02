@@ -16,6 +16,7 @@
     "test:unit": "vitest run --project unit",
     "test:integration": "node --env-file-if-exists=.env.local ./node_modules/vitest/vitest.mjs run --project integration",
     "test:e2e": "playwright test",
+    "test:e2e:auth": "node --env-file-if-exists=.env.local ./node_modules/@playwright/test/cli.js test -c playwright.auth.config.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node --env-file-if-exists=.env.local scripts/db/migrate.ts",
     "db:seed": "node --env-file-if-exists=.env.local scripts/db/seed.ts",
