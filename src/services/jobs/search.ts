@@ -3,6 +3,7 @@ import type { NextResponse } from "next/server";
 import type { Pool } from "pg";
 import { searchCatalogJobs } from "@/db/repositories/jobs";
 import { listSourceFreshnessWithDbNow } from "@/db/repositories/sources";
+import { getAppEnv } from "@/lib/env";
 import { UnauthorizedError } from "@/lib/errors";
 import { jsonNoStore } from "@/lib/http/json";
 import { withAuthenticatedTransaction } from "@/services/auth/dal";
@@ -16,9 +17,11 @@ import {
 } from "@/services/jobs/cursor";
 import type { JobSearchResponseDto } from "@/services/jobs/dto";
 import { parseJobsSearchQuery } from "@/services/jobs/schemas";
+import { enqueueStaleSourcesFromSearchBestEffort } from "@/services/sync/enqueue";
 
 export interface JobsRouteOptions {
   pool?: Pool;
+  syncPool?: Pool;
   env?: NodeJS.ProcessEnv;
 }
 
@@ -59,6 +62,9 @@ export async function handleSearchJobsRequest(
     : null;
   const cursorAsOfExact = decodedCursor ? decodedCursor.asOf : null;
 
+  const syncEnabled = getAppEnv(env).SYNC_ENABLED;
+  let staleEligibleSourceIds: string[] = [];
+
   const payload = await withAuthenticatedTransaction<JobSearchResponseDto>(
     request,
     async (tx, context) => {
@@ -73,8 +79,10 @@ export async function handleSearchJobsRequest(
 
       const freshnessResult = await listSourceFreshnessWithDbNow(
         tx,
-        cursorAsOfExact
+        cursorAsOfExact,
+        { syncEnabled }
       );
+      staleEligibleSourceIds = freshnessResult.staleEligibleSourceIds;
       const asOfExact = freshnessResult.asOfExact;
 
       const sourceFilterSet =
@@ -121,6 +129,20 @@ export async function handleSearchJobsRequest(
     },
     options
   );
+
+  if (
+    !decodedCursor &&
+    syncEnabled &&
+    staleEligibleSourceIds.length > 0 &&
+    (options.syncPool || env.SYNC_DATABASE_URL)
+  ) {
+    await enqueueStaleSourcesFromSearchBestEffort({
+      staleSourceIds: staleEligibleSourceIds,
+      syncPool: options.syncPool,
+      env,
+      maxSources: 2,
+    });
+  }
 
   return jsonNoStore(payload, 200);
 }
