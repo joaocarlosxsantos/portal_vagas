@@ -1,8 +1,17 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Client, Pool, type QueryResult } from "pg";
+import { createFakeSourceAdapter, createTestAdapterRegistry } from "@/adapters/fake";
 import { assertSafeTestTarget } from "@/db/guard";
 import { FIXTURE_JOBS, FIXTURE_JOB_SOURCES } from "@/db/fixtures";
+import {
+  claimNextRunnableSyncLease,
+  recoverExpiredLeases,
+  releaseClaimedSyncSlot,
+} from "@/services/sync/claim";
+import { enqueueSourceRunIdempotent } from "@/db/repositories/sync-runs";
+import { claimSyncSlot, releaseSyncSlot, renewSyncSlot } from "@/services/sync/leases";
+import { executeClaimedBatch } from "@/services/sync/run-batch";
 
 let syncPool: Pool;
 let migratorClient: Client;
@@ -201,6 +210,168 @@ describe("QA02-D: concorrência de lease/fencing, fila única, full-text C#/.NET
       await migratorClient.query("DELETE FROM app.sync_runs WHERE id = $1", [
         runId,
       ]);
+    }
+  });
+
+  it("limita globalmente a 2 fontes simultâneas via sync_slot no Postgres com proteção ABA", async () => {
+    const claims = await Promise.all([
+      claimSyncSlot(syncPool, 60),
+      claimSyncSlot(syncPool, 60),
+      claimSyncSlot(syncPool, 60),
+    ]);
+
+    const winners = claims.filter((c) => c.claimed);
+    const rejected = claims.filter((c) => !c.claimed);
+    expect(winners).toHaveLength(2);
+    expect(rejected).toHaveLength(1);
+
+    try {
+      // Renovar com geração antiga deve falhar
+      const w0 = winners[0]!;
+      expect(await renewSyncSlot(syncPool, w0.keyHash, w0.generation - 1, 60)).toBe(false);
+      expect(await renewSyncSlot(syncPool, w0.keyHash, w0.generation, 60)).toBe(true);
+
+      // Liberar 1 slot permite novo claim
+      expect(await releaseSyncSlot(syncPool, w0.keyHash, w0.generation)).toBe(true);
+      const thirdClaim = await claimSyncSlot(syncPool, 60);
+      expect(thirdClaim.claimed).toBe(true);
+      if (thirdClaim.claimed) {
+        await releaseSyncSlot(syncPool, thirdClaim.keyHash, thirdClaim.generation);
+      }
+    } finally {
+      for (const w of winners) {
+        await releaseSyncSlot(syncPool, w.keyHash, w.generation);
+      }
+    }
+  });
+
+  it("aplica fencing no commit e recupera lease vencida sem duplicar jobs nem sobrescrever dono novo", async () => {
+    const sourceKey = `fencing-${randomUUID()}`;
+    const srcRes = await migratorClient.query<{ id: string }>(
+      `INSERT INTO app.job_sources (key, tenant, scope_key, adapter_type, trusted_hosts, enabled, ttl_seconds)
+       VALUES ($1, '', 'default', 'http_json', ARRAY['example.invalid'], true, 7200)
+       RETURNING id`,
+      [sourceKey]
+    );
+    const sourceId = srcRes.rows[0]!.id;
+
+    try {
+      const { runId } = await enqueueSourceRunIdempotent(syncPool, sourceId, "default");
+      const oldLease = await claimNextRunnableSyncLease(syncPool, { runId });
+      expect(oldLease).not.toBeNull();
+      const staleLease = oldLease!;
+
+      // Simula expiração da lease do worker antigo e libera apenas o sync_slot local do teste
+      await migratorClient.query(
+        "UPDATE app.job_sources SET lock_until = clock_timestamp() - interval '5 seconds' WHERE id = $1::uuid",
+        [sourceId]
+      );
+      await releaseClaimedSyncSlot(syncPool, staleLease);
+
+      const recovered = await recoverExpiredLeases(syncPool);
+      expect(recovered).toBeGreaterThanOrEqual(1);
+
+      const newLease = await claimNextRunnableSyncLease(syncPool, { runId });
+      expect(newLease).not.toBeNull();
+      expect(newLease!.run.leaseToken).not.toBe(staleLease.run.leaseToken);
+      expect(newLease!.run.leaseVersion).toBeGreaterThan(staleLease.run.leaseVersion);
+
+      const staleUrl = `https://example.invalid/jobs/stale-${randomUUID()}`;
+      const validUrl = `https://example.invalid/jobs/valid-${randomUUID()}`;
+
+      // Worker antigo tenta commitar lote após perder lease -> fencing rejeita com rollback integral
+      const staleResult = await executeClaimedBatch(syncPool, staleLease, {
+        deadlineMs: Date.now() + 15_000,
+        adapterRegistry: createTestAdapterRegistry({
+          [sourceKey]: createFakeSourceAdapter({
+            fetchBatch: async () => ({
+              items: [
+                {
+                  externalId: "stale-1",
+                  canonicalUrl: staleUrl,
+                  title: "Vaga Zumbi",
+                  company: null,
+                  descriptionText: "Não deveria persistir.",
+                  stackTags: ["typescript"],
+                  contractType: "clt",
+                  workMode: "remote",
+                  seniority: "junior",
+                  country: "BR",
+                  location: null,
+                  eligibleCountries: ["BR"],
+                  salaryMin: null,
+                  salaryMax: null,
+                  currency: null,
+                  salaryPeriod: "unknown",
+                  publishedAt: null,
+                  expiresAt: null,
+                  contentHash: "",
+                },
+              ],
+              nextCursor: null,
+              hasMore: false,
+              scopeAuthoritative: true,
+            }),
+          }),
+        }),
+      });
+      expect(staleResult.outcome).toBe("lease_lost");
+
+      const staleJobCheck = await migratorClient.query(
+        "SELECT id FROM app.jobs WHERE canonical_url = $1",
+        [staleUrl]
+      );
+      expect(staleJobCheck.rowCount).toBe(0);
+
+      // Novo dono continua detentor do lease válido e grava normalmente
+      const validResult = await executeClaimedBatch(syncPool, newLease!, {
+        deadlineMs: Date.now() + 15_000,
+        adapterRegistry: createTestAdapterRegistry({
+          [sourceKey]: createFakeSourceAdapter({
+            fetchBatch: async () => ({
+              items: [
+                {
+                  externalId: "valid-1",
+                  canonicalUrl: validUrl,
+                  title: "Vaga Dono Novo",
+                  company: null,
+                  descriptionText: "Deve persistir normalmente.",
+                  stackTags: ["typescript"],
+                  contractType: "clt",
+                  workMode: "remote",
+                  seniority: "junior",
+                  country: "BR",
+                  location: null,
+                  eligibleCountries: ["BR"],
+                  salaryMin: null,
+                  salaryMax: null,
+                  currency: null,
+                  salaryPeriod: "unknown",
+                  publishedAt: null,
+                  expiresAt: null,
+                  contentHash: "",
+                },
+              ],
+              nextCursor: null,
+              hasMore: false,
+              scopeAuthoritative: true,
+            }),
+          }),
+        }),
+      });
+      expect(validResult.outcome).toBe("succeeded");
+
+      const validJobCheck = await migratorClient.query(
+        "SELECT id FROM app.jobs WHERE canonical_url = $1",
+        [validUrl]
+      );
+      expect(validJobCheck.rowCount).toBe(1);
+    } finally {
+      await migratorClient.query("DELETE FROM app.ingest_receipts WHERE source_id = $1::uuid", [sourceId]);
+      await migratorClient.query("DELETE FROM app.sync_runs WHERE source_id = $1::uuid", [sourceId]);
+      await migratorClient.query("DELETE FROM app.job_source_listings WHERE source_id = $1::uuid", [sourceId]);
+      await migratorClient.query("DELETE FROM app.jobs WHERE primary_source_id = $1::uuid", [sourceId]);
+      await migratorClient.query("DELETE FROM app.job_sources WHERE id = $1::uuid", [sourceId]);
     }
   });
 });

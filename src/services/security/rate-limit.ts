@@ -129,3 +129,16 @@ export async function enforceAuthenticatedUserRateLimit(
     buildBucket("auth_user", input.userId, 60, 60, secret),
   ]);
 }
+
+export async function enforceSourceRefreshRateLimit(
+  input: { userId: string },
+  options?: RateLimitRuntimeOptions
+): Promise<RateLimitConsumptionResult> {
+  const env = options?.env ?? process.env;
+  const secret = getSecurityEnv(env).RATE_LIMIT_HMAC_SECRET;
+  const pool = options?.pool ?? getAppPool(env);
+
+  return enforceBuckets(pool, [
+    buildBucket("source_refresh_user", input.userId, 60, 1, secret),
+  ]);
+}

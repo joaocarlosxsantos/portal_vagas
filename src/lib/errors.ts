@@ -12,6 +12,7 @@ export type AppErrorCode =
   | "unsupported_media_type"
   | "rate_limited"
   | "service_unavailable"
+  | "sync_disabled"
   | "not_implemented";
 
 export class AppError extends Error {
@@ -176,10 +177,11 @@ export class RateLimitError extends AppError {
 export class ServiceUnavailableError extends AppError {
   constructor(
     safeMessage = "Serviço temporariamente indisponível.",
-    cause?: unknown
+    cause?: unknown,
+    code: "service_unavailable" | "sync_disabled" = "service_unavailable"
   ) {
     super({
-      code: "service_unavailable",
+      code,
       statusCode: 503,
       safeMessage,
       cause,

@@ -1,5 +1,6 @@
 import type {
   ContractType,
+  LinkRelPolicy,
   SalaryPeriod,
   SeniorityLevel,
   Tier1JobSourceKey,
@@ -42,6 +43,12 @@ export interface NormalizedJobDraft {
   publishedAt: Date | null;
   expiresAt: Date | null;
   contentHash: string;
+  applicationUrl?: string | null;
+  attributionText?: string | null;
+  attributionUrl?: string | null;
+  linkRelPolicy?: LinkRelPolicy;
+  isClosed?: boolean;
+  extractionEvidence?: Record<string, unknown>;
 }
 
 export interface SourceFetchInput {
@@ -55,6 +62,8 @@ export interface SourceFetchResult {
   items: readonly NormalizedJobDraft[];
   nextCursor: Record<string, unknown> | null;
   hasMore: boolean;
+  /** True apenas quando o adaptador concluiu varredura completa do escopo autorizado. */
+  scopeAuthoritative?: boolean;
 }
 
 export interface JobSourceAdapter {

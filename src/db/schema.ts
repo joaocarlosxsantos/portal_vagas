@@ -290,6 +290,7 @@ export const jobSourceListings = appSchema.table(
     lastSeenAt: timestamp("last_seen_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
+    missedScans: integer("missed_scans").notNull().default(0),
     active: boolean("active").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
@@ -323,6 +324,10 @@ export const jobSourceListings = appSchema.table(
     check(
       "job_source_listings_rel_policy_chk",
       sql`${table.linkRelPolicy} IN ('noopener_noreferrer', 'noopener_noreferrer_nofollow')`
+    ),
+    check(
+      "job_source_listings_missed_scans_nonneg",
+      sql`${table.missedScans} >= 0`
     ),
   ]
 );
