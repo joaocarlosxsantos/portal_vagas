@@ -2,20 +2,23 @@
 
 Portal de busca e acompanhamento de vagas para desenvolvedores em modo **só links**.
 
-## Estado atual (PR-01 — Setup Base)
+## Estado atual (PR-02 — Schema PostgreSQL, Roles e FORCE RLS)
 
-Esta entrega inicial estabelece a fundação executável da aplicação:
+Esta etapa inclui toda a fundação do PR-01 mais a camada de dados e segurança de banco:
 
-- Shell inicial **RadarDev** com alternância de tema **Claro / Escuro** (preferência do sistema + cookie não sensível limitado ao host, sem fontes externas).
+- Shell **RadarDev** com alternância de tema **Claro / Escuro** (preferência do sistema + cookie não sensível limitado ao host, sem fontes externas).
 - Endpoint público de saúde `GET /api/v1/health` retornando `200 OK` com `{"status":"ok","service":"radardev"}` e `Cache-Control: no-store` (`405` para métodos não suportados).
-- Contratos tipados de ambiente (`src/lib/env.ts`), erros (`src/lib/errors.ts`), banco (`src/db/contracts.ts`) e adaptadores (`src/adapters/contracts.ts`).
-- Suíte inicial de testes unitários (Vitest), E2E (Playwright) e workflow de CI no GitHub Actions em **Node 24.x**.
+- Schema PostgreSQL `app` (9 tabelas via Drizzle ORM + migrações SQL versionadas em `drizzle/`), índice GIN `tsvector` (`portuguese` + `simple`), `stack_tags` GIN, B-tree parciais e triggers de `updated_at`.
+- Papéis restritos (`radardev_owner`, `radardev_app`, `radardev_sync` sem `SUPERUSER`/`BYPASSRLS`), função `app.current_user_id()`, `FORCE ROW LEVEL SECURITY` em `app.user_job_actions` e helper transacional `withUserTransaction`.
+- Guardas estritas de destino (`src/db/guard.ts`) por allowlists (`DB_ALLOWED_DEV_TARGETS`, `DB_ALLOWED_TEST_TARGETS`, `DB_PRODUCTION_TARGETS`) sem fallback para `DATABASE_URL`.
+- Seeds sintéticos idempotentes (`@example.invalid`, 12 vagas variadas e 13 fontes Tier 1 com `permission_status=owner_approved` e `enabled=false`).
 
-> **Nota:** Autenticação, conexão/migrações com PostgreSQL e adaptadores de fontes de vagas ainda **não** estão conectados nesta etapa.
+> **Nota:** Cadastro é aberto no MVP (`SIGNUP_MODE=open`), sem envio de e-mail transacional ou recuperação de senha nesta fase. Rotas de autenticação, catálogo público e adaptadores HTTP serão implementados nos próximos PRs.
 
 ## Requisitos
 
 - **Node.js `24.x`** (definido em `engines.node` e usado no CI e na Vercel)
+- **PostgreSQL 18** em CI/Neon (compatível com PostgreSQL 17+)
 - **npm** compatível
 
 ## Como executar localmente
@@ -38,4 +41,9 @@ Aplicação disponível em `http://localhost:3000` e healthcheck em `http://loca
 | `npm run lint` | Executa ESLint (`--max-warnings=0`) |
 | `npm run typecheck` | Valida tipos com `tsc --noEmit` |
 | `npm run test:unit` | Executa testes unitários (`vitest run --project unit`) |
+| `npm run test:integration` | Executa testes de integração SQL/RLS contra `TEST_DATABASE_URL` |
 | `npm run test:e2e` | Executa testes E2E (`playwright test`) contra build de produção |
+| `npm run db:generate` | Gera migrações SQL a partir de `src/db/schema.ts` |
+| `npm run db:migrate` | Aplica migrações pendentes após validar `DB_MIGRATION_TARGET` e allowlists |
+| `npm run db:seed` | Popula fixtures sintéticas em `dev` ou `test` (recusa `production`) |
+| `npm run db:check` | Valida versão do Postgres, roles, tabelas, índices e `FORCE RLS` |

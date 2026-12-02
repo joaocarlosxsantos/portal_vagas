@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ConfigError } from "./errors";
+import { ConfigError } from "./errors.ts";
 
 const appEnvSchema = z.object({
   APP_ENV: z.enum(["local", "preview", "production", "test"]).default("local"),
@@ -23,8 +23,10 @@ const postgresUrlSchema = z
 const databaseEnvSchema = z.object({
   DATABASE_URL: postgresUrlSchema,
   DATABASE_MIGRATION_URL: postgresUrlSchema.optional(),
+  DATABASE_URL_UNPOOLED: postgresUrlSchema.optional(),
   SYNC_DATABASE_URL: postgresUrlSchema.optional(),
   TEST_DATABASE_URL: postgresUrlSchema.optional(),
+  TEST_MIGRATION_DATABASE_URL: postgresUrlSchema.optional(),
 });
 
 const secretStringSchema = z
