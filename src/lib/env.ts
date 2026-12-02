@@ -1,9 +1,25 @@
 import { z } from "zod";
 import { ConfigError } from "./errors.ts";
 
+const appOriginSchema = z
+  .url()
+  .refine((value) => {
+    try {
+      const parsed = new URL(value);
+      return (
+        (parsed.protocol === "http:" || parsed.protocol === "https:") &&
+        parsed.origin === value &&
+        parsed.username === "" &&
+        parsed.password === ""
+      );
+    } catch {
+      return false;
+    }
+  }, "APP_ORIGIN deve ser uma origem HTTP/HTTPS exata, sem path, query ou barra final");
+
 const appEnvSchema = z.object({
   APP_ENV: z.enum(["local", "preview", "production", "test"]).default("local"),
-  APP_ORIGIN: z.url().default("http://localhost:3000"),
+  APP_ORIGIN: appOriginSchema.default("http://localhost:3000"),
   SIGNUP_MODE: z.literal("open").default("open"),
   SYNC_ENABLED: z
     .enum(["true", "false"])
@@ -26,7 +42,8 @@ const databaseEnvSchema = z.object({
   DATABASE_URL_UNPOOLED: postgresUrlSchema.optional(),
   SYNC_DATABASE_URL: postgresUrlSchema.optional(),
   TEST_DATABASE_URL: postgresUrlSchema.optional(),
-  TEST_MIGRATION_DATABASE_URL: postgresUrlSchema.optional(),
+  TEST_SYNC_DATABASE_URL: postgresUrlSchema.optional(),
+  TEST_DATABASE_MIGRATION_URL: postgresUrlSchema.optional(),
 });
 
 const secretStringSchema = z
@@ -76,7 +93,17 @@ export function getAppEnv(source: NodeJS.ProcessEnv = process.env): AppEnvConfig
 export function getDatabaseEnv(
   source: NodeJS.ProcessEnv = process.env
 ): DatabaseEnvConfig {
-  return parseSection(databaseEnvSchema, source, "database");
+  // Compatibilidade transitória caso algum ambiente ainda defina o nome legado
+  const normalizedSource: NodeJS.ProcessEnv =
+    source.TEST_DATABASE_MIGRATION_URL === undefined &&
+    source.TEST_MIGRATION_DATABASE_URL !== undefined
+      ? {
+          ...source,
+          TEST_DATABASE_MIGRATION_URL: source.TEST_MIGRATION_DATABASE_URL,
+        }
+      : source;
+
+  return parseSection(databaseEnvSchema, normalizedSource, "database");
 }
 
 export function getSecurityEnv(

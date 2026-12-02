@@ -70,3 +70,15 @@ export interface AuthenticatedSessionContext {
   sessionId: string;
   expiresAt: Date;
 }
+
+export interface AuthenticatedSessionUser {
+  id: string;
+  name: string;
+  email: string;
+}
+
+export interface VerifiedSessionContext extends AuthenticatedSessionContext {
+  readonly user: AuthenticatedSessionUser;
+  readonly lastSeenAt: Date;
+  readonly tokenHash: string;
+}
