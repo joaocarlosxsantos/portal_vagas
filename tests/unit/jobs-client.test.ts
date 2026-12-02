@@ -1,4 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
+import {
+  buildAppendSearchParams,
+  createSearchGenerationParams,
+  EMPTY_FILTERS_STATE,
+  type PostedRangeOption,
+} from "@/components/jobs/jobs-filters-panel";
 import { createAuthApiClient } from "@/lib/client/auth-api";
 import {
   buildJobsSearchQueryString,
@@ -188,5 +194,77 @@ describe("jobs client HTTP, URL sanitization and formatters", () => {
     expect(qs).toContain("stack=csharp&stack=dotnet");
     expect(qs).toContain("work_mode=remote");
     expect(qs).toContain("hide_applied=true");
+  });
+
+  it("congela postedAfter por geração de busca nos períodos relativos e só recalcula em nova geração sem cursor", () => {
+    vi.useFakeTimers();
+    try {
+      const baseTime = new Date("2026-12-02T12:00:00.000Z");
+      const ranges: Array<Exclude<PostedRangeOption, "">> = [
+        "24h",
+        "3d",
+        "7d",
+        "30d",
+      ];
+
+      for (const range of ranges) {
+        vi.setSystemTime(baseTime);
+
+        const page1 = createSearchGenerationParams(
+          "dotnet",
+          "newest",
+          { ...EMPTY_FILTERS_STATE, postedRange: range },
+          20
+        );
+        expect(page1.postedAfter).toBeTruthy();
+
+        const page1Qs = buildJobsSearchQueryString(page1);
+        const page1UrlParams = new URLSearchParams(page1Qs);
+        expect(page1UrlParams.get("cursor")).toBeNull();
+        expect(page1UrlParams.get("posted_after")).toBe(page1.postedAfter);
+
+        // Avança o relógio 5 segundos antes do usuário clicar em "Carregar mais"
+        vi.advanceTimersByTime(5000);
+
+        const page2 = buildAppendSearchParams(page1, "cur_tok_2");
+        expect(page2.postedAfter).toBe(page1.postedAfter);
+        expect(page2.cursor).toBe("cur_tok_2");
+
+        const page2UrlParams = new URLSearchParams(
+          buildJobsSearchQueryString(page2)
+        );
+        expect(page2UrlParams.get("posted_after")).toBe(
+          page1UrlParams.get("posted_after")
+        );
+        expect(page2UrlParams.get("cursor")).toBe("cur_tok_2");
+
+        // Nova geração explícita ou mudança de período reinicia corte e omite cursor
+        const nextRange: Exclude<PostedRangeOption, ""> =
+          range === "7d" ? "24h" : "7d";
+        const newGenerationSameRange = createSearchGenerationParams(
+          "dotnet",
+          "newest",
+          { ...EMPTY_FILTERS_STATE, postedRange: range },
+          20
+        );
+        expect(newGenerationSameRange.postedAfter).not.toBe(page1.postedAfter);
+        expect("cursor" in newGenerationSameRange).toBe(false);
+
+        const changedPeriodGeneration = createSearchGenerationParams(
+          "dotnet",
+          "newest",
+          { ...EMPTY_FILTERS_STATE, postedRange: nextRange },
+          20
+        );
+        expect(changedPeriodGeneration.postedAfter).not.toBe(page1.postedAfter);
+        expect(
+          new URLSearchParams(
+            buildJobsSearchQueryString(changedPeriodGeneration)
+          ).get("cursor")
+        ).toBeNull();
+      }
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

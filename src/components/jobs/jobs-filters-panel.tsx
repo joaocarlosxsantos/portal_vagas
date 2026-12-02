@@ -96,7 +96,10 @@ export const EMPTY_FILTERS_STATE: JobsFilterUiState = {
   hideApplied: false,
 };
 
-export function postedRangeToIso(range: PostedRangeOption): string | undefined {
+export function postedRangeToIso(
+  range: PostedRangeOption,
+  nowMs = Date.now()
+): string | undefined {
   if (!range) return undefined;
   const hoursMap: Record<Exclude<PostedRangeOption, "">, number> = {
     "24h": 24,
@@ -105,15 +108,18 @@ export function postedRangeToIso(range: PostedRangeOption): string | undefined {
     "30d": 720,
   };
   const hours = hoursMap[range];
-  return new Date(Date.now() - hours * 3600_000).toISOString();
+  return new Date(nowMs - hours * 3600_000).toISOString();
 }
+
+export type SearchGenerationBaseParams = Omit<ClientJobsSearchParams, "cursor">;
 
 export function buildSearchParamsFromUi(
   q: string,
   sort: "newest" | "relevance" | "salary_desc",
   filters: JobsFilterUiState,
   limit = 20,
-  cursor?: string | null
+  cursor?: string | null,
+  nowMs = Date.now()
 ): ClientJobsSearchParams {
   const hasRangeBound =
     filters.salaryMin.trim().length > 0 || filters.salaryMax.trim().length > 0;
@@ -137,10 +143,49 @@ export function buildSearchParamsFromUi(
     salaryPeriod: salaryPeriod || undefined,
     hasSalary: filters.hasSalary ? true : undefined,
     source: filters.source,
-    postedAfter: postedRangeToIso(filters.postedRange),
+    postedAfter: postedRangeToIso(filters.postedRange, nowMs),
     hideApplied: filters.hideApplied || undefined,
     sort,
     limit,
+    cursor,
+  };
+}
+
+/**
+ * Captura os parâmetros absolutos de uma nova geração de busca (página 1),
+ * congelando `postedAfter` no instante `nowMs` para evitar mudança de `filterHash` na paginação.
+ */
+export function createSearchGenerationParams(
+  q: string,
+  sort: "newest" | "relevance" | "salary_desc",
+  filters: JobsFilterUiState,
+  limit = 20,
+  nowMs = Date.now()
+): SearchGenerationBaseParams {
+  const { cursor: _ignored, ...baseParams } = buildSearchParamsFromUi(
+    q,
+    sort,
+    filters,
+    limit,
+    undefined,
+    nowMs
+  );
+  void _ignored;
+  return baseParams;
+}
+
+/**
+ * Constrói os parâmetros da página seguinte reaproveitando integralmente o snapshot
+ * absoluto capturado na geração atual e variando apenas `cursor` (e `limit` opcional).
+ */
+export function buildAppendSearchParams(
+  generationParams: SearchGenerationBaseParams,
+  cursor: string,
+  limitOverride?: number
+): ClientJobsSearchParams {
+  return {
+    ...generationParams,
+    limit: limitOverride ?? generationParams.limit,
     cursor,
   };
 }

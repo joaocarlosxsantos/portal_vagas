@@ -29,10 +29,12 @@ import {
 import { JobCard } from "@/components/jobs/job-card";
 import { JobDetailDialog } from "@/components/jobs/job-detail-dialog";
 import {
-  buildSearchParamsFromUi,
+  buildAppendSearchParams,
+  createSearchGenerationParams,
   EMPTY_FILTERS_STATE,
   JobsFiltersPanel,
   type JobsFilterUiState,
+  type SearchGenerationBaseParams,
 } from "@/components/jobs/jobs-filters-panel";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 
@@ -82,9 +84,11 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
   const [detailJob, setDetailJob] = useState<JobDetailDto | null>(null);
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [searchNonce, setSearchNonce] = useState(0);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const requestSeqRef = useRef(0);
+  const activeGenerationRef = useRef<SearchGenerationBaseParams | null>(null);
 
   const showToast = useCallback((message: string) => {
     setToastMessage(message);
@@ -158,27 +162,59 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
     []
   );
 
+  const updateFilters = useCallback(
+    (
+      updater:
+        | JobsFilterUiState
+        | ((prev: JobsFilterUiState) => JobsFilterUiState)
+    ) => {
+      setNextCursor(null);
+      setHasMore(false);
+      setFilters(updater);
+    },
+    []
+  );
+
   const loadJobs = useCallback(
     (mode: "replace" | "append", cursorOverride?: string | null) => {
-      const seq = ++requestSeqRef.current;
       if (mode === "append") {
+        const generationParams = activeGenerationRef.current;
+        if (!generationParams || !cursorOverride) {
+          setLoadingMore(false);
+          return;
+        }
+        const seq = ++requestSeqRef.current;
         setLoadingMore(true);
-      } else if (items.length === 0) {
+        setErrorState(null);
+        const params = buildAppendSearchParams(
+          generationParams,
+          cursorOverride
+        );
+        void jobsApiClient.searchJobs(params).then((result) => {
+          applySearchResult(seq, "append", result);
+        });
+        return;
+      }
+
+      const seq = ++requestSeqRef.current;
+      if (items.length === 0) {
         setInitialLoading(true);
       } else {
         setRefreshing(true);
       }
+      setNextCursor(null);
+      setHasMore(false);
       setErrorState(null);
 
-      const params = buildSearchParamsFromUi(
+      const generationParams = createSearchGenerationParams(
         appliedQuery,
         sort,
         filters,
-        20,
-        mode === "append" ? cursorOverride : undefined
+        20
       );
-      void jobsApiClient.searchJobs(params).then((result) => {
-        applySearchResult(seq, mode, result);
+      activeGenerationRef.current = generationParams;
+      void jobsApiClient.searchJobs(generationParams).then((result) => {
+        applySearchResult(seq, "replace", result);
       });
     },
     [appliedQuery, sort, filters, items.length, applySearchResult]
@@ -187,15 +223,21 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
   useEffect(() => {
     let cancelled = false;
     const seq = ++requestSeqRef.current;
-    const params = buildSearchParamsFromUi(appliedQuery, sort, filters, 20);
-    void jobsApiClient.searchJobs(params).then((result) => {
+    const generationParams = createSearchGenerationParams(
+      appliedQuery,
+      sort,
+      filters,
+      20
+    );
+    activeGenerationRef.current = generationParams;
+    void jobsApiClient.searchJobs(generationParams).then((result) => {
       if (cancelled) return;
       applySearchResult(seq, "replace", result);
     });
     return () => {
       cancelled = true;
     };
-  }, [appliedQuery, sort, filters, applySearchResult]);
+  }, [appliedQuery, sort, filters, searchNonce, applySearchResult]);
 
   const availableSourceKeys = useMemo(() => {
     const keys = new Set<string>();
@@ -213,6 +255,8 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
         id: "q",
         label: `Busca: ${appliedQuery.trim()}`,
         remove: () => {
+          setNextCursor(null);
+          setHasMore(false);
           setQueryInput("");
           setAppliedQuery("");
         },
@@ -223,7 +267,7 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
         id: `stack-${tag}`,
         label: `Stack: ${tag}`,
         remove: () =>
-          setFilters((f) => ({
+          updateFilters((f) => ({
             ...f,
             stack: f.stack.filter((x) => x !== tag),
           })),
@@ -234,7 +278,7 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
         id: `wm-${wm}`,
         label: formatWorkModeLabel(wm),
         remove: () =>
-          setFilters((f) => ({
+          updateFilters((f) => ({
             ...f,
             workMode: f.workMode.filter((x) => x !== wm),
           })),
@@ -245,7 +289,7 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
         id: `sen-${sen}`,
         label: formatSeniorityLabel(sen),
         remove: () =>
-          setFilters((f) => ({
+          updateFilters((f) => ({
             ...f,
             seniority: f.seniority.filter((x) => x !== sen),
           })),
@@ -256,7 +300,7 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
         id: `contract-${c}`,
         label: formatContractLabel(c),
         remove: () =>
-          setFilters((f) => ({
+          updateFilters((f) => ({
             ...f,
             contract: f.contract.filter((x) => x !== c),
           })),
@@ -266,14 +310,14 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
       chips.push({
         id: "country",
         label: `País: ${filters.country}`,
-        remove: () => setFilters((f) => ({ ...f, country: "" })),
+        remove: () => updateFilters((f) => ({ ...f, country: "" })),
       });
     }
     if (filters.location.trim()) {
       chips.push({
         id: "location",
         label: `Local: ${filters.location.trim()}`,
-        remove: () => setFilters((f) => ({ ...f, location: "" })),
+        remove: () => updateFilters((f) => ({ ...f, location: "" })),
       });
     }
     if (filters.salaryMin || filters.salaryMax || filters.hasSalary) {
@@ -281,7 +325,7 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
         id: "salary",
         label: filters.hasSalary ? "Com salário" : "Faixa salarial",
         remove: () =>
-          setFilters((f) => ({
+          updateFilters((f) => ({
             ...f,
             salaryMin: "",
             salaryMax: "",
@@ -294,7 +338,7 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
         id: `src-${src}`,
         label: `Portal: ${src}`,
         remove: () =>
-          setFilters((f) => ({
+          updateFilters((f) => ({
             ...f,
             source: f.source.filter((x) => x !== src),
           })),
@@ -304,20 +348,22 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
       chips.push({
         id: "posted",
         label: `Período: ${filters.postedRange}`,
-        remove: () => setFilters((f) => ({ ...f, postedRange: "" })),
+        remove: () => updateFilters((f) => ({ ...f, postedRange: "" })),
       });
     }
     if (filters.hideApplied) {
       chips.push({
         id: "hideApplied",
         label: "Ocultar candidatadas/arquivadas",
-        remove: () => setFilters((f) => ({ ...f, hideApplied: false })),
+        remove: () => updateFilters((f) => ({ ...f, hideApplied: false })),
       });
     }
     return chips;
-  }, [appliedQuery, filters]);
+  }, [appliedQuery, filters, updateFilters]);
 
   function clearAllFilters() {
+    setNextCursor(null);
+    setHasMore(false);
     setQueryInput("");
     setAppliedQuery("");
     setFilters(EMPTY_FILTERS_STATE);
@@ -476,7 +522,7 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
               idPrefix="desktop"
               filters={filters}
               availableSourceKeys={availableSourceKeys}
-              onChange={setFilters}
+              onChange={updateFilters}
               onClearAll={clearAllFilters}
             />
           </aside>
@@ -489,7 +535,13 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
               className="search-form-row"
               onSubmit={(e) => {
                 e.preventDefault();
-                setAppliedQuery(queryInput);
+                setNextCursor(null);
+                setHasMore(false);
+                if (queryInput === appliedQuery) {
+                  setSearchNonce((n) => n + 1);
+                } else {
+                  setAppliedQuery(queryInput);
+                }
               }}
             >
               <div className="search-input-wrap">
@@ -518,6 +570,8 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
                     type="button"
                     className="search-clear-btn"
                     onClick={() => {
+                      setNextCursor(null);
+                      setHasMore(false);
                       setQueryInput("");
                       setAppliedQuery("");
                     }}
@@ -566,11 +620,13 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
                   id="jobs-sort-select"
                   className="portal-select"
                   value={sort}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    setNextCursor(null);
+                    setHasMore(false);
                     setSort(
                       e.target.value as "newest" | "relevance" | "salary_desc"
-                    )
-                  }
+                    );
+                  }}
                 >
                   <option value="newest">Mais recentes</option>
                   <option value="relevance">Maior aderência</option>
@@ -842,7 +898,7 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
           idPrefix="mobile"
           filters={filters}
           availableSourceKeys={availableSourceKeys}
-          onChange={setFilters}
+          onChange={updateFilters}
           onClearAll={clearAllFilters}
         />
       </ModalDialog>
