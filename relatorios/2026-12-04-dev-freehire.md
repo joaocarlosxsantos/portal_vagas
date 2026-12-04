@@ -25,3 +25,19 @@ Branch: `fix/freehire-rejeicoes` (base `origin/main`, `95d2b96`)
 - `npm run build` — passou.
 - `npm run test:e2e` — 56/56.
 - `.env.local` não foi aberto nem impresso; `db:seed` não foi executado.
+
+## Adendo — correção da reprovação QA (2026-12-04)
+
+- A busca agora projeta a fonte, atribuição e URLs a partir de listing ativo cuja fonte está elegível para a consulta. Detalhe e apply-click também escolhem listing ativo de fonte habilitada e dentro da janela de atualização; quando há listing secundário elegível, rótulo, link e candidatura apontam para ele.
+- Regressão de integração cobre fonte primária desativada com fonte secundária ativa nos fluxos de busca, detalhe e apply-click; valida `source.id`, `source.key` e URL externa.
+- O adapter agrega uma razão segura por registro (por exemplo, `schema_countries_invalid` ou `schema_skills_invalid`). O servidor emite uma linha JSON `sync_records_rejected` por lote com `sourceKey`, `runId`, total e mapa de códigos/contagens, sem valores dos registros recebidos.
+- Sem migration, `db:seed`, leitura/impressão manual de `.env.local` ou alterações de produção.
+
+### Verificações desta correção
+
+- `npm run lint` — passou.
+- `npm run typecheck` — passou.
+- `npm run test:unit` — 131/131.
+- `APP_ENV=test`, `DB_CHECK_TARGET=test`, `npm run test:integration -- --pool=forks` — 54/54 em 11 arquivos (`radardev_test`); os dois testes focados passaram 7/7.
+- `npm run build` — passou.
+- `npm run test:e2e` — 56/56.

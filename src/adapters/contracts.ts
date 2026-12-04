@@ -63,6 +63,8 @@ export interface SourceFetchResult {
   items: readonly NormalizedJobDraft[];
   /** Upstream records rejected before normalization; never silently dropped. */
   rejectedCount?: number;
+  /** Aggregated safe reason codes; never contains source records or field values. */
+  rejectionReasons?: Readonly<Record<string, number>>;
   nextCursor: Record<string, unknown> | null;
   hasMore: boolean;
   /** True apenas quando o adaptador concluiu varredura completa do escopo autorizado. */

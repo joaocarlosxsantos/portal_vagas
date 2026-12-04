@@ -256,6 +256,37 @@ export function buildPrimaryListingLateralJoin(): SQL {
   `;
 }
 
+/** Selects a listing that is active and belongs to a currently eligible source. */
+export function buildEligibleListingLateralJoin(sourceIds?: readonly string[]): SQL {
+  const sourceCondition = sourceIds
+    ? sql`AND l.source_id = ANY(${sql`ARRAY[${sql.join(sourceIds.map((id) => sql`${id}::uuid`), sql`, `)}]::uuid[]`})`
+    : sql`AND s.enabled = true
+      AND (s.last_success_at IS NULL OR s.last_success_at >= now() - interval '7 days')`;
+
+  return sql`
+    LEFT JOIN LATERAL (
+      SELECT
+        l.source_id,
+        s.key AS source_key,
+        l.canonical_url,
+        l.application_url,
+        l.attribution_text,
+        l.attribution_url,
+        l.link_rel_policy
+      FROM app.job_source_listings l
+      INNER JOIN app.job_sources s ON s.id = l.source_id
+      WHERE l.job_id = j.id
+        AND l.active = true
+        ${sourceCondition}
+      ORDER BY
+        (l.source_id = j.primary_source_id) DESC,
+        l.last_seen_at DESC,
+        l.id ASC
+      LIMIT 1
+    ) pl ON true
+  `;
+}
+
 export function buildTextArraySql(values: readonly string[]): SQL {
   return sql`ARRAY[${sql.join(
     values.map((value) => sql`${value}`),

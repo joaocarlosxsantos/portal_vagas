@@ -461,6 +461,7 @@ export type SourceFetchContractValidation =
       nextCursor: Record<string, unknown> | null;
       scopeAuthoritative: boolean;
       rejectedCount: number;
+      rejectionReasons: Readonly<Record<string, number>>;
     }
   | {
       ok: false;
@@ -515,6 +516,25 @@ export function validateSourceFetchResult(
       errorCode: "payload_oversize",
       message: `Lote excedeu o limite máximo de ${SYNC_MAX_ITEMS_PER_BATCH} itens por página.`,
     };
+  }
+
+  const rawReasons = candidate.rejectionReasons;
+  const rejectionReasons: Record<string, number> = {};
+  if (rawReasons !== undefined) {
+    if (!isPlainJsonRecord(rawReasons)) {
+      return { ok: false, category: "malformed", errorCode: "malformed_contract", message: "Motivos agregados de rejeiÃ§Ã£o invÃ¡lidos." };
+    }
+    for (const [code, count] of Object.entries(rawReasons)) {
+      if (!/^(schema|normalization)_[a-z0-9_]{1,56}$/.test(code) || !Number.isSafeInteger(count) || (count as number) < 1) {
+        return { ok: false, category: "malformed", errorCode: "malformed_contract", message: "Motivos agregados de rejeiÃ§Ã£o invÃ¡lidos." };
+      }
+      rejectionReasons[code] = count as number;
+    }
+    if (Object.values(rejectionReasons).reduce((sum, count) => sum + count, 0) !== rejectedCount) {
+      return { ok: false, category: "malformed", errorCode: "malformed_contract", message: "Contagem de motivos de rejeiÃ§Ã£o inconsistente." };
+    }
+  } else if (rejectedCount > 0) {
+    rejectionReasons.unspecified = rejectedCount;
   }
 
   if (
@@ -589,6 +609,7 @@ export function validateSourceFetchResult(
     nextCursor: validatedCursor,
     scopeAuthoritative: Boolean(candidate.scopeAuthoritative),
     rejectedCount,
+    rejectionReasons,
   };
 }
 
@@ -603,6 +624,7 @@ export type PreparedBatchForCommit =
       ok: true;
       fetchedCount: number;
       batchRejectedCount: number;
+      rejectionReasons: Readonly<Record<string, number>>;
       totalRejectedCount: number;
       drafts: ValidatedSyncDraft[];
       hasMore: boolean;
@@ -626,6 +648,7 @@ export function prepareValidatedBatchForCommit(
 
   const validDrafts: ValidatedSyncDraft[] = [];
   let batchRejectedCount = contract.rejectedCount;
+  const rejectionReasons = { ...contract.rejectionReasons };
 
   for (const rawDraft of contract.items) {
     const checked = sanitizeNormalizedJobDraft(rawDraft);
@@ -633,6 +656,7 @@ export function prepareValidatedBatchForCommit(
       validDrafts.push(checked.draft);
     } else {
       batchRejectedCount += 1;
+      rejectionReasons.normalized_draft_invalid = (rejectionReasons.normalized_draft_invalid ?? 0) + 1;
     }
   }
 
@@ -650,6 +674,7 @@ export function prepareValidatedBatchForCommit(
     ok: true,
     fetchedCount: contract.items.length + contract.rejectedCount,
     batchRejectedCount,
+      rejectionReasons,
     totalRejectedCount,
     drafts: validDrafts,
     hasMore: contract.hasMore,

@@ -430,6 +430,30 @@ describe("QA06: busca full-text, filtros, paginação por cursor e freshness", (
       publishedAt: new Date("2026-12-01T14:00:00.000Z"),
     });
 
+    const jobRecoveredBySecondary = await insertTestJob({
+      sourceId: disabledSrcId,
+      slug: "secondary-keeps-visible",
+      title: `Secondary Source ${tagScope}`,
+      descriptionText: "Visible only through its active secondary source listing.",
+      stackTags: ["TypeScript"],
+      contractType: "pj",
+      publishedAt: null,
+      applicationUrl: "https://disabled.example/jobs/primary-apply",
+    });
+    await migratorClient.query(
+      `INSERT INTO app.job_source_listings (
+         job_id, source_id, external_id, canonical_url, application_url,
+         attribution_text, attribution_url, link_rel_policy, active
+       ) VALUES ($1, $2, $3, $4, $5, 'Fonte secundária QA', $4, 'noopener_noreferrer', true)`,
+      [
+        jobRecoveredBySecondary,
+        freshSrcId,
+        `secondary-${jobRecoveredBySecondary}`,
+        `https://boards.greenhouse.io/qa06/jobs/${jobRecoveredBySecondary}-secondary`,
+        "https://apply.active.example/jobs/secondary",
+      ]
+    );
+
     const fetchSpy = vi.spyOn(globalThis, "fetch");
 
     try {
@@ -449,6 +473,33 @@ describe("QA06: busca full-text, filtros, paginação por cursor e freshness", (
       expect(csharpBody.items.map((j) => j.id)).toEqual([jobCsharp]);
       // Notice multiple listings produced only 1 item and prioritized valid applicationUrl
       expect(csharpBody.items[0]?.externalHost).toBe("apply.company.io");
+
+      const secondaryRes = await withAuthRoute(() =>
+        handleSearchJobsRequest(
+          new Request(`http://localhost:3000/api/v1/jobs?q=${encodeURIComponent(tagScope + " Secondary Source")}`, {
+            headers: { cookie: user.cookieHeader },
+          }),
+          { pool: appPool, env: testEnv }
+        )
+      );
+      const secondaryBody = (await secondaryRes.json()) as JobSearchResponseDto;
+      const secondaryItem = secondaryBody.items.find((job) => job.id === jobRecoveredBySecondary);
+      expect(secondaryItem?.source.id).toBe(freshSrcId);
+      expect(secondaryItem?.source.key).toBe(freshSrcKey);
+      expect(secondaryItem?.externalHost).toBe("apply.active.example");
+
+      const secondaryDetailRes = await withAuthRoute(() =>
+        handleGetJobDetailRequest(
+          new Request(`http://localhost:3000/api/v1/jobs/${jobRecoveredBySecondary}`, {
+            headers: { cookie: user.cookieHeader },
+          }),
+          jobRecoveredBySecondary,
+          { pool: appPool, env: testEnv }
+        )
+      );
+      const secondaryDetail = (await secondaryDetailRes.json()) as JobDetailResponseDto;
+      expect(secondaryDetail.job.source.id).toBe(freshSrcId);
+      expect(secondaryDetail.job.externalUrl).toBe("https://apply.active.example/jobs/secondary");
 
       // 2. q=.NET -> matches jobDotnet ONLY
       const dotnetRes = await withAuthRoute(() =>

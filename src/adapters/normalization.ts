@@ -55,21 +55,38 @@ export function normalizeJob(key: ImplementedSourceKey, input: {
 }
 
 /** Reject each invalid record explicitly; a single bad record cannot erase good ones. */
-export async function normalizeRecords<T>(schema: z.ZodType<T>, records: readonly unknown[], map: (record: T) => NormalizedJobDraft, signal?: AbortSignal): Promise<Pick<SourceFetchResult, "items" | "rejectedCount">> {
+export async function normalizeRecords<T>(schema: z.ZodType<T>, records: readonly unknown[], map: (record: T) => NormalizedJobDraft, signal?: AbortSignal): Promise<Pick<SourceFetchResult, "items" | "rejectedCount" | "rejectionReasons">> {
   const items: NormalizedJobDraft[] = [];
   let rejectedCount = 0;
+  const rejectionReasons: Record<string, number> = {};
+  const reject = (reason: string) => {
+    rejectedCount++;
+    rejectionReasons[reason] = (rejectionReasons[reason] ?? 0) + 1;
+  };
   for (const raw of records) {
     signal?.throwIfAborted();
     const parsed = schema.safeParse(raw);
-    if (!parsed.success) rejectedCount++;
+    if (!parsed.success) {
+      const field = parsed.error.issues[0]?.path[0];
+      const safeField = typeof field === "string" && /^[a-z_]{1,40}$/.test(field)
+        ? field
+        : "record";
+      reject(`schema_${safeField}_invalid`);
+    }
     else {
       try { items.push(map(parsed.data)); } catch (error) {
-        if (error instanceof Error && "category" in error && (error.category === "malformed" || error.category === "oversize")) rejectedCount++;
+        if (error instanceof Error && "category" in error && (error.category === "malformed" || error.category === "oversize")) {
+          const candidate = error as Error & { errorCode?: unknown };
+          const safeCode = typeof candidate.errorCode === "string" && /^[a-z0-9_]{1,48}$/.test(candidate.errorCode)
+            ? candidate.errorCode
+            : "invalid_record";
+          reject(`normalization_${safeCode}`);
+        }
         else throw error;
       }
     }
     await new Promise<void>((resolve) => setImmediate(resolve));
   }
   signal?.throwIfAborted();
-  return { items, rejectedCount };
+  return { items, rejectedCount, rejectionReasons };
 }

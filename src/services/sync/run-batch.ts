@@ -268,6 +268,17 @@ export async function executeClaimedBatch(
       };
     }
 
+    if (prepared.batchRejectedCount > 0) {
+      // Keep diagnostics aggregate-only: never include provider payloads or field values.
+      console.info(JSON.stringify({
+        event: "sync_records_rejected",
+        sourceKey: lease.run.sourceKey,
+        runId: lease.run.runId,
+        rejectedCount: prepared.batchRejectedCount,
+        reasons: prepared.rejectionReasons,
+      }));
+    }
+
     const batchId = resolveBatchId(
       lease.run.runId,
       lease.run.attemptCount,

@@ -246,6 +246,32 @@ describe("QA06: ações pessoais com RLS, CSRF e integridade de links", () => {
       title: "Senior Node.js Engineer",
       applicationUrl: "https://apply.empresa.com.br/roles/99",
     });
+    const secondarySourceId = randomUUID();
+    createdSourceIds.push(secondarySourceId);
+    const primarySource = await migratorClient.query<{ primary_source_id: string }>(
+      "SELECT primary_source_id FROM app.jobs WHERE id = $1::uuid",
+      [jobId]
+    );
+    await migratorClient.query("UPDATE app.job_sources SET enabled = false WHERE id = $1::uuid", [
+      primarySource.rows[0]!.primary_source_id,
+    ]);
+    await migratorClient.query(
+      `INSERT INTO app.job_sources (id, key, tenant, scope_key, adapter_type, enabled, last_success_at)
+       VALUES ($1, $2, '', $3, 'http_json', true, now())`,
+      [secondarySourceId, `actalt_${secondarySourceId.slice(0, 6)}`, `scope_${secondarySourceId.slice(0, 6)}`]
+    );
+    await migratorClient.query(
+      `INSERT INTO app.job_source_listings (
+         job_id, source_id, external_id, canonical_url, application_url, link_rel_policy, active
+       ) VALUES ($1, $2, $3, $4, $5, 'noopener_noreferrer', true)`,
+      [
+        jobId,
+        secondarySourceId,
+        `secondary-${jobId}`,
+        `https://boards.greenhouse.io/qa06/jobs/${jobId}-secondary`,
+        "https://apply.active.example/roles/secondary",
+      ]
+    );
 
     // 1. Save job -> preserves savedAt on duplicate true
     const save1Res = await withAuthRoute(() =>
@@ -288,8 +314,8 @@ describe("QA06: ações pessoais com RLS, CSRF e integridade de links", () => {
     );
     expect(apply1Res.status).toBe(200);
     const apply1 = (await apply1Res.json()) as ApplyClickMutationResponseDto;
-    expect(apply1.externalUrl).toBe("https://apply.empresa.com.br/roles/99");
-    expect(apply1.externalHost).toBe("apply.empresa.com.br");
+    expect(apply1.externalUrl).toBe("https://apply.active.example/roles/secondary");
+    expect(apply1.externalHost).toBe("apply.active.example");
     expect(apply1.applicationSubmitted).toBe(false);
     expect(apply1.action.status).toBe("opened");
     expect(apply1.action.savedAt).toBe(save1.action.savedAt);
