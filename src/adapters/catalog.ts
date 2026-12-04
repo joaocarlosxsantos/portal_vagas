@@ -2,7 +2,7 @@ import "server-only";
 import type { LinkHosts } from "./urls";
 import { SyncAdapterError } from "@/services/sync/retry";
 
-export const IMPLEMENTED_SOURCE_KEYS = ["gupy", "jobgether", "freehire", "github-issues-br"] as const;
+export const IMPLEMENTED_SOURCE_KEYS = ["gupy", "jobgether", "freehire", "github-issues-br", "remoteok", "himalayas", "jobicy"] as const;
 export type ImplementedSourceKey = (typeof IMPLEMENTED_SOURCE_KEYS)[number];
 
 export const GITHUB_ISSUE_REPOSITORIES = Object.freeze([
@@ -36,6 +36,24 @@ export const SOURCE_CATALOG = Object.freeze({
     queryKeys: ["state", "sort", "direction", "per_page", "page"] as readonly string[],
     links: { exact: ["github.com"] } as LinkHosts,
     label: "GitHub Issues BR", allowRedirect: false,
+  }),
+  remoteok: Object.freeze({
+    endpoint: "https://remoteok.com/api",
+    queryKeys: [] as readonly string[],
+    links: { exact: ["remoteok.com", "www.remoteok.com"] } as LinkHosts,
+    label: "Remote OK", allowRedirect: false,
+  }),
+  himalayas: Object.freeze({
+    endpoint: "https://himalayas.app/jobs/api",
+    queryKeys: ["limit", "cursor"] as readonly string[],
+    links: { exact: ["himalayas.app", "www.himalayas.app"] } as LinkHosts,
+    label: "Himalayas", allowRedirect: false,
+  }),
+  jobicy: Object.freeze({
+    endpoint: "https://jobicy.com/api/jobs",
+    queryKeys: ["count", "tag", "geo", "industry", "cursor"] as readonly string[],
+    links: { exact: ["jobicy.com", "www.jobicy.com"] } as LinkHosts,
+    label: "Jobicy", allowRedirect: false,
   }),
 });
 

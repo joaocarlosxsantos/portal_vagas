@@ -40,6 +40,27 @@ export const githubIssueRecord = z.object({
 });
 export const githubIssuesEnvelope = z.array(z.unknown()).max(30);
 
+export const remoteOkEnvelope = z.array(z.unknown()).max(5000);
+
+const salaryAmount = z.union([z.number().finite(), z.string().regex(/^\d{1,12}(?:\.\d{1,4})?$/)]).transform(String).nullish();
+export const himalayasRecord = z.object({
+  guid: link, title: text, companyName: text.nullish(), description: description,
+  pubDate: date, expiryDate: date, applicationLink: link,
+  locationRestrictions: z.array(z.string().trim().min(1).max(80)).max(100).nullish(),
+  timezoneRestrictions: z.array(z.string().trim().min(1).max(80)).max(100).nullish(),
+  minSalary: salaryAmount, maxSalary: salaryAmount, currency: z.string().trim().max(20).nullish(),
+  salaryPeriod: z.string().trim().max(20).nullish(),
+});
+export const himalayasEnvelope = z.object({ jobs: z.array(z.unknown()).max(20), nextCursor: z.string().max(2048).nullish() });
+
+export const jobicyRecord = z.object({
+  id, jobTitle: text, companyName: text.nullish(), jobDescription: description,
+  pubDate: date, expiryDate: date, jobGeo: text.nullish(), jobLevel: text.nullish(),
+  salaryMin: salaryAmount, salaryMax: salaryAmount, salaryCurrency: z.string().regex(/^[A-Z]{3}$/).nullish(),
+  salaryPeriod: z.string().trim().max(20).nullish(), url: link,
+});
+export const jobicyEnvelope = z.object({ jobs: z.array(z.unknown()).max(100), nextCursor: z.string().max(2048).nullish(), hasMore: z.boolean().optional() });
+
 export function parseEnvelope<T>(schema: z.ZodType<T>, value: unknown): T {
   const parsed = schema.safeParse(value);
   if (!parsed.success) throw adapterError("malformed", "malformed_contract");
