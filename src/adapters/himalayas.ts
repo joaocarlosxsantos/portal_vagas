@@ -33,7 +33,8 @@ export const himalayasAdapter: JobSourceAdapter = {
     if (nextCursor && envelope.jobs.length === 0) throw adapterError("malformed", "pagination_stalled");
     const normalized = await normalizeRecords(himalayasRecord, envelope.jobs, (job) => {
       const period = salaryPeriod(job.salaryPeriod);
-      const hasSalary = period !== "unknown" && !!job.salaryCurrency && (job.salaryMin != null || job.salaryMax != null);
+      const currency = job.currency && /^[A-Z]{3}$/.test(job.currency) ? job.currency : null;
+      const hasSalary = period !== "unknown" && currency !== null && (job.minSalary != null || job.maxSalary != null);
       return normalizeJob("himalayas", {
         externalId: job.guid,
         sourceJobUrl: job.guid,
@@ -45,9 +46,9 @@ export const himalayasAdapter: JobSourceAdapter = {
         // Spec identifies pubDate as last updated, not original publication.
         evidence: { updatedAt: job.pubDate ?? null, locationRestrictions: job.locationRestrictions ?? [], timezoneRestrictions: job.timezoneRestrictions ?? [] },
         expiresAt: job.expiryDate,
-        salaryMin: hasSalary ? job.salaryMin ?? null : null,
-        salaryMax: hasSalary ? job.salaryMax ?? null : null,
-        currency: hasSalary ? job.salaryCurrency ?? null : null,
+        salaryMin: hasSalary ? job.minSalary ?? null : null,
+        salaryMax: hasSalary ? job.maxSalary ?? null : null,
+        currency: hasSalary ? currency : null,
         salaryPeriod: hasSalary ? period : "unknown",
       });
     }, input.signal);

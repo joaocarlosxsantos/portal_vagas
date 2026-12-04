@@ -36,6 +36,17 @@ describe("Himalayas adapter", () => {
     const invalid = await himalayasAdapter.fetchBatch(input());
     expect(invalid).toMatchObject({ items: [], rejectedCount: 1 });
   });
+
+  it("omits salary when the live currency or period is not recognized", async () => {
+    const fixture = himalayasValid.jobs[0]!;
+    mockJson({ jobs: [{ ...fixture, salaryPeriod: "negotiable" }], nextCursor: null });
+    const unknownPeriod = await himalayasAdapter.fetchBatch(input());
+    expect(unknownPeriod.items[0]).toMatchObject({ salaryMin: null, salaryMax: null, currency: null, salaryPeriod: "unknown" });
+
+    mockJson({ jobs: [{ ...fixture, currency: "usd" }], nextCursor: null });
+    const unknownCurrency = await himalayasAdapter.fetchBatch(input());
+    expect(unknownCurrency.items[0]).toMatchObject({ salaryMin: null, salaryMax: null, currency: null, salaryPeriod: "unknown" });
+  });
 });
 
 describe("Jobicy adapter", () => {
