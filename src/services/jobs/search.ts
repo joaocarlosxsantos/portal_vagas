@@ -2,7 +2,7 @@ import "server-only";
 import type { NextResponse } from "next/server";
 import type { Pool } from "pg";
 import {
-  listEligibleStackTagRows,
+  listEligibleStackFacets,
   searchCatalogJobs,
 } from "@/db/repositories/jobs";
 import { listSourceFreshnessWithDbNow } from "@/db/repositories/sources";
@@ -21,7 +21,7 @@ import {
 import type { JobSearchResponseDto } from "@/services/jobs/dto";
 import { parseJobsSearchQuery } from "@/services/jobs/schemas";
 import { enqueueStaleSourcesFromSearchBestEffort } from "@/services/sync/enqueue";
-import { buildStackFacets } from "@/services/jobs/stack-tags";
+import { buildStackFacetsFromCounts } from "@/services/jobs/stack-tags";
 
 export interface JobsRouteOptions {
   pool?: Pool;
@@ -107,8 +107,8 @@ export async function handleSearchJobsRequest(
         cursorLast: decodedCursor ? decodedCursor.last : null,
         eligibleSourceIds,
       });
-      const stackFacets = buildStackFacets(
-        await listEligibleStackTagRows(tx, {
+      const stackFacets = buildStackFacetsFromCounts(
+        await listEligibleStackFacets(tx, {
           asOfExact,
           eligibleSourceIds,
           userId: context.userId,

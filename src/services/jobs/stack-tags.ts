@@ -1,7 +1,9 @@
 import { normalizeStackTag } from "@/services/jobs/schemas";
 
+export const TECHNOLOGY_TAG_VALUES = `angular ansible apache apachekafka aspnet aspnetcore aws azure bash c csharp css cypress dart datadog db2 deno django dotnet dynamodb elasticsearch elixir erlang express fastapi flask flutter gcp git github gitlab go golang grafana graphql groovy grpc hadoop haskell html java javascript jenkins jest kafka kotlin kubernetes laravel linux lua mongodb mysql nestjs nextjs nginx nodejs nuget objectivec ocaml oracle pandas php playwright postgresql powershell prisma python pytorch rabbitmq rails react redis ruby rust scala scikit-learn spring sqlite sql sqlserver swift terraform typescript vue`.split(" ");
+
 const TECHNOLOGY_TAGS = new Set(
-  `angular ansible apache apachekafka aspnet aspnetcore aws azure bash c csharp css cypress dart datadog db2 deno django dotnet dynamodb elasticsearch elixir erlang express fastapi flask flutter gcp git github gitlab go golang grafana graphql groovy grpc hadoop haskell html java javascript jenkins jest kafka kotlin kubernetes laravel linux lua mongodb mysql nestjs nextjs nginx nodejs nuget objectivec ocaml oracle pandas php playwright postgresql powershell prisma python pytorch rabbitmq rails react redis ruby rust scala scikit-learn spring sqlite sql sqlserver swift terraform typescript vue`.split(" ")
+  TECHNOLOGY_TAG_VALUES
 );
 
 const DISPLAY_LABELS: Record<string, string> = {
@@ -39,7 +41,7 @@ const DISPLAY_LABELS: Record<string, string> = {
   vue: "Vue",
 };
 
-const TECHNOLOGY_ALIASES: Readonly<Record<string, string>> = {
+export const TECHNOLOGY_ALIASES: Readonly<Record<string, string>> = {
   "asp.net": "aspnet",
   "asp.net core": "aspnetcore",
   "aspnet core": "aspnetcore",
@@ -71,6 +73,21 @@ export interface StackFacet {
   value: string;
   label: string;
   count: number;
+}
+
+export function buildStackFacetsFromCounts(
+  rows: readonly { value: string; count: string | number }[],
+  limit = 200
+): StackFacet[] {
+  return rows
+    .map(({ value, count }) => ({
+      value,
+      label: technologyTagLabel(value),
+      count: typeof count === "number" ? count : Number(count),
+    }))
+    .filter((facet) => Number.isSafeInteger(facet.count) && facet.count > 0)
+    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, "pt-BR"))
+    .slice(0, limit);
 }
 
 export function canonicalizeTechnologyTag(raw: string): string | null {
@@ -128,12 +145,8 @@ export function buildStackFacets(
     jobsByTag.set(value, jobs);
   }
 
-  return Array.from(jobsByTag, ([value, jobs]) => ({
+  return buildStackFacetsFromCounts(Array.from(jobsByTag, ([value, jobs]) => ({
     value,
-    label: technologyTagLabel(value),
     count: jobs.size,
-  }))
-    .filter((facet) => facet.count > 0)
-    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, "pt-BR"))
-    .slice(0, limit);
+  })), limit);
 }

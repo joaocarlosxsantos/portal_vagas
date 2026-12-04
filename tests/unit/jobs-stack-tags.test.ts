@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildStackFacets,
+  buildStackFacetsFromCounts,
   canonicalizeTechnologyTag,
   extractTechnologyTags,
 } from "@/services/jobs/stack-tags";
@@ -51,6 +52,12 @@ describe("stack tags de tecnologias", () => {
     }));
 
     expect(buildStackFacets(rows)).toEqual([
+      { value: "react", label: "React", count: 50_001 },
+    ]);
+  });
+
+  it("formata contagens agregadas pelo banco sem truncar valores acima de 50 mil", () => {
+    expect(buildStackFacetsFromCounts([{ value: "react", count: "50001" }])).toEqual([
       { value: "react", label: "React", count: 50_001 },
     ]);
   });
