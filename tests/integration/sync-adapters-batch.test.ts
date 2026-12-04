@@ -82,6 +82,21 @@ describe("QA08 real adapters through dispatcher with zero external network", () 
     expect(fetch).toHaveBeenCalledTimes(key === "github-issues-br" ? 6 : 2);
   }, 90000);
 
+  it("finishes Jobgether at its ten-page ceiling without a failure or tombstone", async () => {
+    const id = await source("jobgether");
+    const fixture = { ...jobgether, pagination: { hasMore: true } };
+    const fetch = intercept(fixture);
+    expect(await run(id)).toMatchObject({ outcome: "succeeded", rejectedCount: 0, deactivatedJobs: 0 });
+    expect(fetch).toHaveBeenCalledTimes(10);
+    const before = await owner.query("SELECT active FROM app.job_source_listings WHERE source_id=$1", [id]);
+    expect(before.rows).toEqual([{ active: true }]);
+
+    expect(await run(id)).toMatchObject({ outcome: "succeeded", insertedCount: 0, rejectedCount: 0, deactivatedJobs: 0 });
+    expect(fetch).toHaveBeenCalledTimes(20);
+    const after = await owner.query("SELECT active FROM app.job_source_listings WHERE source_id=$1", [id]);
+    expect(after.rows).toEqual([{ active: true }]);
+  }, 90000);
+
   it("invalid records persist good rows as partial without freshness or tombstones", async () => {
     const id = await source("gupy");
     intercept({ ...gupy, data: [gupy.data[0], { ...gupy.data[0], id: null }], pagination: { total: 2 } });

@@ -18,7 +18,8 @@ export const jobgetherRecord = z.object({
 });
 export const freehireRecord = z.object({
   public_slug: z.string().regex(/^[a-zA-Z0-9_-]{1,200}$/), external_id: id.nullish(),
-  title: text, company, url: link.nullish(), skills: z.array(z.string().trim().min(1).max(64)).max(50).nullish(),
+  title: text, company, url: link.nullish(), apply_url: link.nullish(),
+  skills: z.array(z.string().trim().min(1).max(64)).max(50).nullish(),
   work_mode: text.nullish(), countries: z.array(z.string().regex(/^[A-Z]{2}$/)).max(100).nullish(),
   posted_at: date, description,
   // No enrichment field has a confirmed salary/period contract in this batch.

@@ -1,6 +1,6 @@
 {
   "data": [
-    { "public_slug": "fixture-developer-1", "external_id": "fh-fixture-1", "title": "Backend Engineer", "company": "Fixture Company", "url": "https://unapproved-ats.example/jobs/1", "skills": ["TypeScript", "SQL"], "work_mode": "hybrid", "countries": ["BR"], "posted_at": "2026-11-30T10:00:00Z", "description": "Build APIs. No salary disclosed.", "enrichment": null }
+    { "public_slug": "fixture-developer-1", "source": "fixture", "external_id": "fh-fixture-1", "title": "Backend Engineer", "company": "Fixture Company", "url": "", "apply_url": "https://external.example/jobs/1", "skills": ["TypeScript", "SQL"], "countries": ["BR"], "posted_at": "2026-11-30T10:00:00Z", "description": "Build APIs. No salary disclosed.", "enrichment": null, "employment_type": "full_time" }
   ],
   "meta": { "total": 1 }
 }
