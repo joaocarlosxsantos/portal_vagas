@@ -72,16 +72,20 @@ function buildSearchWhereConditions(input: {
 
   // Active listing check via EXISTS prevents duplicate rows across multi-source listings
   // and hides jobs whose active sources stopped succeeding for >7 days.
-  if (eligibleSourceIds && eligibleSourceIds.length > 0) {
-    conditions.push(sql`
-      EXISTS (
-        SELECT 1
-        FROM app.job_source_listings ls
-        WHERE ls.job_id = j.id
-          AND ls.active = true
-          AND ls.source_id = ANY(${buildUuidArraySql(eligibleSourceIds)})
-      )
-    `);
+  if (eligibleSourceIds !== undefined) {
+    if (eligibleSourceIds.length === 0) {
+      conditions.push(sql`false`);
+    } else {
+      conditions.push(sql`
+        EXISTS (
+          SELECT 1
+          FROM app.job_source_listings ls
+          WHERE ls.job_id = j.id
+            AND ls.active = true
+            AND ls.source_id = ANY(${buildUuidArraySql(eligibleSourceIds)})
+        )
+      `);
+    }
   } else if (filters.sources.length > 0) {
     const sourceFilterList = sql.join(
       filters.sources.map((key) => sql`${key}`),

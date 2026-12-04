@@ -302,6 +302,7 @@ describe("QA06: busca full-text, filtros, paginação por cursor e freshness", (
     const freshSrcKey = `qa_fresh_${randomUUID().slice(0, 6)}`;
     const secondFreshSrcKey = `qa_alt_${randomUUID().slice(0, 6)}`;
     const staleSrcKey = `qa_stale_${randomUUID().slice(0, 6)}`;
+    const disabledSrcKey = `qa_disabled_${randomUUID().slice(0, 6)}`;
 
     const freshSrcId = await insertTestSource({
       key: freshSrcKey,
@@ -317,6 +318,12 @@ describe("QA06: busca full-text, filtros, paginação por cursor e freshness", (
       key: staleSrcKey,
       scopeKey: tagScope,
       lastSuccessAt: new Date(Date.now() - 9 * 24 * 60 * 60 * 1000),
+    });
+    const disabledSrcId = await insertTestSource({
+      key: disabledSrcKey,
+      scopeKey: tagScope,
+      enabled: false,
+      lastSuccessAt: new Date(Date.now() - 10 * 60 * 1000),
     });
 
     const jobCsharp = await insertTestJob({
@@ -413,6 +420,16 @@ describe("QA06: busca full-text, filtros, paginação por cursor e freshness", (
       publishedAt: new Date("2026-12-01T13:00:00.000Z"),
     });
 
+    const jobOnlyDisabled = await insertTestJob({
+      sourceId: disabledSrcId,
+      slug: "disabled-hidden",
+      title: `Disabled Source Role ${tagScope}`,
+      descriptionText: "Should be hidden from search while its source is disabled.",
+      stackTags: ["Python"],
+      isActive: true,
+      publishedAt: new Date("2026-12-01T14:00:00.000Z"),
+    });
+
     const fetchSpy = vi.spyOn(globalThis, "fetch");
 
     try {
@@ -470,6 +487,7 @@ describe("QA06: busca full-text, filtros, paginação por cursor e freshness", (
       );
       const allSrcBody = (await allSrcRes.json()) as JobSearchResponseDto;
       expect(allSrcBody.items.some((j) => j.id === jobOnlyStale)).toBe(false);
+      expect(allSrcBody.items.some((j) => j.id === jobOnlyDisabled)).toBe(false);
       // Stale job CAN still be viewed by direct ID
       const staleDetailRes = await withAuthRoute(() =>
         handleGetJobDetailRequest(
