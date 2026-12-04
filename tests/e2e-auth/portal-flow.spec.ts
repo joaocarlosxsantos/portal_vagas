@@ -52,12 +52,12 @@ test.beforeAll(async () => {
        stack_tags, contract_type, work_mode, seniority, country, location,
        eligible_countries, salary_period, published_at, is_active, content_hash
      ) VALUES (
-       $1::uuid, $2::uuid, $3, 'Pessoa Desenvolvedora Backend C# E2E',
+       $1::uuid, $2::uuid, $3, $4,
        'Empresa E2E', 'Vaga fixture para testes autenticados de candidatura.',
        ARRAY['C#', '.NET', 'ReactJS', 'TypeScript'], 'clt', 'remote', 'mid',
-       'BR', 'Remoto', ARRAY['BR'], 'unknown', now(), true, $4
+       'BR', 'Remoto', ARRAY['BR'], 'unknown', now(), true, $5
      )`,
-    [jobId, sourceId, canonicalUrl, randomUUID()]
+    [jobId, sourceId, canonicalUrl, `Pessoa Desenvolvedora Backend C# E2E ${scopeKey}`, randomUUID()]
   );
   await migratorClient.query(
     `INSERT INTO app.job_source_listings (
@@ -256,10 +256,23 @@ test("fluxo E2E autenticado completo: login -> /vagas (busca C#, detalhes dialog
     page.getByTestId("application-card").first().getByLabel("Status:")
   ).toHaveValue("applied");
 
-  const searchAppliedTitlePromise = page.waitForResponse(
+  const appliedQuery = appliedJobTitle ?? "C#";
+  const initialVagasLoadPromise = page.waitForResponse(
     (res) => new URL(res.url()).pathname === "/api/v1/jobs" && res.status() === 200
   );
   await page.goto("/vagas");
+  await initialVagasLoadPromise;
+
+  const searchAppliedTitlePromise = page.waitForResponse(
+    (res) =>
+      new URL(res.url()).pathname === "/api/v1/jobs" &&
+      new URL(res.url()).searchParams.get("q") === appliedQuery &&
+      res.status() === 200
+  );
+  await page
+    .getByLabel("Buscar por cargo, tecnologia ou empresa")
+    .fill(appliedQuery);
+  await page.getByRole("button", { name: "Buscar" }).click();
   await searchAppliedTitlePromise;
   await expect(page.getByTestId("job-card")).toHaveCount(0);
 
@@ -271,12 +284,24 @@ test("fluxo E2E autenticado completo: login -> /vagas (busca C#, detalhes dialog
   );
   await applicationCard.getByLabel("Status:").selectOption("none");
   await unmarkPromise;
-  const restoredSearchPromise = page.waitForResponse(
+  const restoredInitialLoadPromise = page.waitForResponse(
     (res) => new URL(res.url()).pathname === "/api/v1/jobs" && res.status() === 200
   );
   await page.goto("/vagas");
+  await restoredInitialLoadPromise;
+
+  const restoredSearchPromise = page.waitForResponse(
+    (res) =>
+      new URL(res.url()).pathname === "/api/v1/jobs" &&
+      new URL(res.url()).searchParams.get("q") === appliedQuery &&
+      res.status() === 200
+  );
+  await page
+    .getByLabel("Buscar por cargo, tecnologia ou empresa")
+    .fill(appliedQuery);
+  await page.getByRole("button", { name: "Buscar" }).click();
   await restoredSearchPromise;
-  await expect(page.getByRole("button", { name: appliedJobTitle ?? "C#" })).toBeVisible();
+  await expect(page.getByTestId("job-card").getByRole("button", { name: appliedQuery, exact: true })).toBeVisible();
 
   await page.setViewportSize({ width: 390, height: 844 });
   const mobileApplyResponse = page.waitForResponse(
