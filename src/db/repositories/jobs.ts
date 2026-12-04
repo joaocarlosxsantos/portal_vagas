@@ -26,6 +26,40 @@ export interface SearchJobsRepoResult {
   lastCursorTuple: CursorLastTuple | null;
 }
 
+export async function listEligibleStackTagRows(
+  tx: UserTransactionDb,
+  input: { asOfExact: string; eligibleSourceIds: readonly string[]; userId: string }
+): Promise<Array<{ job_id: string; tag: string }>> {
+  if (input.eligibleSourceIds.length === 0) return [];
+
+  const result = await tx.execute<{ job_id: string; tag: string }>(sql`
+    SELECT j.id::text AS job_id, tags.tag
+    FROM app.jobs j
+    CROSS JOIN LATERAL unnest(j.stack_tags) AS tags(tag)
+    WHERE j.is_active = true
+      AND (j.expires_at IS NULL OR j.expires_at > ${input.asOfExact}::timestamptz)
+      AND j.first_seen_at <= ${input.asOfExact}::timestamptz
+      AND j.updated_at <= ${input.asOfExact}::timestamptz
+      AND EXISTS (
+        SELECT 1
+        FROM app.job_source_listings ls
+        WHERE ls.job_id = j.id
+          AND ls.active = true
+          AND ls.source_id = ANY(${buildUuidArraySql(input.eligibleSourceIds)})
+      )
+      AND NOT EXISTS (
+        SELECT 1
+        FROM app.user_job_actions uja
+        WHERE uja.job_id = j.id
+          AND uja.user_id = ${input.userId}::uuid
+          AND uja.removed_at IS NULL
+          AND uja.application_status NOT IN ('none'::app.application_status, 'opened'::app.application_status)
+      )
+    LIMIT 50000
+  `);
+  return result.rows;
+}
+
 function buildUuidArraySql(ids: readonly string[]): SQL {
   return sql`ARRAY[${sql.join(
     ids.map((id) => sql`${id}::uuid`),

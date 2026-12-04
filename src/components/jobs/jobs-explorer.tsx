@@ -21,6 +21,7 @@ import type {
   JobSummaryDto,
   SourceFreshnessDto,
 } from "@/services/jobs/dto";
+import type { StackFacet } from "@/services/jobs/stack-tags";
 import { jobsApiClient } from "@/lib/client/jobs-api";
 import {
   navigateReservedExternalTab,
@@ -94,6 +95,7 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
   const [sourceFreshness, setSourceFreshness] = useState<SourceFreshnessDto[]>(
     []
   );
+  const [stackFacets, setStackFacets] = useState<StackFacet[]>([]);
 
   const [initialLoading, setInitialLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -194,6 +196,7 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
       setErrorState(null);
       setAsOf(result.data.asOf);
       setSourceFreshness(result.data.sourceFreshness);
+      setStackFacets(result.data.stackFacets ?? []);
       setNextCursor(result.data.nextCursor);
       setHasMore(result.data.hasMore);
       setItems((prev) =>
@@ -620,6 +623,7 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
             <JobsFiltersPanel
               idPrefix="desktop"
               filters={filters}
+              stackFacets={stackFacets}
               availableSourceKeys={availableSourceKeys}
               onChange={updateFilters}
               onClearAll={clearAllFilters}
@@ -1065,6 +1069,7 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
         <JobsFiltersPanel
           idPrefix="mobile"
           filters={filters}
+          stackFacets={stackFacets}
           availableSourceKeys={availableSourceKeys}
           onChange={updateFilters}
           onClearAll={clearAllFilters}
