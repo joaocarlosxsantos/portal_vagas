@@ -2,7 +2,7 @@ import "server-only";
 import type { LinkHosts } from "./urls";
 import { SyncAdapterError } from "@/services/sync/retry";
 
-export const IMPLEMENTED_SOURCE_KEYS = ["gupy", "jobgether", "freehire", "github-issues-br", "remoteok", "himalayas", "jobicy"] as const;
+export const IMPLEMENTED_SOURCE_KEYS = ["gupy", "jobgether", "freehire", "github-issues-br", "remoteok", "himalayas", "jobicy", "programathor"] as const;
 export type ImplementedSourceKey = (typeof IMPLEMENTED_SOURCE_KEYS)[number];
 
 export const GITHUB_ISSUE_REPOSITORIES = Object.freeze([
@@ -54,6 +54,12 @@ export const SOURCE_CATALOG = Object.freeze({
     queryKeys: ["count", "tag", "geo", "industry", "cursor"] as readonly string[],
     links: { exact: ["jobicy.com", "www.jobicy.com"] } as LinkHosts,
     label: "Jobicy", allowRedirect: false,
+  }),
+  programathor: Object.freeze({
+    endpoint: "https://programathor.com.br/jobs-city/remoto",
+    queryKeys: ["page"] as readonly string[],
+    links: { exact: ["programathor.com.br"] } as LinkHosts,
+    label: "ProgramaThor", allowRedirect: false,
   }),
 });
 

@@ -128,3 +128,56 @@ export async function fetchSourceJson(
     clearTimeout(timer);
   }
 }
+
+/** Fetch only fixed public ProgramaThor listing/detail paths; never accepts a URL from data. */
+export async function fetchProgramathorHtml(
+  page: { readonly kind: "listing"; readonly page: number } | { readonly kind: "detail"; readonly id: string; readonly slug: string },
+  signal: AbortSignal,
+  timeoutMs = 8000,
+): Promise<string> {
+  const url = new URL("https://programathor.com.br/jobs-city/remoto");
+  if (page.kind === "listing") {
+    if (!Number.isInteger(page.page) || page.page < 1 || page.page > 100) throw adapterError("client_config", "invalid_cursor");
+    if (page.page > 1) url.searchParams.set("page", String(page.page));
+  } else {
+    if (!/^\d{1,12}$/.test(page.id) || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(page.slug)) throw adapterError("client_config", "invalid_detail_path");
+    url.pathname = `/jobs/${encodeURIComponent(page.id)}-${page.slug.split("-").map(encodeURIComponent).join("-")}`;
+  }
+  if (!approvedUrl(url.toString(), { exact: ["programathor.com.br"] }) ||
+      (page.kind === "listing" ? url.pathname !== "/jobs-city/remoto" : !/^\/jobs\/\d{1,12}-[a-z0-9]+(?:-[a-z0-9]+)*$/.test(url.pathname))) {
+    throw adapterError("client_config", "untrusted_endpoint");
+  }
+  const timeoutController = new AbortController();
+  const timer = setTimeout(() => timeoutController.abort(), timeoutMs);
+  const combined = AbortSignal.any([signal, timeoutController.signal]);
+  try {
+    combined.throwIfAborted();
+    const response = await abortable(fetch(url, {
+      method: "GET", redirect: "manual", credentials: "omit", cache: "no-store",
+      headers: { accept: "text/html" }, signal: combined,
+    }), combined);
+    if (response.status >= 300 && response.status < 400) {
+      void response.body?.cancel().catch(() => undefined);
+      throw adapterError("client_config", "redirect_blocked");
+    }
+    if (!response.ok) {
+      void response.body?.cancel().catch(() => undefined);
+      throw new SyncAdapterError({
+        category: response.status === 401 || response.status === 403 ? "auth_blocked" : response.status >= 500 ? "transient" : "client_config",
+        errorCode: `http_${response.status}`, httpStatus: response.status, message: "HTTP upstream recusado.",
+      });
+    }
+    const type = response.headers.get("content-type")?.split(";", 1)[0].trim().toLowerCase();
+    if (type !== "text/html") {
+      void response.body?.cancel().catch(() => undefined);
+      throw adapterError("malformed", "invalid_content_type");
+    }
+    return await readBounded(response, MAX_HTML_BYTES, combined);
+  } catch (error) {
+    if (combined.aborted) throw new SyncAdapterError({ category: "transient", errorCode: "http_timeout_or_aborted", message: "Consulta interrompida.", cause: error });
+    if (error instanceof TypeError && error.message.includes("encoded data")) throw adapterError("malformed", "invalid_encoding");
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}

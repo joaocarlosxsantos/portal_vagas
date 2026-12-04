@@ -8,12 +8,13 @@ import { githubIssuesBrAdapter } from "./github-issues-br";
 import { remoteokAdapter } from "./remoteok";
 import { himalayasAdapter } from "./himalayas";
 import { jobicyAdapter } from "./jobicy";
+import { programathorAdapter } from "./programathor";
 
 export interface SyncAdapterRegistry {
   getAdapter(key: string): JobSourceAdapter | null;
 }
 
-const adapters: Readonly<Partial<Record<Tier1JobSourceKey, JobSourceAdapter>>> = Object.freeze({ gupy: gupyAdapter, jobgether: jobgetherAdapter, freehire: freehireAdapter, "github-issues-br": githubIssuesBrAdapter, remoteok: remoteokAdapter, himalayas: himalayasAdapter, jobicy: jobicyAdapter });
+const adapters: Readonly<Partial<Record<Tier1JobSourceKey, JobSourceAdapter>>> = Object.freeze({ gupy: gupyAdapter, jobgether: jobgetherAdapter, freehire: freehireAdapter, "github-issues-br": githubIssuesBrAdapter, remoteok: remoteokAdapter, himalayas: himalayasAdapter, jobicy: jobicyAdapter, programathor: programathorAdapter });
 export function isTier1SourceKey(key: string): key is Tier1JobSourceKey {
   return (TIER1_JOB_SOURCE_KEYS as readonly string[]).includes(key);
 }
