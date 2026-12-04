@@ -22,6 +22,7 @@ export function normalizeJob(key: ImplementedSourceKey, input: {
   publishedAt?: string | null; expiresAt?: string | null; location?: string | null;
   countries?: readonly string[] | null; stackTags?: readonly string[] | null;
   companyId?: string | null;
+  evidence?: Readonly<Record<string, unknown>>;
 }): NormalizedJobDraft {
   const textFields = [input.externalId, input.title, input.company, input.descriptionText, input.workMode, input.location, input.companyId, ...(input.countries ?? []), ...(input.stackTags ?? [])];
   if (textFields.some((value) => typeof value === "string" && value.includes("\u0000"))) throw adapterError("malformed", "invalid_text_control");
@@ -44,7 +45,7 @@ export function normalizeJob(key: ImplementedSourceKey, input: {
     applicationUrl: approvedUrl(input.applicationUrl, policy.links),
     attributionText: policy.label, attributionUrl: sourceJobUrl,
     linkRelPolicy: "noopener_noreferrer", isClosed: false,
-    extractionEvidence: { source: key, contract: "pr08a-v1", countryEvidence: input.countries?.length ? "provider_countries" : "unknown", ...(input.companyId ? { companyId: input.companyId } : {}) },
+    extractionEvidence: { ...input.evidence, source: key, contract: "pr08a-v1", countryEvidence: input.countries?.length ? "provider_countries" : "unknown", ...(input.companyId ? { companyId: input.companyId } : {}) },
     contentHash: "",
   };
   const { contentHash: _hash, externalId: _id, extractionEvidence: _evidence, ...content } = draft;

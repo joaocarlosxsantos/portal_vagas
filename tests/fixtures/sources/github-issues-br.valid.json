@@ -1,0 +1,22 @@
+[
+  {
+    "number": 123,
+    "title": "Vaga de desenvolvedor backend",
+    "body_text": "Envie seu currículo e detalhes da experiência pelo formulário da empresa.",
+    "labels": [{ "name": "backend" }, { "name": "dotnet" }],
+    "created_at": "2026-12-01T12:00:00Z",
+    "updated_at": "2026-12-02T12:30:00Z",
+    "html_url": "https://github.com/backend-br/vagas/issues/123",
+    "extra_provider_field": "discarded"
+  },
+  {
+    "number": 124,
+    "title": "Pull request is excluded",
+    "body_text": "not a job issue",
+    "labels": [],
+    "created_at": "2026-12-01T12:00:00Z",
+    "updated_at": "2026-12-02T12:30:00Z",
+    "html_url": "https://github.com/backend-br/vagas/issues/124",
+    "pull_request": { "url": "https://api.github.com/repos/backend-br/vagas/pulls/124" }
+  }
+]
