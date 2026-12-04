@@ -19,6 +19,20 @@ describe("stack tags de tecnologias", () => {
     ).toEqual(["csharp", "postgresql", "react", "terraform"]);
   });
 
+  it("não confunde C++ com C nem 'Go to' com a linguagem Go", () => {
+    const proseTags = extractTechnologyTags(
+      [],
+      "C++ Engineer",
+      "Go to the next step to apply."
+    );
+    expect(proseTags).not.toContain("c");
+    expect(proseTags).not.toContain("go");
+    expect(extractTechnologyTags([], "Go Developer", "Experience with C.")).toEqual([
+      "c",
+      "go",
+    ]);
+  });
+
   it("conta vagas distintas por tag canônica e remove lixo e duplicatas", () => {
     expect(
       buildStackFacets([
@@ -28,5 +42,16 @@ describe("stack tags de tecnologias", () => {
         { job_id: "b", tag: "full-time" },
       ])
     ).toEqual([{ value: "react", label: "React", count: 2 }]);
+  });
+
+  it("mantém contagens acima de 50 mil vagas", () => {
+    const rows = Array.from({ length: 50_001 }, (_, index) => ({
+      job_id: `job-${index}`,
+      tag: "react",
+    }));
+
+    expect(buildStackFacets(rows)).toEqual([
+      { value: "react", label: "React", count: 50_001 },
+    ]);
   });
 });

@@ -55,7 +55,6 @@ export async function listEligibleStackTagRows(
           AND uja.removed_at IS NULL
           AND uja.application_status NOT IN ('none'::app.application_status, 'opened'::app.application_status)
       )
-    LIMIT 50000
   `);
   return result.rows;
 }

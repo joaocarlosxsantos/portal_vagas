@@ -312,8 +312,9 @@ describe("QA06: busca full-text, filtros, paginação por cursor e freshness", (
   it("gera facetas de tecnologias elegíveis e oculta apenas candidaturas enviadas por esse usuário", async () => {
     const userA = await createAuthenticatedUser("stack-applied-a");
     const userB = await createAuthenticatedUser("stack-applied-b");
+    const sourceKey = `stack_${randomUUID().slice(0, 7)}`;
     const sourceId = await insertTestSource({
-      key: `stack_${randomUUID().slice(0, 7)}`,
+      key: sourceKey,
       scopeKey: randomUUID(),
     });
     const appliedJob = await insertTestJob({
@@ -352,15 +353,20 @@ describe("QA06: busca full-text, filtros, paginação por cursor e freshness", (
 
     expect((await updateStatus(userA, appliedJob, "applied")).status).toBe(200);
 
-    const search = async (cookieHeader: string, limit = 1) =>
-      withAuthRoute(() =>
+    const search = async (cookieHeader: string, limit = 1) => {
+      const params = new URLSearchParams({
+        limit: String(limit),
+        source: sourceKey,
+      });
+      return withAuthRoute(() =>
         handleSearchJobsRequest(
-          new Request(`http://localhost:3000/api/v1/jobs?limit=${limit}`, {
+          new Request(`http://localhost:3000/api/v1/jobs?${params}`, {
             headers: { cookie: cookieHeader },
           }),
           { pool: appPool, env: testEnv }
         )
       );
+    };
 
     const userAPage = await search(userA.cookieHeader);
     expect(userAPage.status).toBe(200);

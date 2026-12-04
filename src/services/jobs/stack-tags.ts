@@ -58,13 +58,13 @@ const TECHNOLOGY_ALIASES: Readonly<Record<string, string>> = {
 const STACK_MENTION_PATTERNS: ReadonlyArray<[string, RegExp]> = [
   ["csharp", /(?:^|[^a-z0-9])c\s*#(?:$|[^a-z0-9])/i],
   ["dotnet", /(?:^|[^a-z0-9])\.\s*net(?:$|[^a-z0-9])/i],
-  ["c", /(?:^|[^a-z0-9])c(?!\s*#)(?:$|[^a-z0-9])/i],
+  ["c", /(?:^|[^a-z0-9])c(?!\s*(?:#|\+\+))(?:$|[^a-z0-9])/i],
   ["react", /(?:^|[^a-z0-9])react(?:\.js|js)?(?:$|[^a-z0-9])/i],
   ["nodejs", /(?:^|[^a-z0-9])node(?:\.js|js)?(?:$|[^a-z0-9])/i],
   ["nextjs", /(?:^|[^a-z0-9])next(?:\.js|js)?(?:$|[^a-z0-9])/i],
   ["postgresql", /(?:^|[^a-z0-9])postgres(?:ql)?(?:$|[^a-z0-9])/i],
   ["golang", /(?:^|[^a-z0-9])golang(?:$|[^a-z0-9])/i],
-  ["go", /(?:^|[^a-z0-9])Go(?:$|[^a-z0-9])/],
+  ["go", /(?:^|[^a-z0-9])Go(?!\s+to\b)(?:$|[^a-z0-9])/],
 ];
 
 export interface StackFacet {

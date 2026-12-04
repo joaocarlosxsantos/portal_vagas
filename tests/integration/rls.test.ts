@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { Pool } from "pg";
 import { assertSafeTestTarget } from "@/db/guard";
-import { FIXTURE_JOBS, FIXTURE_USERS } from "@/db/fixtures";
+import { FIXTURE_JOBS, FIXTURE_JOB_SOURCES, FIXTURE_USERS } from "@/db/fixtures";
 import { userJobActions } from "@/db/schema";
 import { withUserTransaction } from "@/db/with-user-transaction";
 
@@ -126,8 +126,11 @@ describe("QA02-B & QA02-C: isolamento RLS, privilégios mínimos e segurança de
     await expect(syncPool.query("SELECT * FROM app.sessions")).rejects.toThrow();
     await expect(syncPool.query("SELECT * FROM app.user_job_actions")).rejects.toThrow();
 
-    const sources = await syncPool.query("SELECT count(*)::int AS total FROM app.job_sources");
-    expect(sources.rows[0]?.total).toBe(13);
+    const sources = await syncPool.query(
+      "SELECT count(*)::int AS total FROM app.job_sources WHERE id = ANY($1::uuid[])",
+      [FIXTURE_JOB_SOURCES.map((source) => source.id)]
+    );
+    expect(sources.rows[0]?.total).toBe(FIXTURE_JOB_SOURCES.length);
   });
 
   it("sequência A -> B -> sem contexto na mesma conexão não vaza app.user_id e rollback desfaz escrita", async () => {
