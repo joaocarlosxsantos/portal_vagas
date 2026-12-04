@@ -42,11 +42,11 @@ afterEach(async () => {
 });
 afterAll(async () => { await syncPool?.end(); await owner?.end(); });
 
-async function source(key: keyof typeof fixtures): Promise<string> {
+async function source(key: keyof typeof fixtures | "programathor"): Promise<string> {
   const result = await owner.query<{ id: string }>(
     `INSERT INTO app.job_sources (key, tenant, scope_key, adapter_type, trusted_hosts, enabled, ttl_seconds)
      VALUES ($1, $2, 'default', $3, ARRAY['attacker.invalid'], true, 7200) RETURNING id`,
-    [key, `qa08-${randomUUID()}`, key === "github-issues-br" ? "github_issues" : "http_json"]
+    [key, `qa08-${randomUUID()}`, key === "github-issues-br" ? "github_issues" : key === "programathor" ? "http_html" : "http_json"]
   );
   const id = result.rows[0]!.id; sources.push(id); return id;
 }
@@ -85,6 +85,25 @@ describe("QA08 real adapters through dispatcher with zero external network", () 
     expect(after.rows[0].attribution_text.toLowerCase()).toBe(attribution);
     if (key === "freehire") expect(after.rows[0].application_url).toBeNull();
     expect(fetch).toHaveBeenCalledTimes(key === "github-issues-br" ? 6 : 2);
+  }, 90000);
+
+  it("continues ProgramaThor through the dispatcher without skipping jobs and isolates a NUL record", async () => {
+    const id = await source("programathor");
+    const listing = `<main><a href="/jobs/1-bad"><h2>Backend ruim</h2></a><a href="/jobs/2-good"><h2>Backend bom</h2></a></main>`;
+    const fetch = vi.fn().mockImplementation(async (url: URL) => {
+      if (url.pathname === "/jobs-city/remoto") return new Response(listing, { headers: { "content-type": "text/html" } });
+      if (url.pathname === "/jobs/1-bad") return new Response(`<main><h1>Backend ruim</h1><article><p>Descrição inválida\u0000</p></article></main>`, { headers: { "content-type": "text/html" } });
+      if (url.pathname === "/jobs/2-good") return new Response(`<main><h1>Backend bom</h1><article><p>Descrição válida</p></article></main>`, { headers: { "content-type": "text/html" } });
+      throw new Error(`Unexpected ProgramaThor URL: ${url.pathname}`);
+    });
+    vi.stubGlobal("fetch", fetch);
+    const result = await run(id, 45000);
+    expect(result).toMatchObject({ outcome: "partial", insertedCount: 1, rejectedCount: 0, errorCode: "partial_rejected_items" });
+    expect(fetch).toHaveBeenCalledTimes(4);
+    const jobs = await owner.query("SELECT l.external_id FROM app.jobs j JOIN app.job_source_listings l ON l.job_id=j.id WHERE l.source_id=$1", [id]);
+    expect(jobs.rows).toEqual([{ external_id: "2" }]);
+    const counts = await owner.query("SELECT fetched_count, rejected_count FROM app.sync_runs WHERE source_id=$1", [id]);
+    expect(counts.rows[0]).toMatchObject({ fetched_count: 2, rejected_count: 1 });
   }, 90000);
 
   it("keeps Jobicy listings active when they leave the seven-day feed window", async () => {

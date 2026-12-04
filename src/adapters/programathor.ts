@@ -6,7 +6,8 @@ import { htmlToText } from "./html-to-text";
 import { normalizeJob } from "./normalization";
 
 const BASE_URL = "https://programathor.com.br";
-const MAX_DETAILS_PER_BATCH = 5;
+const MAX_DETAILS_PER_BATCH = 1;
+const REQUEST_TIMEOUT_MS = 2000;
 const PAGE_LINK = /^\/jobs-city\/remoto\?page=(\d+)$/;
 const JOB_PATH = /^\/jobs\/(\d{1,12})-([a-z0-9]+(?:-[a-z0-9]+)*)\/?$/;
 
@@ -100,19 +101,7 @@ function publishedDateText(text: string): string | null {
 }
 
 function detailDescription(root: ReturnType<typeof parse>): string {
-  const sections: string[] = [];
-  const headings = root.querySelectorAll("h2, h3, h4");
-  for (const heading of headings) {
-    const label = cleanText(heading.textContent).toLocaleLowerCase("pt-BR");
-    if (!/(descri|atividades|responsabilidades|requisitos|qualifica|benef[ií]cios)/.test(label)) continue;
-    const parent = heading.parentNode;
-    const contents = parent?.childNodes ?? [];
-    const index = contents.indexOf(heading);
-    const following = contents.slice(index + 1).map((node) => node.toString()).join(" ");
-    const text = htmlToText(following);
-    if (text) sections.push(text);
-  }
-  if (sections.length) return [...new Set(sections)].join("\n\n").slice(0, 100_000);
+  // Serialize the selected content once; rescanning every heading's suffix is quadratic.
   const article = root.querySelector("article, main");
   return article ? htmlToText(article.innerHTML).slice(0, 100_000) : "";
 }
@@ -142,14 +131,6 @@ function parseDetail(html: string, job: ListingJob): NormalizedJobDraft {
   return mapped;
 }
 
-function fromListing(job: ListingJob): NormalizedJobDraft {
-  return normalizeJob("programathor", {
-    externalId: job.id, title: job.title, company: null,
-    sourceJobUrl: job.sourceJobUrl, applicationUrl: job.sourceJobUrl,
-    descriptionText: "", workMode: job.workMode, stackTags: job.stackTags,
-    evidence: { sourcePage: "public_remote_listing", detailFetched: false },
-  });
-}
 
 function waitWithAbort(ms: number, signal: AbortSignal): Promise<void> {
   signal.throwIfAborted();
@@ -165,28 +146,48 @@ export const programathorAdapter: JobSourceAdapter = {
   async fetchBatch(input) {
     if (input.scopeKey !== "default") throw adapterError("client_config", "unknown_scope");
     let page = 1;
+    let offset = 0;
     if (input.cursor !== null) {
       const keys = Object.keys(input.cursor);
-      if (keys.length !== 1 || keys[0] !== "page" || !Number.isInteger(input.cursor.page) || Number(input.cursor.page) < 2 || Number(input.cursor.page) > 100) {
+      if (keys.some((key) => key !== "page" && key !== "offset") || !Object.hasOwn(input.cursor, "page") ||
+          !Number.isInteger(input.cursor.page) || Number(input.cursor.page) < 1 || Number(input.cursor.page) > 100 ||
+          (input.cursor.offset !== undefined && (!Number.isInteger(input.cursor.offset) || Number(input.cursor.offset) < 0 || Number(input.cursor.offset) > 100_000))) {
         throw adapterError("client_config", "invalid_cursor");
       }
       page = Number(input.cursor.page);
+      offset = Number(input.cursor.offset ?? 0);
     }
-    const listing = parseListing(await fetchProgramathorHtml({ kind: "listing", page }, input.signal), page);
-    const selected = listing.jobs.slice(0, Math.max(0, Math.min(input.limit, MAX_DETAILS_PER_BATCH)));
-    const items = listing.jobs.map(fromListing);
-    for (let index = 0; index < selected.length; index++) {
+    const listing = parseListing(await fetchProgramathorHtml({ kind: "listing", page }, input.signal, REQUEST_TIMEOUT_MS), page);
+    const batchSize = Math.max(0, Math.min(input.limit, MAX_DETAILS_PER_BATCH));
+    const selected = listing.jobs.slice(offset, offset + batchSize);
+    const items: NormalizedJobDraft[] = [];
+    let rejectedCount = 0;
+    const rejectionReasons: Record<string, number> = {};
+    for (const job of selected) {
       input.signal.throwIfAborted();
       await waitWithAbort(3000, input.signal);
-      const job = selected[index]!;
-      const detail = await fetchProgramathorHtml({ kind: "detail", id: job.id, slug: job.slug }, input.signal);
-      items[listing.jobs.indexOf(job)] = parseDetail(detail, job);
+      const detail = await fetchProgramathorHtml({ kind: "detail", id: job.id, slug: job.slug }, input.signal, REQUEST_TIMEOUT_MS);
+      try {
+        items.push(parseDetail(detail, job));
+      } catch (error) {
+        if (!(error instanceof Error) || !("category" in error) || !["malformed", "oversize"].includes(String(error.category))) throw error;
+        rejectedCount++;
+        const errorCode = "errorCode" in error && typeof error.errorCode === "string" ? error.errorCode : "invalid_record";
+        const reason = `normalization_${errorCode}`;
+        rejectionReasons[reason] = (rejectionReasons[reason] ?? 0) + 1;
+      }
     }
+    const processed = offset + selected.length;
+    const nextCursor = processed < listing.jobs.length
+      ? { page, offset: processed }
+      : listing.nextPage === null ? null : { page: listing.nextPage, offset: 0 };
     return {
       items,
-      nextCursor: listing.nextPage === null ? null : { page: listing.nextPage },
-      hasMore: listing.nextPage !== null,
+      nextCursor,
+      hasMore: nextCursor !== null,
       scopeAuthoritative: false,
+      rejectedCount,
+      rejectionReasons,
     };
   },
 };

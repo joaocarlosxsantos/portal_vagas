@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fetchSourceJson, MAX_JSON_BYTES } from "@/adapters/safe-http";
+import { fetchProgramathorHtml, fetchSourceJson, MAX_HTML_BYTES, MAX_JSON_BYTES } from "@/adapters/safe-http";
 
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 const signal = () => new AbortController().signal;
@@ -21,6 +21,12 @@ describe("fixed endpoint HTTP boundary", () => {
   it.each([true, false])("rejects oversized decoded stream with content-length=%s", async (header) => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("x".repeat(MAX_JSON_BYTES + 1), { headers: { "content-type": "application/json", ...(header ? { "content-length": String(MAX_JSON_BYTES + 1) } : {}) } })));
     await expect(fetchSourceJson("gupy", {}, signal())).rejects.toMatchObject({ category: "oversize" });
+  });
+  it.each([true, false])("rejects ProgramaThor HTML above 4 MiB with content-length=%s", async (header) => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("x".repeat(MAX_HTML_BYTES + 1), {
+      headers: { "content-type": "text/html", ...(header ? { "content-length": String(MAX_HTML_BYTES + 1) } : {}) },
+    })));
+    await expect(fetchProgramathorHtml({ kind: "listing", page: 1 }, signal())).rejects.toMatchObject({ category: "oversize", errorCode: "payload_oversize" });
   });
   it("honors abort even when fetch never settles", async () => {
     vi.stubGlobal("fetch", vi.fn().mockImplementation(() => new Promise(() => {})));

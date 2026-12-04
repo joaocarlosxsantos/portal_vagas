@@ -133,6 +133,7 @@ export async function fetchSourceJson(
 export async function fetchProgramathorHtml(
   page: { readonly kind: "listing"; readonly page: number } | { readonly kind: "detail"; readonly id: string; readonly slug: string },
   signal: AbortSignal,
+  timeoutMs = 8000,
 ): Promise<string> {
   const url = new URL("https://programathor.com.br/jobs-city/remoto");
   if (page.kind === "listing") {
@@ -147,7 +148,7 @@ export async function fetchProgramathorHtml(
     throw adapterError("client_config", "untrusted_endpoint");
   }
   const timeoutController = new AbortController();
-  const timer = setTimeout(() => timeoutController.abort(), 8000);
+  const timer = setTimeout(() => timeoutController.abort(), timeoutMs);
   const combined = AbortSignal.any([signal, timeoutController.signal]);
   try {
     combined.throwIfAborted();

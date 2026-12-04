@@ -5,7 +5,7 @@ import { programathorAdapter } from "@/adapters/programathor";
 import { fetchProgramathorHtml } from "@/adapters/safe-http";
 import type { SourceFetchInput } from "@/adapters/contracts";
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 function input(overrides: Partial<SourceFetchInput> = {}): SourceFetchInput {
   return { scopeKey: "default", cursor: null, limit: 1, signal: new AbortController().signal, ...overrides };
@@ -24,7 +24,10 @@ function mockHtml(...html: string[]) {
 describe("ProgramaThor adapter", () => {
   it("parses one public listing and a bounded detail, preserving only explicit fields", async () => {
     const fetch = mockHtml(valid.listingHtml, valid.detailHtml);
-    const result = await programathorAdapter.fetchBatch(input());
+    vi.useFakeTimers();
+    const pending = programathorAdapter.fetchBatch(input());
+    await vi.advanceTimersByTimeAsync(3000);
+    const result = await pending;
 
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(fetch.mock.calls.map((call) => (call[0] as URL).toString())).toEqual([
@@ -47,12 +50,44 @@ describe("ProgramaThor adapter", () => {
 
   it("paginates only through the fixed public listing query and accepts a capped cursor", async () => {
     const fetch = mockHtml(valid.listingHtml, valid.detailHtml);
-    const result = await programathorAdapter.fetchBatch(input({ cursor: { page: 2 } }));
+    vi.useFakeTimers();
+    const pending = programathorAdapter.fetchBatch(input({ cursor: { page: 2 } }));
+    await vi.advanceTimersByTimeAsync(3000);
+    const result = await pending;
     expect((fetch.mock.calls[0]![0] as URL).toString()).toBe("https://programathor.com.br/jobs-city/remoto?page=2");
-    expect(result.nextCursor).toEqual({ page: 3 });
+    expect(result.nextCursor).toEqual({ page: 3, offset: 0 });
 
     await expect(programathorAdapter.fetchBatch(input({ cursor: { page: 101 } }))).rejects.toMatchObject({ errorCode: "invalid_cursor" });
     await expect(programathorAdapter.fetchBatch(input({ cursor: { url: "https://example.invalid" } }))).rejects.toMatchObject({ errorCode: "invalid_cursor" });
+  });
+
+  it("continues within a listing page without skipping jobs and keeps one detail per batch", async () => {
+    const listing = `<main><a href="/jobs/1-backend"><h2>Backend 1</h2></a><a href="/jobs/2-backend"><h2>Backend 2</h2></a><a href="/jobs/3-backend"><h2>Backend 3</h2></a></main>`;
+    const detail = (title: string) => `<main><h1>${title}</h1><article><p>Descrição: texto</p></article></main>`;
+    const fetch = mockHtml(listing, detail("Um"), listing, detail("Dois"), listing, detail("Três"));
+    vi.useFakeTimers();
+    const ids: string[] = [];
+    let cursor: SourceFetchInput["cursor"] = null;
+    do {
+      const pending = programathorAdapter.fetchBatch(input({ cursor, limit: 100 }));
+      await vi.advanceTimersByTimeAsync(3000);
+      const result = await pending;
+      ids.push(...result.items.map((item) => item.externalId));
+      cursor = result.nextCursor;
+    } while (cursor !== null);
+    expect(ids).toEqual(["1", "2", "3"]);
+    expect(fetch).toHaveBeenCalledTimes(6);
+  });
+
+  it("parses a hostile detail with many headings and siblings in one bounded pass", async () => {
+    const hostile = `<main><h1>Backend</h1><article>${Array.from({ length: 1400 }, (_, i) => `<h3>Requisitos ${i}</h3><p>Texto ${i}</p>`).join("")}</article></main>`;
+    mockHtml(`<main><a href="/jobs/1-backend">Backend</a></main>`, hostile);
+    vi.useFakeTimers();
+    const pending = programathorAdapter.fetchBatch(input());
+    await vi.advanceTimersByTimeAsync(3000);
+    const result = await pending;
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0]?.descriptionText).toContain("Requisitos 1399");
   });
 
   it("rejects a changed listing contract without turning it into an authoritative empty snapshot", async () => {
@@ -62,8 +97,11 @@ describe("ProgramaThor adapter", () => {
 
   it("does not fetch outside the approved scope or parse a malformed detail as a job", async () => {
     const fetch = mockHtml(valid.listingHtml, invalid.detailHtml);
+    vi.useFakeTimers();
     await expect(programathorAdapter.fetchBatch(input({ scopeKey: "other" }))).rejects.toMatchObject({ errorCode: "unknown_scope" });
-    await expect(programathorAdapter.fetchBatch(input())).rejects.toMatchObject({ errorCode: "malformed_contract" });
+    const pending = programathorAdapter.fetchBatch(input());
+    await vi.advanceTimersByTimeAsync(3000);
+    await expect(pending).resolves.toMatchObject({ items: [], rejectedCount: 1, rejectionReasons: { normalization_malformed_contract: 1 } });
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 
