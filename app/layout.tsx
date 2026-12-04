@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Terminal } from "lucide-react";
 import { LogoutButton } from "@/components/logout-button";
 import { ThemeToggle, type ThemePreference } from "@/components/theme-toggle";
 import { getServerOptionalSession } from "@/services/auth/server-session";
@@ -49,12 +48,6 @@ export default async function RootLayout({
         <header className="site-header">
           <div className="container header-inner">
             <Link href={session ? "/vagas" : "/"} className="brand">
-              <Terminal
-                size={20}
-                strokeWidth={2}
-                className="brand-icon"
-                aria-hidden="true"
-              />
               <span>RadarDev</span>
             </Link>
             <div className="header-actions">
@@ -97,9 +90,8 @@ export default async function RootLayout({
         <footer className="site-footer">
           <div className="container footer-inner">
             <p className="footer-text">
-              RadarDev · Modo só links com histórico pessoal isolado. Descrições
-              externas pertencem às fontes originais; confira sempre o domínio
-              oficial antes de enviar seus dados.
+              O RadarDev guarda seus links e o histórico. A candidatura segue
+              no site de origem; confira o endereço antes de enviar seus dados.
             </p>
             <nav aria-label="Links do rodapé" className="footer-links">
               <Link href="/#demo-ao-vivo" className="footer-link">

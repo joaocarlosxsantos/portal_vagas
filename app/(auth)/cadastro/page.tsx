@@ -25,7 +25,7 @@ export default async function CadastroPage({
       activeTab="cadastro"
       nextPath={safeNext}
       title="Criar conta gratuita"
-      subtitle="Cadastre-se para salvar vagas e registrar suas candidaturas."
+      subtitle="Crie sua conta para salvar vagas e acompanhar candidaturas."
     >
       <RegisterForm nextPath={safeNext} />
     </AuthShell>

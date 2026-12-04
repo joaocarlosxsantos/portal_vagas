@@ -23,7 +23,7 @@ export default async function EntrarPage({ searchParams }: EntrarPageProps) {
       activeTab="entrar"
       nextPath={safeNext}
       title="Entrar no RadarDev"
-      subtitle="Acesse suas buscas e acompanhe suas candidaturas em um só lugar."
+      subtitle="Acesse suas vagas salvas e o histórico de candidaturas."
     >
       <LoginForm nextPath={safeNext} />
     </AuthShell>

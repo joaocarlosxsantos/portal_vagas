@@ -501,7 +501,7 @@ test("desktop 1280x720 e 1440x900: feedback Buscando..., proteção contra respo
 
   // Confirma aviso automático e ausência de termos internos de implementação
   await expect(page.locator(".vagas-sidebar")).toContainText(
-    "Filtros aplicados automaticamente"
+    "Os resultados atualizam ao mudar os filtros"
   );
   await expect(page.locator("body")).not.toContainText("PR-07");
 
@@ -896,7 +896,7 @@ test("mobile 390x844 e 360x640: drawer exibe status da busca, Ver resultados fec
   await page.getByRole("button", { name: /Filtros \(0\)/ }).click();
   const drawer = page.locator("dialog.portal-dialog--drawer[open]");
   await expect(drawer).toBeVisible();
-  await expect(drawer).toContainText("Filtros aplicados automaticamente");
+  await expect(drawer).toContainText("Os resultados atualizam ao mudar os filtros");
 
   await drawer.getByLabel("Remoto", { exact: true }).check();
   const req1 = await nextPendingRoute(1);

@@ -24,12 +24,11 @@ export default async function HomePage() {
         <div className="landing-hero-demo">
           <div className="landing-hero">
             <h1 id="conteudo-principal" tabIndex={-1} className="landing-h1">
-              Todas as suas vagas de dev em um só lugar — sem preencher
-              formulários por você.
+              Vagas de desenvolvimento, com os filtros que você usa.
             </h1>
             <p className="landing-subtitle">
-              Busque em múltiplos portais com filtros técnicos reais, salve
-              oportunidades e acompanhe cada candidatura no seu perfil.
+              Busque por tecnologia, senioridade, contrato e modalidade. Salve
+              os links e acompanhe cada candidatura no RadarDev.
             </p>
 
             <div className="landing-ctas">
@@ -42,20 +41,20 @@ export default async function HomePage() {
                   href="/cadastro"
                   className="portal-btn portal-btn--primary"
                 >
-                  Criar conta gratuita
+                  Criar conta
                 </Link>
               )}
               <a
                 href="#demo-ao-vivo"
                 className="portal-btn portal-btn--secondary"
               >
-                Testar busca abaixo
+                Ver busca de exemplo
               </a>
             </div>
 
             <div className="sources-strip">
               <span className="sources-strip-label">
-                Fontes Tier 1 do agregador:
+                Fontes de vagas conectadas:
               </span>
               <div className="sources-strip-badges">
                 {CONNECTED_PORTALS.map((portal) => (
@@ -71,8 +70,8 @@ export default async function HomePage() {
                   className="notice-icon"
                   aria-hidden="true"
                 />{" "}
-                Modo só links: ao clicar em Candidatar-se, registramos o status
-                no seu histórico e abrimos a página oficial da vaga.
+                Nas vagas reais, o RadarDev registra o clique e abre o site de
+                origem. A demonstração fica nesta página.
               </p>
             </div>
           </div>
