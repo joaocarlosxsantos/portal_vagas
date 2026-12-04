@@ -10,6 +10,13 @@ export function adapterError(category: "malformed" | "oversize" | "client_config
   return new SyncAdapterError({ category, errorCode: code, message: `Fonte rejeitada: ${code}.` });
 }
 
+function parseRateLimitResetSeconds(raw: string | null, nowMs = Date.now()): number | null {
+  if (!raw || !/^\d{1,15}$/.test(raw)) return null;
+  const epochSeconds = Number(raw);
+  if (!Number.isSafeInteger(epochSeconds)) return null;
+  return Math.min(86_400, Math.max(1, Math.ceil(epochSeconds - nowMs / 1000)));
+}
+
 function abortable<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
   signal.throwIfAborted();
   return new Promise((resolve, reject) => {
@@ -50,38 +57,59 @@ async function readBounded(response: Response, maxBytes: number, signal: AbortSi
 export async function fetchSourceJson(
   key: ImplementedSourceKey,
   query: Readonly<Record<string, string | number>>,
-  signal: AbortSignal
+  signal: AbortSignal,
+  githubRepository?: { readonly owner: string; readonly repo: string }
 ): Promise<unknown> {
   if (!Object.hasOwn(SOURCE_CATALOG, key)) throw adapterError("client_config", "untrusted_endpoint");
   const policy = SOURCE_CATALOG[key];
   const endpoint = new URL(policy.endpoint);
   const url = new URL(endpoint);
+  if (key === "github-issues-br") {
+    const allowed = ["backend-br/vagas", "dotnetdevbr/vagas", "frontendbr/vagas"];
+    const repository = githubRepository ? `${githubRepository.owner}/${githubRepository.repo}` : "";
+    if (!allowed.includes(repository)) throw adapterError("client_config", "untrusted_endpoint");
+    url.pathname = `${endpoint.pathname}/${repository.split("/").map(encodeURIComponent).join("/")}/issues`;
+  } else if (githubRepository) {
+    throw adapterError("client_config", "untrusted_endpoint");
+  }
   for (const [name, value] of Object.entries(query)) {
     if (!policy.queryKeys.includes(name) || String(value).length > 2048) throw adapterError("client_config", "untrusted_query");
     url.searchParams.set(name, String(value));
   }
-  if (!approvedUrl(url.toString(), { exact: [endpoint.hostname] }) || url.pathname !== endpoint.pathname) throw adapterError("client_config", "untrusted_endpoint");
+  const approvedPath = key === "github-issues-br" ? /^\/repos\/(backend-br|dotnetdevbr|frontendbr)\/vagas\/issues$/ : null;
+  if (!approvedUrl(url.toString(), { exact: [endpoint.hostname] }) || (approvedPath ? !approvedPath.test(url.pathname) : url.pathname !== endpoint.pathname)) throw adapterError("client_config", "untrusted_endpoint");
   const timeoutController = new AbortController();
   const timer = setTimeout(() => timeoutController.abort(), 8000);
   const combined = AbortSignal.any([signal, timeoutController.signal]);
   let response: Response;
   try {
     combined.throwIfAborted();
+    const headers: Record<string, string> = { accept: key === "github-issues-br" ? "application/vnd.github.text+json" : "application/json" };
+    if (key === "github-issues-br") {
+      headers["X-GitHub-Api-Version"] = "2026-03-10";
+      headers["User-Agent"] = "RadarDev/1.0";
+      const token = process.env.GITHUB_JOBS_TOKEN?.trim();
+      if (token) headers.authorization = `Bearer ${token}`;
+    }
     response = await abortable(fetch(url, {
       method: "GET", redirect: "manual", credentials: "omit", cache: "no-store",
-      headers: { accept: "application/json" }, signal: combined,
+      headers, signal: combined,
     }), combined);
-    // All three fixed policies disallow redirects; no second request or sensitive headers.
+    // Fixed source policies disallow redirects; no second request or sensitive headers.
     if (response.status >= 300 && response.status < 400) {
       void response.body?.cancel().catch(() => undefined);
       throw adapterError("client_config", "redirect_blocked");
     }
     if (!response.ok) {
       void response.body?.cancel().catch(() => undefined);
+      const isGithubRateLimit = key === "github-issues-br" && (
+        response.status === 429 ||
+        (response.status === 403 && response.headers.get("x-ratelimit-remaining") === "0")
+      );
       throw new SyncAdapterError({
-        category: response.status === 401 || response.status === 403 ? "auth_blocked" : response.status === 429 ? "rate_limit" : response.status >= 500 ? "transient" : "client_config",
-        errorCode: `http_${response.status}`, httpStatus: response.status,
-        retryAfterSeconds: parseRetryAfterSeconds(response.headers.get("retry-after")) ?? undefined,
+        category: isGithubRateLimit ? "rate_limit" : response.status === 401 || response.status === 403 ? "auth_blocked" : response.status === 429 ? "rate_limit" : response.status >= 500 ? "transient" : "client_config",
+        errorCode: isGithubRateLimit ? "github_rate_limit" : `http_${response.status}`, httpStatus: response.status,
+        retryAfterSeconds: parseRetryAfterSeconds(response.headers.get("retry-after")) ?? (key === "github-issues-br" ? parseRateLimitResetSeconds(response.headers.get("x-ratelimit-reset")) : null) ?? undefined,
         message: "HTTP upstream recusado.",
       });
     }

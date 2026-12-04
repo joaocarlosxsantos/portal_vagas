@@ -22,10 +22,10 @@ describe("Jobgether contract", () => {
     mockJson({ ...valid, jobs: [{ ...valid.jobs[0], url: "https://eviljobgether.com/1" }, null, { ...valid.jobs[0], company: null, description: null }] });
     expect(await jobgetherAdapter.fetchBatch(input())).toMatchObject({ rejectedCount: 2, items: [{ company: null, descriptionText: "" }] });
   });
-  it("continues only within ten pages and never claims truncated traversal complete", async () => {
+  it("stops successfully at ten pages without claiming a complete snapshot", async () => {
     mockJson({ ...valid, pagination: { hasMore: true } });
     expect(await jobgetherAdapter.fetchBatch(input())).toMatchObject({ hasMore: true, nextCursor: { page: 2 } });
-    await expect(jobgetherAdapter.fetchBatch(input({ cursor: { page: 10 } }))).rejects.toMatchObject({ errorCode: "pagination_incomplete" });
+    expect(await jobgetherAdapter.fetchBatch(input({ cursor: { page: 10 } }))).toMatchObject({ hasMore: false, nextCursor: null, scopeAuthoritative: false });
     await expect(jobgetherAdapter.fetchBatch(input({ cursor: { page: 11 } }))).rejects.toMatchObject({ errorCode: "invalid_cursor" });
   });
 });

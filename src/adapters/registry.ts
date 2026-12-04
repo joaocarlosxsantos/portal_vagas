@@ -4,12 +4,13 @@ import type { JobSourceAdapter } from "./contracts";
 import { gupyAdapter } from "./gupy";
 import { jobgetherAdapter } from "./jobgether";
 import { freehireAdapter } from "./freehire";
+import { githubIssuesBrAdapter } from "./github-issues-br";
 
 export interface SyncAdapterRegistry {
   getAdapter(key: string): JobSourceAdapter | null;
 }
 
-const adapters: Readonly<Partial<Record<Tier1JobSourceKey, JobSourceAdapter>>> = Object.freeze({ gupy: gupyAdapter, jobgether: jobgetherAdapter, freehire: freehireAdapter });
+const adapters: Readonly<Partial<Record<Tier1JobSourceKey, JobSourceAdapter>>> = Object.freeze({ gupy: gupyAdapter, jobgether: jobgetherAdapter, freehire: freehireAdapter, "github-issues-br": githubIssuesBrAdapter });
 export function isTier1SourceKey(key: string): key is Tier1JobSourceKey {
   return (TIER1_JOB_SOURCE_KEYS as readonly string[]).includes(key);
 }
