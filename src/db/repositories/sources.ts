@@ -88,6 +88,7 @@ export async function listSourceFreshnessWithDbNow(
   rows: Array<{
     sourceId: string;
     key: string;
+    enabled: boolean;
     withinStaleWindow: boolean;
   }>;
 }> {
@@ -129,6 +130,7 @@ export async function listSourceFreshnessWithDbNow(
   const rows: Array<{
     sourceId: string;
     key: string;
+    enabled: boolean;
     withinStaleWindow: boolean;
   }> = [];
 
@@ -175,6 +177,7 @@ export async function listSourceFreshnessWithDbNow(
     rows.push({
       sourceId: row.id,
       key: row.key,
+      enabled,
       withinStaleWindow: Boolean(row.within_stale_window),
     });
 

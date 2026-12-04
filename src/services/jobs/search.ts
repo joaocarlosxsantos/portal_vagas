@@ -92,7 +92,7 @@ export async function handleSearchJobsRequest(
           if (sourceFilterSet && !sourceFilterSet.has(s.key)) {
             return false;
           }
-          return s.withinStaleWindow;
+          return s.enabled && s.withinStaleWindow;
         })
         .map((s) => s.sourceId);
 

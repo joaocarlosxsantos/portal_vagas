@@ -3,6 +3,7 @@ import { sql, type SQL } from "drizzle-orm";
 import type { ApplicationStatus } from "@/db/contracts";
 import type { UserTransactionDb } from "@/db/with-user-transaction";
 import {
+  buildEligibleListingLateralJoin,
   buildPrimaryListingLateralJoin,
   buildTextArraySql,
   computeEffectiveIsActive,
@@ -329,7 +330,7 @@ export async function recordUserJobApplyClick(
       pl.attribution_url AS listing_attribution_url,
       pl.link_rel_policy AS listing_link_rel_policy
     FROM app.jobs j
-    ${buildPrimaryListingLateralJoin()}
+    ${buildEligibleListingLateralJoin()}
     WHERE j.id = ${input.jobId}::uuid
     LIMIT 1
   `);

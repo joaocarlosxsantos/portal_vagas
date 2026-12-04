@@ -20,7 +20,11 @@ describe("Freehire contract", () => {
   it("counts invalid records and rejects changed envelopes, oversize descriptions and malformed slugs", async () => {
     mockJson(invalid); await expect(freehireAdapter.fetchBatch(input())).rejects.toMatchObject({ errorCode: "malformed_contract" });
     mockJson({ data: [valid.data[0], { ...valid.data[0], public_slug: "../admin" }, { ...valid.data[0], description: "x".repeat(100001) }], meta: { total: 3 } });
-    expect(await freehireAdapter.fetchBatch(input())).toMatchObject({ rejectedCount: 2, hasMore: false });
+    expect(await freehireAdapter.fetchBatch(input())).toMatchObject({
+      rejectedCount: 2,
+      rejectionReasons: { schema_public_slug_invalid: 1, schema_description_invalid: 1 },
+      hasMore: false,
+    });
   });
   it("advances offset without following arbitrary upstream next URLs", async () => {
     mockJson({ ...valid, meta: { total: 2, next: "https://169.254.169.254/" } });

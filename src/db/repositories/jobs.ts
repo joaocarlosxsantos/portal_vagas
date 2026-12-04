@@ -2,7 +2,7 @@ import "server-only";
 import { sql, type SQL } from "drizzle-orm";
 import type { UserTransactionDb } from "@/db/with-user-transaction";
 import {
-  buildPrimaryListingLateralJoin,
+  buildEligibleListingLateralJoin,
   buildTextArraySql,
   escapeLikePattern,
   mapJobRowToDetailDto,
@@ -72,16 +72,20 @@ function buildSearchWhereConditions(input: {
 
   // Active listing check via EXISTS prevents duplicate rows across multi-source listings
   // and hides jobs whose active sources stopped succeeding for >7 days.
-  if (eligibleSourceIds && eligibleSourceIds.length > 0) {
-    conditions.push(sql`
-      EXISTS (
-        SELECT 1
-        FROM app.job_source_listings ls
-        WHERE ls.job_id = j.id
-          AND ls.active = true
-          AND ls.source_id = ANY(${buildUuidArraySql(eligibleSourceIds)})
-      )
-    `);
+  if (eligibleSourceIds !== undefined) {
+    if (eligibleSourceIds.length === 0) {
+      conditions.push(sql`false`);
+    } else {
+      conditions.push(sql`
+        EXISTS (
+          SELECT 1
+          FROM app.job_source_listings ls
+          WHERE ls.job_id = j.id
+            AND ls.active = true
+            AND ls.source_id = ANY(${buildUuidArraySql(eligibleSourceIds)})
+        )
+      `);
+    }
   } else if (filters.sources.length > 0) {
     const sourceFilterList = sql.join(
       filters.sources.map((key) => sql`${key}`),
@@ -344,8 +348,8 @@ export async function searchCatalogJobs(
       to_char(r.published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS published_at_exact,
       j.expires_at,
       j.is_active,
-      ps.id AS source_id,
-      ps.key AS source_key,
+      COALESCE(pl.source_id, ps.id) AS source_id,
+      COALESCE(pl.source_key, ps.key) AS source_key,
       j.canonical_url AS job_canonical_url,
       pl.canonical_url AS listing_canonical_url,
       pl.application_url AS listing_application_url,
@@ -361,7 +365,7 @@ export async function searchCatalogJobs(
     FROM ranked_ids r
     INNER JOIN app.jobs j ON j.id = r.id
     INNER JOIN app.job_sources ps ON ps.id = j.primary_source_id
-    ${buildPrimaryListingLateralJoin()}
+    ${buildEligibleListingLateralJoin(eligibleSourceIds)}
     LEFT JOIN app.user_job_actions uja
       ON uja.job_id = j.id
       AND uja.user_id = ${userId}::uuid
@@ -445,8 +449,8 @@ export async function findCatalogJobDetailById(
       j.published_at,
       j.expires_at,
       j.is_active,
-      ps.id AS source_id,
-      ps.key AS source_key,
+      COALESCE(pl.source_id, ps.id) AS source_id,
+      COALESCE(pl.source_key, ps.key) AS source_key,
       j.canonical_url AS job_canonical_url,
       pl.canonical_url AS listing_canonical_url,
       pl.application_url AS listing_application_url,
@@ -460,7 +464,7 @@ export async function findCatalogJobDetailById(
       uja.archived_at AS action_archived_at
     FROM app.jobs j
     INNER JOIN app.job_sources ps ON ps.id = j.primary_source_id
-    ${buildPrimaryListingLateralJoin()}
+    ${buildEligibleListingLateralJoin()}
     LEFT JOIN app.user_job_actions uja
       ON uja.job_id = j.id
       AND uja.user_id = ${input.userId}::uuid

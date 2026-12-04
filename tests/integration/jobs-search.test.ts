@@ -302,6 +302,7 @@ describe("QA06: busca full-text, filtros, paginação por cursor e freshness", (
     const freshSrcKey = `qa_fresh_${randomUUID().slice(0, 6)}`;
     const secondFreshSrcKey = `qa_alt_${randomUUID().slice(0, 6)}`;
     const staleSrcKey = `qa_stale_${randomUUID().slice(0, 6)}`;
+    const disabledSrcKey = `qa_disabled_${randomUUID().slice(0, 6)}`;
 
     const freshSrcId = await insertTestSource({
       key: freshSrcKey,
@@ -317,6 +318,12 @@ describe("QA06: busca full-text, filtros, paginação por cursor e freshness", (
       key: staleSrcKey,
       scopeKey: tagScope,
       lastSuccessAt: new Date(Date.now() - 9 * 24 * 60 * 60 * 1000),
+    });
+    const disabledSrcId = await insertTestSource({
+      key: disabledSrcKey,
+      scopeKey: tagScope,
+      enabled: false,
+      lastSuccessAt: new Date(Date.now() - 10 * 60 * 1000),
     });
 
     const jobCsharp = await insertTestJob({
@@ -413,6 +420,40 @@ describe("QA06: busca full-text, filtros, paginação por cursor e freshness", (
       publishedAt: new Date("2026-12-01T13:00:00.000Z"),
     });
 
+    const jobOnlyDisabled = await insertTestJob({
+      sourceId: disabledSrcId,
+      slug: "disabled-hidden",
+      title: `Disabled Source Role ${tagScope}`,
+      descriptionText: "Should be hidden from search while its source is disabled.",
+      stackTags: ["Python"],
+      isActive: true,
+      publishedAt: new Date("2026-12-01T14:00:00.000Z"),
+    });
+
+    const jobRecoveredBySecondary = await insertTestJob({
+      sourceId: disabledSrcId,
+      slug: "secondary-keeps-visible",
+      title: `Secondary Source ${tagScope}`,
+      descriptionText: "Visible only through its active secondary source listing.",
+      stackTags: ["TypeScript"],
+      contractType: "pj",
+      publishedAt: null,
+      applicationUrl: "https://disabled.example/jobs/primary-apply",
+    });
+    await migratorClient.query(
+      `INSERT INTO app.job_source_listings (
+         job_id, source_id, external_id, canonical_url, application_url,
+         attribution_text, attribution_url, link_rel_policy, active
+       ) VALUES ($1, $2, $3, $4, $5, 'Fonte secundária QA', $4, 'noopener_noreferrer', true)`,
+      [
+        jobRecoveredBySecondary,
+        freshSrcId,
+        `secondary-${jobRecoveredBySecondary}`,
+        `https://boards.greenhouse.io/qa06/jobs/${jobRecoveredBySecondary}-secondary`,
+        "https://apply.active.example/jobs/secondary",
+      ]
+    );
+
     const fetchSpy = vi.spyOn(globalThis, "fetch");
 
     try {
@@ -432,6 +473,33 @@ describe("QA06: busca full-text, filtros, paginação por cursor e freshness", (
       expect(csharpBody.items.map((j) => j.id)).toEqual([jobCsharp]);
       // Notice multiple listings produced only 1 item and prioritized valid applicationUrl
       expect(csharpBody.items[0]?.externalHost).toBe("apply.company.io");
+
+      const secondaryRes = await withAuthRoute(() =>
+        handleSearchJobsRequest(
+          new Request(`http://localhost:3000/api/v1/jobs?q=${encodeURIComponent(tagScope + " Secondary Source")}`, {
+            headers: { cookie: user.cookieHeader },
+          }),
+          { pool: appPool, env: testEnv }
+        )
+      );
+      const secondaryBody = (await secondaryRes.json()) as JobSearchResponseDto;
+      const secondaryItem = secondaryBody.items.find((job) => job.id === jobRecoveredBySecondary);
+      expect(secondaryItem?.source.id).toBe(freshSrcId);
+      expect(secondaryItem?.source.key).toBe(freshSrcKey);
+      expect(secondaryItem?.externalHost).toBe("apply.active.example");
+
+      const secondaryDetailRes = await withAuthRoute(() =>
+        handleGetJobDetailRequest(
+          new Request(`http://localhost:3000/api/v1/jobs/${jobRecoveredBySecondary}`, {
+            headers: { cookie: user.cookieHeader },
+          }),
+          jobRecoveredBySecondary,
+          { pool: appPool, env: testEnv }
+        )
+      );
+      const secondaryDetail = (await secondaryDetailRes.json()) as JobDetailResponseDto;
+      expect(secondaryDetail.job.source.id).toBe(freshSrcId);
+      expect(secondaryDetail.job.externalUrl).toBe("https://apply.active.example/jobs/secondary");
 
       // 2. q=.NET -> matches jobDotnet ONLY
       const dotnetRes = await withAuthRoute(() =>
@@ -470,6 +538,7 @@ describe("QA06: busca full-text, filtros, paginação por cursor e freshness", (
       );
       const allSrcBody = (await allSrcRes.json()) as JobSearchResponseDto;
       expect(allSrcBody.items.some((j) => j.id === jobOnlyStale)).toBe(false);
+      expect(allSrcBody.items.some((j) => j.id === jobOnlyDisabled)).toBe(false);
       // Stale job CAN still be viewed by direct ID
       const staleDetailRes = await withAuthRoute(() =>
         handleGetJobDetailRequest(
