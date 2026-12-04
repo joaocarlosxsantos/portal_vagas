@@ -1088,6 +1088,10 @@ dialog.portal-dialog::backdrop {
     border-radius: var(--radius-md) var(--radius-md) 0 0;
   }
 
+  .portal-dialog--drawer .filter-groups > .filter-group:last-child {
+    display: none;
+  }
+
   .dialog-footer {
     position: sticky;
     bottom: 0;
@@ -1271,5 +1275,296 @@ dialog.portal-dialog::backdrop {
   .filter-panel-feedback,
   .portal-toast {
     border-color: CanvasText;
+  }
+}
+
+/* RadarDev editorial field guide: warm paper, ink and source-red hierarchy. */
+.site-header {
+  border-bottom: 2px solid var(--text-primary);
+  background-color: var(--bg-canvas);
+}
+
+.brand {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  letter-spacing: -0.035em;
+}
+
+.landing-steps {
+  border-block: 1px solid var(--border-control);
+  border-inline: 0;
+  border-radius: 0;
+  background: transparent;
+  padding-inline: 0;
+}
+
+.landing-step {
+  padding-inline: 14px;
+  border-left: 1px solid var(--border-subtle);
+}
+
+.landing-step:first-child {
+  border-left: 0;
+  padding-left: 0;
+}
+
+.nav-link,
+.theme-toggle,
+.portal-btn,
+.portal-input,
+.portal-select,
+.filter-chip,
+.active-chip-btn,
+.candidaturas-tab-btn,
+.dialog-close-btn,
+.stack-tag-more-btn,
+.search-clear-btn,
+.filter-check-label {
+  min-height: 44px;
+}
+
+.filter-check-label input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+}
+
+.nav-link,
+.theme-toggle,
+.portal-btn,
+.portal-input,
+.portal-select,
+.filter-chip,
+.active-chip-btn,
+.candidaturas-tab-btn,
+.dialog-close-btn,
+.stack-tag-more-btn {
+  border-radius: 4px;
+}
+
+.theme-toggle,
+.dialog-close-btn,
+.search-clear-btn {
+  min-width: 44px;
+}
+
+.footer-link,
+.job-attribution-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.landing-h1,
+.portal-page-title,
+.job-card-title-btn,
+.empty-state-title {
+  font-family: var(--font-display);
+  letter-spacing: -0.035em;
+}
+
+.landing-h1 {
+  max-width: 13ch;
+  font-size: clamp(2.5rem, 5.1vw, 4.25rem);
+  line-height: 1.02;
+  font-weight: 600;
+}
+
+.landing-subtitle {
+  max-width: 46ch;
+}
+
+.demo-panel {
+  border: 1px solid var(--border-control);
+  border-radius: 2px;
+  background: var(--bg-surface);
+  box-shadow: none;
+}
+
+.demo-panel-header {
+  background: var(--text-primary);
+  color: var(--bg-canvas);
+  border-bottom: 0;
+}
+
+.demo-panel-title {
+  color: inherit;
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.filter-chip {
+  min-width: 44px;
+  border-color: var(--border-control);
+  border-radius: 2px;
+  background: transparent;
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: 0.035em;
+}
+
+.filter-chip[aria-pressed="true"] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--text-on-primary);
+}
+
+.demo-list .job-card {
+  padding: 18px 16px;
+  border-top: 1px solid var(--border-subtle);
+  background: transparent;
+}
+
+.portal-page-header {
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--border-control);
+  margin-bottom: 24px;
+}
+
+.portal-page-title {
+  font-size: clamp(2rem, 4vw, 3.1rem);
+  line-height: 1.04;
+  font-weight: 600;
+}
+
+.portal-page-subtitle {
+  max-width: 64ch;
+  margin-top: 8px;
+}
+
+.vagas-sidebar,
+.results-toolbar,
+.candidaturas-tabs,
+.empty-state-panel {
+  border: 0;
+  border-top: 2px solid var(--text-primary);
+  border-radius: 0;
+  background: var(--bg-subtle);
+  box-shadow: none;
+}
+
+.vagas-sidebar {
+  padding: 18px;
+}
+
+.results-toolbar {
+  border-top-width: 1px;
+  background: transparent;
+  padding-inline: 0;
+}
+
+.jobs-cards-list {
+  gap: 0;
+  border-top: 2px solid var(--text-primary);
+}
+
+.job-card,
+.demo-list .job-card {
+  padding: 20px 16px;
+  border: 0;
+  border-bottom: 1px solid var(--border-subtle);
+  border-radius: 0;
+  background: transparent;
+}
+
+.job-card-title-btn {
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.job-card-meta {
+  font-size: 0.9375rem;
+}
+
+.job-salary {
+  color: var(--accent);
+}
+
+.source-pill,
+.closed-badge,
+.status-pill,
+.stack-tag {
+  border-radius: 2px;
+}
+
+.source-pill {
+  border: 0;
+  background: transparent;
+  color: var(--primary);
+  padding-inline: 0;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.stack-tag {
+  border: 0;
+  border-bottom: 1px solid var(--border-control);
+  background: transparent;
+  padding: 2px 3px;
+}
+
+.job-card-footer {
+  border-top: 0;
+  padding-top: 2px;
+}
+
+.job-card-actions .portal-btn--accent {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--text-on-accent);
+}
+
+.candidaturas-tabs {
+  gap: 4px;
+  background: transparent;
+  border-top: 2px solid var(--text-primary);
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 8px 0;
+}
+
+.candidaturas-tab-btn {
+  min-height: 44px;
+  border-radius: 2px;
+  padding-inline: 14px;
+}
+
+.candidaturas-tab-btn[aria-selected="true"] {
+  border-color: var(--text-primary);
+  background: var(--text-primary);
+  color: var(--bg-canvas);
+}
+
+.portal-dialog--drawer,
+dialog.portal-dialog[open] {
+  border-radius: 4px;
+}
+
+@media (max-width: 767px) {
+  .landing-h1 {
+    max-width: 12ch;
+    font-size: clamp(2.35rem, 10vw, 3.2rem);
+  }
+
+  .job-card,
+  .demo-list .job-card {
+    padding: 16px 4px;
+  }
+
+  .candidaturas-tabs {
+    margin-inline: -2px;
+  }
+
+  .landing-step {
+    border-left: 0;
+    border-top: 1px solid var(--border-subtle);
+    padding: 12px 0 0;
+  }
+
+  .landing-step:first-child {
+    border-top: 0;
+    padding-top: 0;
   }
 }

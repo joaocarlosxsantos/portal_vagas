@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Terminal } from "lucide-react";
 import { LogoutButton } from "@/components/logout-button";
 import { ThemeToggle, type ThemePreference } from "@/components/theme-toggle";
 import { getServerOptionalSession } from "@/services/auth/server-session";
@@ -49,12 +48,6 @@ export default async function RootLayout({
         <header className="site-header">
           <div className="container header-inner">
             <Link href={session ? "/vagas" : "/"} className="brand">
-              <Terminal
-                size={20}
-                strokeWidth={2}
-                className="brand-icon"
-                aria-hidden="true"
-              />
               <span>RadarDev</span>
             </Link>
             <div className="header-actions">
