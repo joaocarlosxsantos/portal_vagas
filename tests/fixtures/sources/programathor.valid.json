@@ -1,0 +1,4 @@
+{
+  "listingHtml": "<!doctype html><html><body><main><h1>Vagas remotas</h1><a href=\"/jobs/12345-desenvolvedor-backend\"><h2>Desenvolvedor Backend</h2><span>Empresa Exemplo</span><span>Remoto</span><span>Pleno</span><span>PJ</span><a href=\"/jobs-node-js\">Node.js</a><a href=\"/jobs-postgresql\">PostgreSQL</a></a><nav><a href=\"/jobs-city/remoto?page=2\">2</a><a rel=\"next\" href=\"/jobs-city/remoto?page=3\">Next</a></nav></main></body></html>",
+  "detailHtml": "<!doctype html><html><body><main><h1>Desenvolvedor Backend</h1><p>Publicada em 04/12/2026</p><h2><a href=\"/companies/123\">Empresa Exemplo</a></h2><p>Home Office (Remoto)</p><p>PJ · Pleno</p><section><h3>Atividades e Responsabilidades</h3><p>Desenvolver serviços de exemplo sem dados de contato.</p></section><section><h3>Requisitos</h3><ul><li>Node.js</li><li>PostgreSQL</li></ul></section></main></body></html>"
+}
