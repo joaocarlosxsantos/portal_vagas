@@ -55,7 +55,7 @@ async function readBounded(response: Response, maxBytes: number, signal: AbortSi
 
 /** No target URL, custom headers, credentials or endpoint policy from the caller. */
 export async function fetchSourceJson(
-  key: ImplementedSourceKey,
+  key: ImplementedSourceKey | "remoteok" | "himalayas" | "jobicy",
   query: Readonly<Record<string, string | number>>,
   signal: AbortSignal,
   githubRepository?: { readonly owner: string; readonly repo: string }

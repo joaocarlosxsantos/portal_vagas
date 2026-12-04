@@ -5,6 +5,9 @@ import gupy from "../fixtures/sources/gupy.valid.json";
 import jobgether from "../fixtures/sources/jobgether.valid.json";
 import freehire from "../fixtures/sources/freehire.valid.json";
 import githubIssuesBr from "../fixtures/sources/github-issues-br.valid.json";
+import remoteok from "../fixtures/sources/remoteok.valid.json";
+import himalayas from "../fixtures/sources/himalayas.valid.json";
+import jobicy from "../fixtures/sources/jobicy.valid.json";
 import { assertSafeTestTarget } from "@/db/guard";
 import { enqueueSourceRunIdempotent } from "@/db/repositories/sync-runs";
 import * as syncRunRepository from "@/db/repositories/sync-runs";
@@ -14,7 +17,7 @@ import { MAX_JSON_BYTES } from "@/adapters/safe-http";
 let owner: Client;
 let syncPool: Pool;
 const sources: string[] = [];
-const fixtures = { gupy, jobgether, freehire, "github-issues-br": githubIssuesBr };
+const fixtures = { gupy, jobgether, freehire, "github-issues-br": githubIssuesBr, remoteok, himalayas, jobicy };
 
 beforeAll(async () => {
   const migration = assertSafeTestTarget(process.env, "TEST_DATABASE_MIGRATION_URL");
@@ -31,7 +34,7 @@ afterEach(async () => {
   vi.restoreAllMocks();
   if (!sources.length || !owner) return;
   const ids = sources.splice(0);
-  await owner.query("DELETE FROM app.ingest_receipts WHERE source_id = ANY($1::uuid[])", [ids]);
+  await owner.query("DELETE FROM app.ingest_receipts WHERE source_id = ANY($1::uuid[]) OR run_id IN (SELECT id FROM app.sync_runs WHERE source_id = ANY($1::uuid[]))", [ids]);
   await owner.query("DELETE FROM app.sync_runs WHERE source_id = ANY($1::uuid[])", [ids]);
   await owner.query("DELETE FROM app.job_source_listings WHERE source_id = ANY($1::uuid[])", [ids]);
   await owner.query("DELETE FROM app.jobs WHERE primary_source_id = ANY($1::uuid[])", [ids]);
@@ -57,18 +60,18 @@ async function run(sourceId: string, budgetMs = 15000) {
 }
 function intercept(body: unknown) {
   const fetch = vi.fn().mockImplementation(async (url: URL) => {
-    expect(["https://portal.gupy.io/api/job-search/jobs", "https://jobgether.com/api/v1/jobs", "https://freehire.me/api/v1/agent/jobs/search", "https://api.github.com/repos/backend-br/vagas/issues", "https://api.github.com/repos/dotnetdevbr/vagas/issues", "https://api.github.com/repos/frontendbr/vagas/issues"]).toContain(url.origin + url.pathname);
+    expect(["https://portal.gupy.io/api/job-search/jobs", "https://jobgether.com/api/v1/jobs", "https://freehire.me/api/v1/agent/jobs/search", "https://api.github.com/repos/backend-br/vagas/issues", "https://api.github.com/repos/dotnetdevbr/vagas/issues", "https://api.github.com/repos/frontendbr/vagas/issues", "https://remoteok.com/api", "https://himalayas.app/jobs/api", "https://jobicy.com/api/jobs"]).toContain(url.origin + url.pathname);
     return Response.json(url.hostname === "api.github.com" && !url.pathname.includes("/backend-br/") ? [] : body);
   });
   vi.stubGlobal("fetch", fetch); return fetch;
 }
 
 describe("QA08 real adapters through dispatcher with zero external network", () => {
-  it.each(["gupy", "jobgether", "freehire", "github-issues-br"] as const)("persists %s idempotently and deduplicates provider repeats", async (key) => {
+  it.each(["gupy", "jobgether", "freehire", "github-issues-br", "remoteok", "himalayas", "jobicy"] as const)("persists %s idempotently and deduplicates provider repeats", async (key) => {
     const id = await source(key);
     const fixture = structuredClone(fixtures[key]);
     // Repeated upstream records are still one canonical job and one listing.
-    const body = key === "gupy" ? { ...fixture, data: [gupy.data[0], gupy.data[0]], pagination: { total: 2 } } : fixture;
+    const body = key === "gupy" ? { ...fixture, data: [gupy.data[0], gupy.data[0]], pagination: { total: 2 } } : key === "himalayas" || key === "jobicy" ? { ...fixture, nextCursor: null, hasMore: false } : fixture;
     const fetch = intercept(body);
     const budgetMs = key === "github-issues-br" ? 45000 : undefined;
     expect(await run(id, budgetMs)).toMatchObject({ outcome: "succeeded", rejectedCount: 0 });
@@ -77,10 +80,23 @@ describe("QA08 real adapters through dispatcher with zero external network", () 
     expect(await run(id, budgetMs)).toMatchObject({ outcome: "succeeded", insertedCount: 0 });
     const after = await owner.query("SELECT j.id, j.content_hash, l.application_url, l.attribution_text FROM app.jobs j JOIN app.job_source_listings l ON l.job_id=j.id WHERE l.source_id=$1", [id]);
     expect(after.rows).toHaveLength(1); expect(after.rows[0]).toMatchObject(before.rows[0]);
-    expect(after.rows[0].attribution_text.toLowerCase()).toBe(key === "github-issues-br" ? "github issues br" : key);
+    const attributionLabels: Partial<Record<keyof typeof fixtures, string>> = { "github-issues-br": "github issues br", remoteok: "remote ok", himalayas: "himalayas", jobicy: "jobicy" };
+    const attribution = attributionLabels[key] ?? key;
+    expect(after.rows[0].attribution_text.toLowerCase()).toBe(attribution);
     if (key === "freehire") expect(after.rows[0].application_url).toBeNull();
     expect(fetch).toHaveBeenCalledTimes(key === "github-issues-br" ? 6 : 2);
   }, 90000);
+
+  it("keeps Jobicy listings active when they leave the seven-day feed window", async () => {
+    const id = await source("jobicy");
+    const fetch = intercept({ ...jobicy, nextCursor: null, hasMore: false });
+    expect(await run(id)).toMatchObject({ outcome: "succeeded", rejectedCount: 0 });
+    expect(await owner.query("SELECT active FROM app.job_source_listings WHERE source_id=$1", [id])).toMatchObject({ rows: [{ active: true }] });
+    intercept({ jobs: [], nextCursor: null, hasMore: false });
+    expect(await run(id)).toMatchObject({ outcome: "succeeded", deactivatedJobs: 0 });
+    expect(await owner.query("SELECT active FROM app.job_source_listings WHERE source_id=$1", [id])).toMatchObject({ rows: [{ active: true }] });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  }, 90_000);
 
   it("finishes Jobgether at its ten-page ceiling without a failure or tombstone", async () => {
     const id = await source("jobgether");

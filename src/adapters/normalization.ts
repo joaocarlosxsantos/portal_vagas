@@ -4,6 +4,7 @@ import type { NormalizedJobDraft, SourceFetchResult } from "./contracts";
 import { SOURCE_CATALOG, type ImplementedSourceKey } from "./catalog";
 import { approvedUrl, canonicalizeUrl } from "./urls";
 import { adapterError } from "./safe-http";
+import { validateSafeExternalHttpsUrl } from "@/services/jobs/external-links";
 
 function validDate(raw?: string | null): Date | null {
   // Do not let Date.parse invent a timezone/day for incomplete provider dates.
@@ -21,6 +22,9 @@ export function normalizeJob(key: ImplementedSourceKey, input: {
   applicationUrl: string | null; descriptionText: string; workMode?: string | null;
   publishedAt?: string | null; expiresAt?: string | null; location?: string | null;
   countries?: readonly string[] | null; stackTags?: readonly string[] | null;
+  allowExternalApplicationUrl?: boolean;
+  salaryMin?: string | null; salaryMax?: string | null; currency?: string | null;
+  salaryPeriod?: NormalizedJobDraft["salaryPeriod"];
   companyId?: string | null;
   evidence?: Readonly<Record<string, unknown>>;
 }): NormalizedJobDraft {
@@ -40,9 +44,11 @@ export function normalizeJob(key: ImplementedSourceKey, input: {
     contractType: "unknown", workMode: Object.hasOwn(modes, mode) ? modes[mode] : "unknown", seniority: "unknown",
     country: null, location: input.location ?? null,
     eligibleCountries: [...new Set(input.countries ?? [])].sort(),
-    salaryMin: null, salaryMax: null, currency: null, salaryPeriod: "unknown",
+    salaryMin: input.salaryMin ?? null, salaryMax: input.salaryMax ?? null, currency: input.currency ?? null, salaryPeriod: input.salaryPeriod ?? "unknown",
     publishedAt: validDate(input.publishedAt), expiresAt: validDate(input.expiresAt),
-    applicationUrl: approvedUrl(input.applicationUrl, policy.links),
+    applicationUrl: input.allowExternalApplicationUrl
+      ? (input.applicationUrl && validateSafeExternalHttpsUrl(input.applicationUrl) ? input.applicationUrl : null)
+      : approvedUrl(input.applicationUrl, policy.links),
     attributionText: policy.label, attributionUrl: sourceJobUrl,
     linkRelPolicy: "noopener_noreferrer", isClosed: false,
     extractionEvidence: { ...input.evidence, source: key, contract: "pr08a-v1", countryEvidence: input.countries?.length ? "provider_countries" : "unknown", ...(input.companyId ? { companyId: input.companyId } : {}) },
