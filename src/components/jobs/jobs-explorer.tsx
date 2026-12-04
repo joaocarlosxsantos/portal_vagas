@@ -23,6 +23,10 @@ import type {
 } from "@/services/jobs/dto";
 import { jobsApiClient } from "@/lib/client/jobs-api";
 import {
+  navigateReservedExternalTab,
+  reserveExternalTab,
+} from "@/lib/client/external-navigation";
+import {
   formatContractLabel,
   formatFreshnessStateLabel,
   formatSeniorityLabel,
@@ -492,12 +496,14 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
 
   async function handleApplyClick(jobId: string) {
     if (applyingMap[jobId]) return;
+    const reservedTab = reserveExternalTab();
     setApplyingMap((prev) => ({ ...prev, [jobId]: true }));
 
     const result = await jobsApiClient.recordApplyClick(jobId);
     setApplyingMap((prev) => ({ ...prev, [jobId]: false }));
 
     if (!result.ok) {
+      reservedTab?.close();
       if (result.status === 401) {
         setErrorState({ status: 401, message: result.message });
       }
@@ -509,13 +515,14 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
 
     const safeUrl = sanitizeClientExternalHttpsUrl(result.data.externalUrl);
     if (!safeUrl) {
+      reservedTab?.close();
       showToast("URL externa da vaga inválida ou bloqueada por segurança.");
       return;
     }
 
     setOpenedUrls((prev) => ({ ...prev, [jobId]: safeUrl }));
-    const win = window.open(safeUrl, "_blank", "noopener,noreferrer");
-    if (!win) {
+    navigateReservedExternalTab(reservedTab, safeUrl);
+    if (!reservedTab) {
       setPopupBlockedMap((prev) => ({ ...prev, [jobId]: true }));
       showToast(
         "Link registrado no seu histórico. O navegador bloqueou o popup — use 'Abrir vaga'."
@@ -991,8 +998,7 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
                             </button>
                           ) : null}
 
-                          {safeOpenedUrl &&
-                          (wasPopupBlocked || status === "opened") ? (
+                          {safeOpenedUrl && wasPopupBlocked ? (
                             <a
                               href={safeOpenedUrl}
                               target="_blank"
@@ -1079,7 +1085,11 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
         job={detailJob}
         saving={detailJob ? Boolean(savingMap[detailJob.id]) : false}
         applying={detailJob ? Boolean(applyingMap[detailJob.id]) : false}
-        openedExternalUrl={detailJob ? (openedUrls[detailJob.id] ?? null) : null}
+        openedExternalUrl={
+          detailJob && popupBlockedMap[detailJob.id]
+            ? (openedUrls[detailJob.id] ?? null)
+            : null
+        }
         onClose={() => {
           setDetailJobId(null);
           setDetailJob(null);

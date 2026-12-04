@@ -7,6 +7,10 @@ import { APPLICATION_STATUSES, type ApplicationStatus } from "@/db/contracts";
 import type { JobDetailDto, JobSummaryDto } from "@/services/jobs/dto";
 import { jobsApiClient } from "@/lib/client/jobs-api";
 import {
+  navigateReservedExternalTab,
+  reserveExternalTab,
+} from "@/lib/client/external-navigation";
+import {
   formatFullDateTimePtBr,
   formatStatusLabel,
   sanitizeClientExternalHttpsUrl,
@@ -71,6 +75,7 @@ export function MyApplicationsClient({
 
   const [pendingMap, setPendingMap] = useState<Record<string, boolean>>({});
   const [openedUrls, setOpenedUrls] = useState<Record<string, string>>({});
+  const [popupBlockedMap, setPopupBlockedMap] = useState<Record<string, boolean>>({});
 
   const [detailJobId, setDetailJobId] = useState<string | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -270,31 +275,35 @@ export function MyApplicationsClient({
 
   async function handleOpenJobExternal(jobId: string) {
     if (pendingMap[jobId]) return;
+    const reservedTab = reserveExternalTab();
     setPendingMap((prev) => ({ ...prev, [jobId]: true }));
 
     const result = await jobsApiClient.recordApplyClick(jobId);
     setPendingMap((prev) => ({ ...prev, [jobId]: false }));
 
     if (!result.ok) {
+      reservedTab?.close();
       showToast(result.message);
       return;
     }
 
     const safeUrl = sanitizeClientExternalHttpsUrl(result.data.externalUrl);
     if (!safeUrl) {
+      reservedTab?.close();
       showToast("URL externa inválida ou bloqueada por segurança.");
       return;
     }
 
     setOpenedUrls((prev) => ({ ...prev, [jobId]: safeUrl }));
+    setPopupBlockedMap((prev) => ({ ...prev, [jobId]: !reservedTab }));
     setItems((prev) =>
       prev.map((item) =>
         item.id === jobId ? { ...item, myAction: result.data.action } : item
       )
     );
 
-    const win = window.open(safeUrl, "_blank", "noopener,noreferrer");
-    if (!win) {
+    navigateReservedExternalTab(reservedTab, safeUrl);
+    if (!reservedTab) {
       showToast(
         "Link registrado. Se o popup foi bloqueado, use o botão Abrir vaga."
       );
@@ -580,7 +589,7 @@ export function MyApplicationsClient({
                         ) : null}
 
                         {job.isActive ? (
-                          safeOpenedUrl ? (
+                          safeOpenedUrl && popupBlockedMap[job.id] ? (
                             <a
                               href={safeOpenedUrl}
                               target="_blank"
