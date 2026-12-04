@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-04T12:00:00-03:00",
+  "title": "Design System: RadarDev",
+  "extensions": {
+    "colorMeta": {
+      "navy": { "role": "primary", "displayName": "Register Navy", "canonical": "#12243d" },
+      "blue": { "role": "primary", "displayName": "Working Blue", "canonical": "#1f4b87" },
+      "blue-hover": { "role": "primary", "displayName": "Working Blue Hover", "canonical": "#183b6c" },
+      "gold": { "role": "secondary", "displayName": "Signal Gold", "canonical": "#f2c744" },
+      "canvas-light": { "role": "neutral", "displayName": "Cool Canvas Light", "canonical": "#f4f6f9" },
+      "surface-light": { "role": "neutral", "displayName": "Paper Surface Light", "canonical": "#ffffff" },
+      "subtle-light": { "role": "neutral", "displayName": "Quiet Surface Light", "canonical": "#e8edf3" },
+      "ink-light": { "role": "neutral", "displayName": "Ink Light", "canonical": "#17263d" },
+      "text-light": { "role": "neutral", "displayName": "Muted Text Light", "canonical": "#4d5e75" },
+      "border-light": { "role": "neutral", "displayName": "Fine Rule Light", "canonical": "#d1dae6" },
+      "canvas-dark": { "role": "neutral", "displayName": "Cool Canvas Dark", "canonical": "#101a2a" },
+      "surface-dark": { "role": "neutral", "displayName": "Paper Surface Dark", "canonical": "#192638" },
+      "subtle-dark": { "role": "neutral", "displayName": "Quiet Surface Dark", "canonical": "#24344a" },
+      "ink-dark": { "role": "neutral", "displayName": "Ink Dark", "canonical": "#f3f6fa" },
+      "text-dark": { "role": "neutral", "displayName": "Muted Text Dark", "canonical": "#c2cede" },
+      "border-dark": { "role": "neutral", "displayName": "Fine Rule Dark", "canonical": "#354961" }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Landing and page headlines." },
+      "body": { "displayName": "Body", "purpose": "Descriptions and supporting text." },
+      "label": { "displayName": "Technical Label", "purpose": "Technical tags and compact metadata." }
+    },
+    "shadows": [],
+    "motion": [
+      { "name": "control-color", "value": "150ms ease", "purpose": "Color transitions for portal buttons." }
+    ],
+    "breakpoints": [
+      { "name": "mobile", "value": "767px" },
+      { "name": "narrow-title", "value": "380px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Main call to action; palette adapts for the dark theme.",
+      "html": "<button class=\"ds-button-primary\">Criar conta</button>",
+      "css": ".ds-button-primary { min-height: 44px; padding: 8px 14px; border: 1px solid #1f4b87; border-radius: 4px; background: #1f4b87; color: #fff; font: 600 0.875rem/1.25 Arial, sans-serif; transition: background-color 150ms ease, border-color 150ms ease; } .ds-button-primary:hover { background: #183b6c; border-color: #183b6c; } .ds-button-primary:focus-visible { outline: 3px solid #174b9b; outline-offset: 2px; }"
+    },
+    {
+      "name": "Accent Action",
+      "kind": "button",
+      "refersTo": "button-accent",
+      "description": "Gold action used for applying from an opportunity row.",
+      "html": "<button class=\"ds-button-accent\">Candidatar-se</button>",
+      "css": ".ds-button-accent { min-height: 44px; padding: 8px 14px; border: 1px solid #f2c744; border-radius: 4px; background: #f2c744; color: #17263d; font: 600 0.875rem/1.25 Arial, sans-serif; transition: filter 150ms ease; } .ds-button-accent:hover { filter: brightness(0.92); } .ds-button-accent:focus-visible { outline: 3px solid #174b9b; outline-offset: 2px; }"
+    },
+    {
+      "name": "Opportunity Row",
+      "kind": "custom",
+      "description": "Flat row that keeps role details and actions scannable.",
+      "html": "<article class=\"ds-opportunity\"><h3>Desenvolvedor(a) .NET / C# Júnior</h3><p>NorteSys Engenharia · Remoto · Júnior</p><button>Salvar</button><button>Candidatar-se</button></article>",
+      "css": ".ds-opportunity { padding: 16px; border-bottom: 1px solid #d1dae6; background: #fff; color: #17263d; } .ds-opportunity h3 { margin: 0 0 12px; font: 700 1.125rem/1.25 Arial, sans-serif; } .ds-opportunity p { color: #4d5e75; } .ds-opportunity button { min-height: 44px; }"
+    },
+    {
+      "name": "Search Field",
+      "kind": "input",
+      "description": "Full-width demo search with a visible keyboard focus treatment.",
+      "html": "<input class=\"ds-search\" aria-label=\"Buscar vagas\" placeholder=\"Buscar por cargo, stack ou empresa\">",
+      "css": ".ds-search { width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid #68788c; border-radius: 4px; background: #fff; color: #17263d; font: 400 1rem/1.5 Arial, sans-serif; } .ds-search:focus-visible { outline: 3px solid #174b9b; outline-offset: 2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Developer Job Register (provisional)",
+    "overview": "RadarDev presents opportunities as a practical register: direct headings, compact source details, and rows that make roles easy to compare. The navy and gold direction and catalog-in-rows layout are provisional pending owner approval.",
+    "keyCharacteristics": ["Restrained navy, blue, and gold palette", "Direct sans-serif typography", "Flat surfaces with thin rules"],
+    "rules": [
+      { "name": "The Source-Visible Rule", "body": "Keep the source or synthetic status visible; never imply the portal submits applications.", "section": "components" }
+    ],
+    "dos": ["Preserve light/dark contrast and visible focus.", "Keep demonstration listings explicitly labeled."],
+    "donts": ["Do not invent employers, salaries, or outcomes.", "Do not use decorative kickers, side stripes, or shadows."]
+  }
+}
