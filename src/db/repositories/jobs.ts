@@ -236,11 +236,9 @@ function buildSearchWhereConditions(input: {
     );
   }
 
-  if (filters.hideApplied) {
-    conditions.push(
-      sql`(uja_filter.application_status IS NULL OR uja_filter.application_status IN ('none'::app.application_status, 'opened'::app.application_status))`
-    );
-  }
+  conditions.push(
+    sql`(uja_filter.application_status IS NULL OR uja_filter.application_status IN ('none'::app.application_status, 'opened'::app.application_status))`
+  );
 
   if (cursorLast) {
     if (cursorLast.kind === "newest") {
@@ -321,14 +319,12 @@ export async function searchCatalogJobs(
 
   const whereSql = sql.join(conditions, sql` AND `);
 
-  const hideAppliedJoinSql = filters.hideApplied
-    ? sql`
-        LEFT JOIN app.user_job_actions uja_filter
-          ON uja_filter.job_id = j.id
-          AND uja_filter.user_id = ${userId}::uuid
-          AND uja_filter.removed_at IS NULL
-      `
-    : sql``;
+  const hideAppliedJoinSql = sql`
+    LEFT JOIN app.user_job_actions uja_filter
+      ON uja_filter.job_id = j.id
+      AND uja_filter.user_id = ${userId}::uuid
+      AND uja_filter.removed_at IS NULL
+  `;
 
   let innerOrderBySql: SQL;
   let outerOrderBySql: SQL;

@@ -71,8 +71,7 @@ type ActiveChipDescriptor =
   | { id: string; label: string; kind: "location" }
   | { id: string; label: string; kind: "salary" }
   | { id: string; label: string; kind: "source"; value: string }
-  | { id: string; label: string; kind: "postedRange" }
-  | { id: string; label: string; kind: "hideApplied" };
+  | { id: string; label: string; kind: "postedRange" };
 
 interface JobsExplorerProps {
   userName: string;
@@ -382,13 +381,6 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
         kind: "postedRange",
       });
     }
-    if (filters.hideApplied) {
-      chips.push({
-        id: "hideApplied",
-        label: "Ocultar candidatadas/arquivadas",
-        kind: "hideApplied",
-      });
-    }
     return chips;
   }, [appliedQuery, filters]);
 
@@ -444,8 +436,6 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
       case "postedRange":
         updateFilters({ ...filters, postedRange: "" });
         return;
-      case "hideApplied":
-        updateFilters({ ...filters, hideApplied: false });
     }
   }
 
@@ -544,7 +534,21 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
       showToast(result.message);
       return;
     }
-    updateItemMyAction(jobId, result.data.action);
+    setItems((prev) => prev.filter((item) => item.id !== jobId));
+    setDetailJob((prev) =>
+      prev && prev.id === jobId
+        ? {
+            ...prev,
+            myAction: {
+              savedAt: result.data.action.savedAt,
+              applyClickedAt: result.data.action.applyClickedAt,
+              status: result.data.action.status,
+              statusUpdatedAt: result.data.action.statusUpdatedAt,
+              archivedAt: result.data.action.archivedAt,
+            },
+          }
+        : prev
+    );
     showToast("Status atualizado para Candidatada.");
   }
 

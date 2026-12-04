@@ -8,6 +8,7 @@ import { handleLoginRequest } from "@/services/auth/login";
 import { handleRegisterRequest } from "@/services/auth/register";
 import { handleGetCsrfRequest } from "@/services/auth/session";
 import { handleGetJobDetailRequest } from "@/services/jobs/detail";
+import { handlePatchJobStatusRequest } from "@/services/jobs/actions";
 import type {
   JobDetailResponseDto,
   JobSearchResponseDto,
@@ -47,6 +48,7 @@ function extractSetCookies(response: Response): Map<string, string> {
 async function createAuthenticatedUser(prefix: string): Promise<{
   email: string;
   cookieHeader: string;
+  csrfToken: string;
 }> {
   const clientIp = makeTestIp();
   const email = `${prefix}-${randomUUID()}@radardev.test`;
@@ -102,9 +104,20 @@ async function createAuthenticatedUser(prefix: string): Promise<{
   expect(loginRes.status).toBe(200);
   const cookies = extractSetCookies(loginRes);
   const sessionCookie = cookies.get("portal_session")!;
+  const authCsrfRes = await withAuthRoute(() =>
+    handleGetCsrfRequest(
+      new Request("http://localhost:3000/api/v1/auth/csrf", {
+        headers: { cookie: `portal_session=${sessionCookie}` },
+      }),
+      { pool: appPool, env: testEnv, clientIp }
+    )
+  );
+  const { csrfToken: sessionCsrfToken } = (await authCsrfRes.json()) as { csrfToken: string };
+  const csrfCookie = extractSetCookies(authCsrfRes).get("portal_csrf")!;
   return {
     email,
-    cookieHeader: `portal_session=${sessionCookie}`,
+    cookieHeader: `portal_session=${sessionCookie}; portal_csrf=${csrfCookie}`,
+    csrfToken: sessionCsrfToken,
   };
 }
 
@@ -296,6 +309,86 @@ afterAll(async () => {
 });
 
 describe("QA06: busca full-text, filtros, paginação por cursor e freshness", () => {
+  it("gera facetas de tecnologias elegíveis e oculta apenas candidaturas enviadas por esse usuário", async () => {
+    const userA = await createAuthenticatedUser("stack-applied-a");
+    const userB = await createAuthenticatedUser("stack-applied-b");
+    const sourceId = await insertTestSource({
+      key: `stack_${randomUUID().slice(0, 7)}`,
+      scopeKey: randomUUID(),
+    });
+    const appliedJob = await insertTestJob({
+      sourceId,
+      slug: "react-applied",
+      title: "ReactJS Engineer applied filter",
+      descriptionText: "React role with untrusted non-technology tags.",
+      stackTags: ["ReactJS", "react", "full-time"],
+      publishedAt: new Date(Date.now() - 60_000),
+    });
+    const openJob = await insertTestJob({
+      sourceId,
+      slug: "react-open",
+      title: "React Engineer open filter",
+      descriptionText: "React role still open.",
+      stackTags: ["react", "PostgreSQL"],
+      publishedAt: new Date(Date.now() - 120_000),
+    });
+    const updateStatus = (user: typeof userA, jobId: string, status: "applied" | "none") =>
+      withAuthRoute(() =>
+        handlePatchJobStatusRequest(
+          new Request(`http://localhost:3000/api/v1/me/jobs/${jobId}/status`, {
+            method: "PATCH",
+            headers: {
+              origin: "http://localhost:3000",
+              "content-type": "application/json",
+              "x-csrf-token": user.csrfToken,
+              cookie: user.cookieHeader,
+            },
+            body: JSON.stringify({ status }),
+          }),
+          jobId,
+          { pool: appPool, env: testEnv }
+        )
+      );
+
+    expect((await updateStatus(userA, appliedJob, "applied")).status).toBe(200);
+
+    const search = async (cookieHeader: string, limit = 1) =>
+      withAuthRoute(() =>
+        handleSearchJobsRequest(
+          new Request(`http://localhost:3000/api/v1/jobs?limit=${limit}`, {
+            headers: { cookie: cookieHeader },
+          }),
+          { pool: appPool, env: testEnv }
+        )
+      );
+
+    const userAPage = await search(userA.cookieHeader);
+    expect(userAPage.status).toBe(200);
+    const userAPayload = (await userAPage.json()) as JobSearchResponseDto;
+    expect(userAPayload.items.map((job) => job.id)).toEqual([openJob]);
+    expect(userAPayload.hasMore).toBe(false);
+    expect(userAPayload.stackFacets).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ value: "react", label: "React", count: 1 }),
+        expect.objectContaining({ value: "postgresql", count: 1 }),
+      ])
+    );
+    expect(userAPayload.stackFacets.some((facet) => facet.value === "full-time")).toBe(false);
+
+    const userBPage = await search(userB.cookieHeader);
+    const userBPayload = (await userBPage.json()) as JobSearchResponseDto;
+    expect(userBPayload.items).toHaveLength(1);
+    expect(userBPayload.hasMore).toBe(true);
+    expect(userBPayload.stackFacets.find((facet) => facet.value === "react")?.count).toBe(2);
+
+    expect((await updateStatus(userA, appliedJob, "none")).status).toBe(200);
+    const restoredPage = await search(userA.cookieHeader);
+    const restoredPayload = (await restoredPage.json()) as JobSearchResponseDto;
+    expect(restoredPayload.items.map((job) => job.id)).toContain(appliedJob);
+    expect(restoredPayload.hasMore).toBe(true);
+    expect(restoredPayload.stackFacets.find((facet) => facet.value === "react")?.count).toBe(2);
+  });
+
   it("executa busca PT/EN, distingue C# de .NET, respeita AND/OR, unknown, salário e zero HTTP externo", async () => {
     const user = await createAuthenticatedUser("search-main");
     const tagScope = `qa06_${randomUUID().slice(0, 8)}`;
