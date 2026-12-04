@@ -18,7 +18,7 @@ export const freehireAdapter: JobSourceAdapter = {
       ...await normalizeRecords(freehireRecord, envelope.data, (job) => normalizeJob("freehire", {
         externalId: job.external_id ?? job.public_slug, title: job.title, company: companyName(job.company),
         sourceJobUrl: `https://freehire.me/jobs/${encodeURIComponent(job.public_slug)}`,
-        applicationUrl: job.url ?? null, descriptionText: job.description ?? "",
+        applicationUrl: job.apply_url ?? job.url ?? null, descriptionText: job.description ?? "",
         publishedAt: job.posted_at, workMode: job.work_mode, countries: job.countries, stackTags: job.skills,
       }), input.signal),
       hasMore, nextCursor: hasMore ? { offset: offset + envelope.data.length } : null, scopeAuthoritative: false,

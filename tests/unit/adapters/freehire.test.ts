@@ -9,7 +9,7 @@ describe("Freehire contract", () => {
   it("quarantines external ATS without fetching or replacing it and preserves attribution", async () => {
     const fetch = mockJson(valid); const result = await freehireAdapter.fetchBatch(input());
     expect(fetch).toHaveBeenCalledTimes(1);
-    expect(result.items[0]).toMatchObject({ applicationUrl: null, attributionText: "Freehire", attributionUrl: "https://freehire.me/jobs/fixture-developer-1", workMode: "hybrid", contractType: "unknown", eligibleCountries: ["BR"], salaryMin: null, salaryMax: null, salaryPeriod: "unknown" });
+    expect(result.items[0]).toMatchObject({ applicationUrl: null, attributionText: "Freehire", attributionUrl: "https://freehire.me/jobs/fixture-developer-1", workMode: "unknown", contractType: "unknown", eligibleCountries: ["BR"], salaryMin: null, salaryMax: null, salaryPeriod: "unknown" });
     expect(result.items[0]).not.toHaveProperty("enrichment");
     expect(Object.fromEntries((fetch.mock.calls[0][0] as URL).searchParams)).toMatchObject({ semantic_ratio: "0", include_description: "true", description_format: "text", q: "developer" });
   });

@@ -80,6 +80,28 @@ describe("PR-07 sync schemas, URL normalization, retry, breaker and fake adapter
       expect(valid.draft.contentHash).toMatch(/^[0-9a-f]{64}$/);
     }
 
+    expect(sanitizeNormalizedJobDraft({
+      externalId: "job-nul",
+      canonicalUrl: "https://empresa.gupy.io/job/3",
+      title: "Dev",
+      company: null,
+      descriptionText: "unsafe\u0000text",
+      stackTags: [],
+      contractType: "unknown",
+      workMode: "unknown",
+      seniority: "unknown",
+      country: null,
+      location: null,
+      eligibleCountries: [],
+      salaryMin: null,
+      salaryMax: null,
+      currency: null,
+      salaryPeriod: "unknown",
+      publishedAt: null,
+      expiresAt: null,
+      contentHash: "",
+    }).valid).toBe(false);
+
     const tooLong = sanitizeNormalizedJobDraft({
       externalId: "job-long",
       canonicalUrl: "https://empresa.gupy.io/job/2",

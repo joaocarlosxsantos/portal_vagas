@@ -18,7 +18,8 @@ export const jobgetherRecord = z.object({
 });
 export const freehireRecord = z.object({
   public_slug: z.string().regex(/^[a-zA-Z0-9_-]{1,200}$/), external_id: id.nullish(),
-  title: text, company, url: link.nullish(), skills: z.array(z.string().trim().min(1).max(64)).max(50).nullish(),
+  title: text, company, url: link.nullish(), apply_url: link.nullish(),
+  skills: z.array(z.string().trim().min(1).max(64)).max(50).nullish(),
   work_mode: text.nullish(), countries: z.array(z.string().regex(/^[A-Z]{2}$/)).max(100).nullish(),
   posted_at: date, description,
   // No enrichment field has a confirmed salary/period contract in this batch.
@@ -26,6 +27,18 @@ export const freehireRecord = z.object({
 export const gupyEnvelope = z.object({ data: z.array(z.unknown()).max(100), pagination: z.object({ total: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER) }) });
 export const jobgetherEnvelope = z.object({ jobs: z.array(z.unknown()).max(25), pagination: z.object({ hasMore: z.boolean() }) });
 export const freehireEnvelope = z.object({ data: z.array(z.unknown()).max(100), meta: z.object({ total: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER) }) });
+const githubLabel = z.union([z.string().trim().min(1).max(64), z.object({ name: z.string().trim().min(1).max(64) })]);
+export const githubIssueRecord = z.object({
+  number: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  title: text,
+  body_text: z.string().max(100_000).nullish(),
+  labels: z.array(githubLabel).max(100).nullish(),
+  created_at: z.iso.datetime({ offset: true }).max(64),
+  updated_at: z.iso.datetime({ offset: true }).max(64),
+  html_url: link,
+  pull_request: z.unknown().optional(),
+});
+export const githubIssuesEnvelope = z.array(z.unknown()).max(30);
 
 export function parseEnvelope<T>(schema: z.ZodType<T>, value: unknown): T {
   const parsed = schema.safeParse(value);

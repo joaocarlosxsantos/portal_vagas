@@ -254,6 +254,17 @@ const normalizedDraftSchema = z.object({
   linkRelPolicy: z.enum(LINK_REL_POLICIES).optional(),
   isClosed: z.boolean().optional(),
   extractionEvidence: z.record(z.string(), z.unknown()).optional(),
+}).superRefine((draft, context) => {
+  const rejectNul = (value: unknown, path: (string | number)[]) => {
+    if (typeof value === "string" && value.includes("\u0000")) {
+      context.addIssue({ code: "custom", path, message: "NUL is not allowed in normalized drafts." });
+    } else if (Array.isArray(value)) {
+      value.forEach((item, index) => rejectNul(item, [...path, index]));
+    } else if (value && typeof value === "object" && !(value instanceof Date)) {
+      for (const [key, item] of Object.entries(value)) rejectNul(item, [...path, key]);
+    }
+  };
+  rejectNul(draft, []);
 });
 
 export interface ValidatedSyncDraft {
