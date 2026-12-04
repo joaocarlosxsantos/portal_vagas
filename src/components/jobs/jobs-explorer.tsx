@@ -21,7 +21,12 @@ import type {
   JobSummaryDto,
   SourceFreshnessDto,
 } from "@/services/jobs/dto";
+import type { StackFacet } from "@/services/jobs/stack-tags";
 import { jobsApiClient } from "@/lib/client/jobs-api";
+import {
+  navigateReservedExternalTab,
+  reserveExternalTab,
+} from "@/lib/client/external-navigation";
 import {
   formatContractLabel,
   formatFreshnessStateLabel,
@@ -66,8 +71,7 @@ type ActiveChipDescriptor =
   | { id: string; label: string; kind: "location" }
   | { id: string; label: string; kind: "salary" }
   | { id: string; label: string; kind: "source"; value: string }
-  | { id: string; label: string; kind: "postedRange" }
-  | { id: string; label: string; kind: "hideApplied" };
+  | { id: string; label: string; kind: "postedRange" };
 
 interface JobsExplorerProps {
   userName: string;
@@ -90,6 +94,7 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
   const [sourceFreshness, setSourceFreshness] = useState<SourceFreshnessDto[]>(
     []
   );
+  const [stackFacets, setStackFacets] = useState<StackFacet[]>([]);
 
   const [initialLoading, setInitialLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -190,6 +195,7 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
       setErrorState(null);
       setAsOf(result.data.asOf);
       setSourceFreshness(result.data.sourceFreshness);
+      setStackFacets(result.data.stackFacets ?? []);
       setNextCursor(result.data.nextCursor);
       setHasMore(result.data.hasMore);
       setItems((prev) =>
@@ -375,13 +381,6 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
         kind: "postedRange",
       });
     }
-    if (filters.hideApplied) {
-      chips.push({
-        id: "hideApplied",
-        label: "Ocultar candidatadas/arquivadas",
-        kind: "hideApplied",
-      });
-    }
     return chips;
   }, [appliedQuery, filters]);
 
@@ -437,8 +436,6 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
       case "postedRange":
         updateFilters({ ...filters, postedRange: "" });
         return;
-      case "hideApplied":
-        updateFilters({ ...filters, hideApplied: false });
     }
   }
 
@@ -492,12 +489,14 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
 
   async function handleApplyClick(jobId: string) {
     if (applyingMap[jobId]) return;
+    const reservedTab = reserveExternalTab();
     setApplyingMap((prev) => ({ ...prev, [jobId]: true }));
 
     const result = await jobsApiClient.recordApplyClick(jobId);
     setApplyingMap((prev) => ({ ...prev, [jobId]: false }));
 
     if (!result.ok) {
+      reservedTab?.close();
       if (result.status === 401) {
         setErrorState({ status: 401, message: result.message });
       }
@@ -509,13 +508,14 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
 
     const safeUrl = sanitizeClientExternalHttpsUrl(result.data.externalUrl);
     if (!safeUrl) {
+      reservedTab?.close();
       showToast("URL externa da vaga inválida ou bloqueada por segurança.");
       return;
     }
 
     setOpenedUrls((prev) => ({ ...prev, [jobId]: safeUrl }));
-    const win = window.open(safeUrl, "_blank", "noopener,noreferrer");
-    if (!win) {
+    navigateReservedExternalTab(reservedTab, safeUrl);
+    if (!reservedTab) {
       setPopupBlockedMap((prev) => ({ ...prev, [jobId]: true }));
       showToast(
         "Link registrado no seu histórico. O navegador bloqueou o popup — use 'Abrir vaga'."
@@ -534,7 +534,21 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
       showToast(result.message);
       return;
     }
-    updateItemMyAction(jobId, result.data.action);
+    setItems((prev) => prev.filter((item) => item.id !== jobId));
+    setDetailJob((prev) =>
+      prev && prev.id === jobId
+        ? {
+            ...prev,
+            myAction: {
+              savedAt: result.data.action.savedAt,
+              applyClickedAt: result.data.action.applyClickedAt,
+              status: result.data.action.status,
+              statusUpdatedAt: result.data.action.statusUpdatedAt,
+              archivedAt: result.data.action.archivedAt,
+            },
+          }
+        : prev
+    );
     showToast("Status atualizado para Candidatada.");
   }
 
@@ -613,6 +627,7 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
             <JobsFiltersPanel
               idPrefix="desktop"
               filters={filters}
+              stackFacets={stackFacets}
               availableSourceKeys={availableSourceKeys}
               onChange={updateFilters}
               onClearAll={clearAllFilters}
@@ -991,8 +1006,7 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
                             </button>
                           ) : null}
 
-                          {safeOpenedUrl &&
-                          (wasPopupBlocked || status === "opened") ? (
+                          {safeOpenedUrl && wasPopupBlocked ? (
                             <a
                               href={safeOpenedUrl}
                               target="_blank"
@@ -1059,6 +1073,7 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
         <JobsFiltersPanel
           idPrefix="mobile"
           filters={filters}
+          stackFacets={stackFacets}
           availableSourceKeys={availableSourceKeys}
           onChange={updateFilters}
           onClearAll={clearAllFilters}
@@ -1079,7 +1094,11 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
         job={detailJob}
         saving={detailJob ? Boolean(savingMap[detailJob.id]) : false}
         applying={detailJob ? Boolean(applyingMap[detailJob.id]) : false}
-        openedExternalUrl={detailJob ? (openedUrls[detailJob.id] ?? null) : null}
+        openedExternalUrl={
+          detailJob && popupBlockedMap[detailJob.id]
+            ? (openedUrls[detailJob.id] ?? null)
+            : null
+        }
         onClose={() => {
           setDetailJobId(null);
           setDetailJob(null);

@@ -41,7 +41,7 @@ describe("ProgramaThor adapter", () => {
         sourceJobUrl: "https://programathor.com.br/jobs/12345-desenvolvedor-backend",
         applicationUrl: "https://programathor.com.br/jobs/12345-desenvolvedor-backend",
         descriptionText: expect.stringContaining("Desenvolver serviços de exemplo"),
-        contractType: "pj", seniority: "mid", workMode: "remote", stackTags: ["node.js", "postgresql"],
+        contractType: "pj", seniority: "mid", workMode: "remote", stackTags: ["nodejs", "postgresql"],
         publishedAt: null, extractionEvidence: { publishedDateText: "04/12/2026" }, attributionText: "ProgramaThor",
       }],
     });

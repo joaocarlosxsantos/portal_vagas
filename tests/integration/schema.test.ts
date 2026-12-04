@@ -95,7 +95,10 @@ describe("QA02-A: schema, índices, roles e fixtures sintéticas", () => {
       key: string;
       enabled: boolean;
       permission_status: string;
-    }>("SELECT key, enabled, permission_status FROM app.job_sources ORDER BY key");
+    }>(
+      "SELECT key, enabled, permission_status FROM app.job_sources WHERE id = ANY($1::uuid[]) ORDER BY key",
+      [FIXTURE_JOB_SOURCES.map((source) => source.id)]
+    );
 
     expect(sourcesRes.rows).toHaveLength(13);
     expect(sourcesRes.rows.map((r) => r.key).sort()).toEqual(

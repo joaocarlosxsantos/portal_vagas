@@ -1,4 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
+import { performance } from "node:perf_hooks";
+import { sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { Client, Pool } from "pg";
 import { closeDbPools, getAppPool } from "@/db/client";
@@ -8,11 +10,14 @@ import { handleLoginRequest } from "@/services/auth/login";
 import { handleRegisterRequest } from "@/services/auth/register";
 import { handleGetCsrfRequest } from "@/services/auth/session";
 import { handleGetJobDetailRequest } from "@/services/jobs/detail";
+import { handlePatchJobStatusRequest } from "@/services/jobs/actions";
 import type {
   JobDetailResponseDto,
   JobSearchResponseDto,
 } from "@/services/jobs/dto";
 import { handleSearchJobsRequest } from "@/services/jobs/search";
+import { listEligibleStackFacets } from "@/db/repositories/jobs";
+import { withAuthenticatedTransaction } from "@/services/auth/dal";
 
 let appPool: Pool;
 let migratorClient: Client;
@@ -47,6 +52,7 @@ function extractSetCookies(response: Response): Map<string, string> {
 async function createAuthenticatedUser(prefix: string): Promise<{
   email: string;
   cookieHeader: string;
+  csrfToken: string;
 }> {
   const clientIp = makeTestIp();
   const email = `${prefix}-${randomUUID()}@radardev.test`;
@@ -102,9 +108,20 @@ async function createAuthenticatedUser(prefix: string): Promise<{
   expect(loginRes.status).toBe(200);
   const cookies = extractSetCookies(loginRes);
   const sessionCookie = cookies.get("portal_session")!;
+  const authCsrfRes = await withAuthRoute(() =>
+    handleGetCsrfRequest(
+      new Request("http://localhost:3000/api/v1/auth/csrf", {
+        headers: { cookie: `portal_session=${sessionCookie}` },
+      }),
+      { pool: appPool, env: testEnv, clientIp }
+    )
+  );
+  const { csrfToken: sessionCsrfToken } = (await authCsrfRes.json()) as { csrfToken: string };
+  const csrfCookie = extractSetCookies(authCsrfRes).get("portal_csrf")!;
   return {
     email,
-    cookieHeader: `portal_session=${sessionCookie}`,
+    cookieHeader: `portal_session=${sessionCookie}; portal_csrf=${csrfCookie}`,
+    csrfToken: sessionCsrfToken,
   };
 }
 
@@ -280,6 +297,14 @@ afterEach(async () => {
   if (createdSourceIds.length > 0) {
     const srcIds = createdSourceIds.splice(0, createdSourceIds.length);
     await migratorClient.query(
+      "DELETE FROM app.job_source_listings WHERE source_id = ANY($1::uuid[])",
+      [srcIds]
+    );
+    await migratorClient.query(
+      "DELETE FROM app.jobs WHERE primary_source_id = ANY($1::uuid[])",
+      [srcIds]
+    );
+    await migratorClient.query(
       "DELETE FROM app.job_sources WHERE id = ANY($1::uuid[])",
       [srcIds]
     );
@@ -296,6 +321,222 @@ afterAll(async () => {
 });
 
 describe("QA06: busca full-text, filtros, paginação por cursor e freshness", () => {
+  it("agrega facets acima de 50 mil no Postgres sem transferir as linhas vaga/tag", async () => {
+    const user = await createAuthenticatedUser("facets-large");
+    const sourceKey = `facet_${randomUUID().slice(0, 7)}`;
+    const sourceId = await insertTestSource({
+      key: sourceKey,
+      scopeKey: randomUUID(),
+      lastSuccessAt: new Date(),
+    });
+    const jobCount = 50_001;
+
+    await migratorClient.query(
+      `
+      INSERT INTO app.jobs (
+        id, primary_source_id, canonical_url, title, description_text,
+        stack_tags, content_hash
+      )
+      SELECT
+        md5('facet-benchmark-' || n)::uuid,
+        $1::uuid,
+        'https://boards.greenhouse.io/facets/' || n,
+        'React Engineer ' || n,
+        'Synthetic benchmark role',
+        ARRAY['ReactJS', 'react', 'C++', 'Go to']::text[],
+        md5('facet-benchmark-content-' || n)
+      FROM generate_series(1, $2::integer) AS sample(n)
+      `,
+      [sourceId, jobCount]
+    );
+    await migratorClient.query(
+      `
+      INSERT INTO app.job_source_listings (
+        job_id, source_id, external_id, canonical_url, attribution_text,
+        attribution_url, link_rel_policy, active
+      )
+      SELECT
+        id, $1::uuid, 'facet-benchmark-' || row_number() OVER (ORDER BY id),
+        canonical_url, 'Synthetic benchmark', 'https://boards.greenhouse.io/facets',
+        'noopener_noreferrer', true
+      FROM app.jobs
+      WHERE primary_source_id = $1::uuid
+      `,
+      [sourceId]
+    );
+
+    const asOfExact = new Date().toISOString();
+    const searchRequest = new Request(
+      `http://localhost:3000/api/v1/jobs?source=${sourceKey}&limit=1`,
+      { headers: { cookie: user.cookieHeader } }
+    );
+    const benchmark = await withAuthenticatedTransaction(
+      searchRequest,
+      async (tx, context) => {
+        const baselineHeapBefore = process.memoryUsage().heapUsed;
+        const baselineStarted = performance.now();
+        const baseline = await tx.execute<{ job_id: string; tag: string }>(sql`
+          SELECT j.id::text AS job_id, tags.tag
+          FROM app.jobs j
+          CROSS JOIN LATERAL unnest(j.stack_tags) AS tags(tag)
+          WHERE j.is_active = true
+            AND (j.expires_at IS NULL OR j.expires_at > ${asOfExact}::timestamptz)
+            AND j.first_seen_at <= ${asOfExact}::timestamptz
+            AND j.updated_at <= ${asOfExact}::timestamptz
+            AND EXISTS (
+              SELECT 1 FROM app.job_source_listings ls
+              WHERE ls.job_id = j.id AND ls.active = true AND ls.source_id = ${sourceId}::uuid
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM app.user_job_actions uja
+              WHERE uja.job_id = j.id AND uja.user_id = ${context.userId}::uuid
+                AND uja.removed_at IS NULL
+                AND uja.application_status NOT IN ('none'::app.application_status, 'opened'::app.application_status)
+            )
+        `);
+        const baselineMs = performance.now() - baselineStarted;
+        const baselineHeapDelta = process.memoryUsage().heapUsed - baselineHeapBefore;
+        expect(baseline.rows).toHaveLength(jobCount * 4);
+
+        const aggregateHeapBefore = process.memoryUsage().heapUsed;
+        const aggregateStarted = performance.now();
+        const facets = await listEligibleStackFacets(tx, {
+          asOfExact,
+          eligibleSourceIds: [sourceId],
+          userId: context.userId,
+        });
+        const aggregateMs = performance.now() - aggregateStarted;
+        const aggregateHeapDelta = process.memoryUsage().heapUsed - aggregateHeapBefore;
+
+        return {
+          baselineRows: baseline.rows.length,
+          baselineMs,
+          baselineHeapDelta,
+          aggregateRows: facets.length,
+          aggregateMs,
+          aggregateHeapDelta,
+          facets,
+        };
+      },
+      { pool: appPool, env: testEnv }
+    );
+
+    const response = await withAuthRoute(() =>
+      handleSearchJobsRequest(
+        new Request(`http://localhost:3000/api/v1/jobs?source=${sourceKey}&limit=1`, {
+          headers: { cookie: user.cookieHeader },
+        }),
+        { pool: appPool, env: testEnv }
+      )
+    );
+    const payload = (await response.json()) as JobSearchResponseDto;
+
+    expect(response.status).toBe(200);
+    expect(payload.stackFacets).toEqual([
+      { value: "react", label: "React", count: jobCount },
+    ]);
+    expect(benchmark.facets).toEqual([{ value: "react", count: String(jobCount) }]);
+    expect(benchmark.aggregateRows).toBe(1);
+    console.info(
+      JSON.stringify({
+        benchmark: "stack-facets-50001",
+        legacyRowsTransferred: benchmark.baselineRows,
+        aggregatedRowsReturned: benchmark.aggregateRows,
+        legacyQueryMs: Math.round(benchmark.baselineMs),
+        aggregatedQueryMs: Math.round(benchmark.aggregateMs),
+        legacyHeapDeltaBytes: benchmark.baselineHeapDelta,
+        aggregatedHeapDeltaBytes: benchmark.aggregateHeapDelta,
+        jobsCounted: jobCount,
+      })
+    );
+  }, 120_000);
+
+  it("gera facetas de tecnologias elegíveis e oculta apenas candidaturas enviadas por esse usuário", async () => {
+    const userA = await createAuthenticatedUser("stack-applied-a");
+    const userB = await createAuthenticatedUser("stack-applied-b");
+    const sourceKey = `stack_${randomUUID().slice(0, 7)}`;
+    const sourceId = await insertTestSource({
+      key: sourceKey,
+      scopeKey: randomUUID(),
+    });
+    const appliedJob = await insertTestJob({
+      sourceId,
+      slug: "react-applied",
+      title: "ReactJS Engineer applied filter",
+      descriptionText: "React role with untrusted non-technology tags.",
+      stackTags: ["ReactJS", "react", "full-time"],
+      publishedAt: new Date(Date.now() - 60_000),
+    });
+    const openJob = await insertTestJob({
+      sourceId,
+      slug: "react-open",
+      title: "React Engineer open filter",
+      descriptionText: "React role still open.",
+      stackTags: ["react", "PostgreSQL"],
+      publishedAt: new Date(Date.now() - 120_000),
+    });
+    const updateStatus = (user: typeof userA, jobId: string, status: "applied" | "none") =>
+      withAuthRoute(() =>
+        handlePatchJobStatusRequest(
+          new Request(`http://localhost:3000/api/v1/me/jobs/${jobId}/status`, {
+            method: "PATCH",
+            headers: {
+              origin: "http://localhost:3000",
+              "content-type": "application/json",
+              "x-csrf-token": user.csrfToken,
+              cookie: user.cookieHeader,
+            },
+            body: JSON.stringify({ status }),
+          }),
+          jobId,
+          { pool: appPool, env: testEnv }
+        )
+      );
+
+    expect((await updateStatus(userA, appliedJob, "applied")).status).toBe(200);
+
+    const search = async (cookieHeader: string, limit = 1) => {
+      const params = new URLSearchParams({
+        limit: String(limit),
+        source: sourceKey,
+      });
+      return withAuthRoute(() =>
+        handleSearchJobsRequest(
+          new Request(`http://localhost:3000/api/v1/jobs?${params}`, {
+            headers: { cookie: cookieHeader },
+          }),
+          { pool: appPool, env: testEnv }
+        )
+      );
+    };
+
+    const userAPage = await search(userA.cookieHeader);
+    expect(userAPage.status).toBe(200);
+    const userAPayload = (await userAPage.json()) as JobSearchResponseDto;
+    expect(userAPayload.items.map((job) => job.id)).toEqual([openJob]);
+    expect(userAPayload.hasMore).toBe(false);
+    expect(userAPayload.stackFacets).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ value: "react", label: "React", count: 1 }),
+        expect.objectContaining({ value: "postgresql", count: 1 }),
+      ])
+    );
+    expect(userAPayload.stackFacets.some((facet) => facet.value === "full-time")).toBe(false);
+
+    const userBPage = await search(userB.cookieHeader);
+    const userBPayload = (await userBPage.json()) as JobSearchResponseDto;
+    expect(userBPayload.items).toHaveLength(1);
+    expect(userBPayload.hasMore).toBe(true);
+    expect(userBPayload.stackFacets.find((facet) => facet.value === "react")?.count).toBe(2);
+
+    expect((await updateStatus(userA, appliedJob, "none")).status).toBe(200);
+    const restoredPage = await search(userA.cookieHeader);
+    const restoredPayload = (await restoredPage.json()) as JobSearchResponseDto;
+    expect(restoredPayload.items.map((job) => job.id)).toContain(appliedJob);
+    expect(restoredPayload.hasMore).toBe(true);
+    expect(restoredPayload.stackFacets.find((facet) => facet.value === "react")?.count).toBe(2);
+  });
+
   it("executa busca PT/EN, distingue C# de .NET, respeita AND/OR, unknown, salário e zero HTTP externo", async () => {
     const user = await createAuthenticatedUser("search-main");
     const tagScope = `qa06_${randomUUID().slice(0, 8)}`;

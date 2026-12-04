@@ -5,6 +5,7 @@ import { SOURCE_CATALOG, type ImplementedSourceKey } from "./catalog";
 import { approvedUrl, canonicalizeUrl } from "./urls";
 import { adapterError } from "./safe-http";
 import { validateSafeExternalHttpsUrl } from "@/services/jobs/external-links";
+import { extractTechnologyTags } from "@/services/jobs/stack-tags";
 
 function validDate(raw?: string | null): Date | null {
   // Do not let Date.parse invent a timezone/day for incomplete provider dates.
@@ -40,7 +41,11 @@ export function normalizeJob(key: ImplementedSourceKey, input: {
   const draft: NormalizedJobDraft = {
     externalId: input.externalId, canonicalUrl: canonicalizeUrl(sourceJobUrl), sourceJobUrl,
     title: input.title, company: input.company, descriptionText: input.descriptionText,
-    stackTags: [...new Set(input.stackTags?.map((tag) => tag.toLowerCase()) ?? [])].sort(),
+    stackTags: extractTechnologyTags(
+      input.stackTags,
+      input.title,
+      input.descriptionText
+    ),
     contractType: "unknown", workMode: Object.hasOwn(modes, mode) ? modes[mode] : "unknown", seniority: "unknown",
     country: null, location: input.location ?? null,
     eligibleCountries: [...new Set(input.countries ?? [])].sort(),
