@@ -1,0 +1,6 @@
+{
+  "data": [
+    { "id": 81001, "name": "Backend Developer", "companyId": 901, "careerPageName": "Fixture Company", "description": "<p>Build APIs &amp; services.</p><ul><li>TypeScript</li></ul><script>doNotExecute()</script>", "publishedDate": "2026-11-30T10:00:00Z", "applicationDeadline": null, "workplaceType": "remote", "jobUrl": "https://fixture-company.gupy.io/jobs/81001?utm_source=test", "untrustedExtra": "discard" }
+  ],
+  "pagination": { "total": 1, "limit": 100, "offset": 0 }
+}

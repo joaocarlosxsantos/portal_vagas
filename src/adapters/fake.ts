@@ -6,19 +6,8 @@ import type {
 } from "@/adapters/contracts";
 import type { Tier1JobSourceKey } from "@/db/contracts";
 
-export interface SyncAdapterRegistry {
-  getAdapter(key: string): JobSourceAdapter | null;
-}
-
-/**
- * Em produção (PR-07), nenhuma fonte Tier 1 tem adaptador real ativado ainda.
- * O adaptador fake permanece exclusivamente para injeção em suítes de teste.
- */
-export const PRODUCTION_ADAPTER_REGISTRY: SyncAdapterRegistry = {
-  getAdapter(): JobSourceAdapter | null {
-    return null;
-  },
-};
+import type { SyncAdapterRegistry } from "./registry";
+export { PRODUCTION_ADAPTER_REGISTRY, type SyncAdapterRegistry } from "./registry";
 
 export interface FakeSourceAdapterOptions {
   key?: Tier1JobSourceKey;

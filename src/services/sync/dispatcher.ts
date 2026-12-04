@@ -2,7 +2,7 @@ import "server-only";
 
 import type { Pool } from "pg";
 import { getSyncPool } from "@/db/client";
-import type { SyncAdapterRegistry } from "@/adapters/fake";
+import type { SyncAdapterRegistry } from "@/adapters/registry";
 import {
   claimNextRunnableSyncLease,
   recoverExpiredLeases,

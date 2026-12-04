@@ -276,7 +276,7 @@ describe("PR-07 sync schemas, URL normalization, retry, breaker and fake adapter
   });
 
   it("mantém registro de produção sem adaptadores fake e permite registry explícito em testes", () => {
-    expect(PRODUCTION_ADAPTER_REGISTRY.getAdapter("gupy")).toBeNull();
+    expect(PRODUCTION_ADAPTER_REGISTRY.getAdapter("gupy")?.policy.key).toBe("gupy");
     expect(PRODUCTION_ADAPTER_REGISTRY.getAdapter("remoteok")).toBeNull();
 
     const fake = createFakeSourceAdapter({

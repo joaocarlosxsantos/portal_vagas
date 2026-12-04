@@ -1,0 +1,6 @@
+{
+  "jobs": [
+    { "id": "jg-fixture-1", "title": "Software Developer", "company": { "name": "Fixture Company", "logo": "https://169.254.169.254/logo" }, "location": "Anywhere", "postedAt": null, "url": "https://jobgether.com/offer/fixture-1", "description": "<p>Remote role</p><iframe src='https://169.254.169.254'>bad</iframe>", "workMode": "remote", "untrustedExtra": true }
+  ],
+  "pagination": { "hasMore": false }
+}
