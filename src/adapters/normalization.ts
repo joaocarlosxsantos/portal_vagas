@@ -23,6 +23,8 @@ export function normalizeJob(key: ImplementedSourceKey, input: {
   countries?: readonly string[] | null; stackTags?: readonly string[] | null;
   companyId?: string | null;
 }): NormalizedJobDraft {
+  const textFields = [input.externalId, input.title, input.company, input.descriptionText, input.workMode, input.location, input.companyId, ...(input.countries ?? []), ...(input.stackTags ?? [])];
+  if (textFields.some((value) => typeof value === "string" && value.includes("\u0000"))) throw adapterError("malformed", "invalid_text_control");
   const policy = SOURCE_CATALOG[key];
   const sourceJobUrl = approvedUrl(input.sourceJobUrl, policy.links);
   if (!sourceJobUrl) throw adapterError("malformed", "invalid_source_url");
@@ -52,16 +54,21 @@ export function normalizeJob(key: ImplementedSourceKey, input: {
 }
 
 /** Reject each invalid record explicitly; a single bad record cannot erase good ones. */
-export function normalizeRecords<T>(schema: z.ZodType<T>, records: readonly unknown[], map: (record: T) => NormalizedJobDraft): Pick<SourceFetchResult, "items" | "rejectedCount"> {
+export async function normalizeRecords<T>(schema: z.ZodType<T>, records: readonly unknown[], map: (record: T) => NormalizedJobDraft, signal?: AbortSignal): Promise<Pick<SourceFetchResult, "items" | "rejectedCount">> {
   const items: NormalizedJobDraft[] = [];
   let rejectedCount = 0;
   for (const raw of records) {
+    signal?.throwIfAborted();
     const parsed = schema.safeParse(raw);
-    if (!parsed.success) { rejectedCount++; continue; }
-    try { items.push(map(parsed.data)); } catch (error) {
-      if (error instanceof Error && "category" in error && (error.category === "malformed" || error.category === "oversize")) rejectedCount++;
-      else throw error;
+    if (!parsed.success) rejectedCount++;
+    else {
+      try { items.push(map(parsed.data)); } catch (error) {
+        if (error instanceof Error && "category" in error && (error.category === "malformed" || error.category === "oversize")) rejectedCount++;
+        else throw error;
+      }
     }
+    await new Promise<void>((resolve) => setImmediate(resolve));
   }
+  signal?.throwIfAborted();
   return { items, rejectedCount };
 }

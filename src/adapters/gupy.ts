@@ -16,11 +16,11 @@ export const gupyAdapter: JobSourceAdapter = {
     const hasMore = offset + envelope.data.length < envelope.pagination.total;
     if (hasMore && envelope.data.length === 0) throw adapterError("malformed", "pagination_stalled");
     return {
-      ...normalizeRecords(gupyRecord, envelope.data, (job) => normalizeJob("gupy", {
+      ...await normalizeRecords(gupyRecord, envelope.data, (job) => normalizeJob("gupy", {
         externalId: job.id, title: job.name, company: job.careerPageName ?? null, companyId: job.companyId,
-        sourceJobUrl: job.jobUrl, applicationUrl: job.jobUrl, descriptionText: htmlToText(job.description ?? ""),
+        sourceJobUrl: job.jobUrl, applicationUrl: job.jobUrl, descriptionText: htmlToText(job.description ?? "", input.signal),
         publishedAt: job.publishedDate, expiresAt: job.applicationDeadline, workMode: job.workplaceType,
-      })),
+      }), input.signal),
       hasMore, nextCursor: hasMore ? { offset: offset + envelope.data.length } : null, scopeAuthoritative: false,
     };
   },

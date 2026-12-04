@@ -15,12 +15,12 @@ export const freehireAdapter: JobSourceAdapter = {
     const hasMore = offset + envelope.data.length < envelope.meta.total;
     if (hasMore && envelope.data.length === 0) throw adapterError("malformed", "pagination_stalled");
     return {
-      ...normalizeRecords(freehireRecord, envelope.data, (job) => normalizeJob("freehire", {
+      ...await normalizeRecords(freehireRecord, envelope.data, (job) => normalizeJob("freehire", {
         externalId: job.external_id ?? job.public_slug, title: job.title, company: companyName(job.company),
         sourceJobUrl: `https://freehire.me/jobs/${encodeURIComponent(job.public_slug)}`,
         applicationUrl: job.url ?? null, descriptionText: job.description ?? "",
         publishedAt: job.posted_at, workMode: job.work_mode, countries: job.countries, stackTags: job.skills,
-      })),
+      }), input.signal),
       hasMore, nextCursor: hasMore ? { offset: offset + envelope.data.length } : null, scopeAuthoritative: false,
     };
   },

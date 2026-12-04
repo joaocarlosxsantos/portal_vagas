@@ -16,11 +16,11 @@ export const jobgetherAdapter: JobSourceAdapter = {
     // Never mark a truncated traversal fresh at the provider's page ceiling.
     if (envelope.pagination.hasMore && (page === 10 || envelope.jobs.length === 0)) throw adapterError("malformed", "pagination_incomplete");
     return {
-      ...normalizeRecords(jobgetherRecord, envelope.jobs, (job) => normalizeJob("jobgether", {
+      ...await normalizeRecords(jobgetherRecord, envelope.jobs, (job) => normalizeJob("jobgether", {
         externalId: job.id, title: job.title, company: companyName(job.company),
-        sourceJobUrl: job.url, applicationUrl: job.url, descriptionText: htmlToText(job.description ?? ""),
+        sourceJobUrl: job.url, applicationUrl: job.url, descriptionText: htmlToText(job.description ?? "", input.signal),
         publishedAt: job.postedAt, workMode: job.workMode, location: job.location, countries: job.countries,
-      })),
+      }), input.signal),
       hasMore: envelope.pagination.hasMore, nextCursor: envelope.pagination.hasMore ? { page: page + 1 } : null, scopeAuthoritative: false,
     };
   },

@@ -6,6 +6,7 @@ import jobgether from "../fixtures/sources/jobgether.valid.json";
 import freehire from "../fixtures/sources/freehire.valid.json";
 import { assertSafeTestTarget } from "@/db/guard";
 import { enqueueSourceRunIdempotent } from "@/db/repositories/sync-runs";
+import * as syncRunRepository from "@/db/repositories/sync-runs";
 import { runBoundedAfterRefresh } from "@/services/sync/dispatcher";
 import { MAX_JSON_BYTES } from "@/adapters/safe-http";
 
@@ -26,6 +27,7 @@ beforeAll(async () => {
 
 afterEach(async () => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   if (!sources.length || !owner) return;
   const ids = sources.splice(0);
   await owner.query("DELETE FROM app.ingest_receipts WHERE source_id = ANY($1::uuid[])", [ids]);
@@ -82,6 +84,30 @@ describe("QA08 real adapters through dispatcher with zero external network", () 
     expect(metadata.rows[0].last_success_at).toBeNull();
     const counts = await owner.query("SELECT fetched_count,rejected_count FROM app.sync_runs WHERE source_id=$1", [id]);
     expect(counts.rows[0]).toMatchObject({ fetched_count: 2, rejected_count: 1 });
+  });
+
+  it("rejects a Freehire NUL record alone and commits its valid sibling", async () => {
+    const id = await source("freehire");
+    const validRecord = freehire.data[0]!;
+    intercept({ ...freehire, data: [validRecord, { ...validRecord, public_slug: "nul-record", external_id: "nul-record", description: "valid text\u0000invalid byte" }], meta: { total: 2 } });
+    expect(await run(id)).toMatchObject({ outcome: "partial", insertedCount: 1, rejectedCount: 1 });
+    const jobs = await owner.query("SELECT l.external_id FROM app.jobs j JOIN app.job_source_listings l ON l.job_id=j.id WHERE l.source_id=$1", [id]);
+    expect(jobs.rows).toEqual([{ external_id: "fh-fixture-1" }]);
+    const runState = await owner.query("SELECT state, error_code FROM app.sync_runs WHERE source_id=$1", [id]);
+    expect(runState.rows[0]).toMatchObject({ state: "partial", error_code: "partial_rejected_items" });
+  });
+
+  it("records commit errors as run failures and increments the source breaker count", async () => {
+    const id = await source("freehire");
+    intercept(freehire);
+    vi.spyOn(syncRunRepository, "commitFencedBatchResultInDb").mockRejectedValueOnce(new Error("simulated non-lease commit error"));
+    expect(await run(id)).toMatchObject({ outcome: "failed", errorCode: "upstream_error" });
+    const state = await owner.query(
+      `SELECT r.state, r.error_code, r.finished_at IS NOT NULL AS finished,
+              s.failure_count, s.breaker_state, s.lease_token IS NULL AS lease_released
+       FROM app.sync_runs r JOIN app.job_sources s ON s.id=r.source_id WHERE r.source_id=$1`, [id]
+    );
+    expect(state.rows[0]).toMatchObject({ state: "failed", error_code: "upstream_error", finished: true, failure_count: 1, breaker_state: "closed", lease_released: true });
   });
 
   it.each(["envelope", "oversize"])("%s failure preserves existing listings and prior freshness", async (mode) => {

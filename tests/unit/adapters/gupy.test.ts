@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import valid from "../../fixtures/sources/gupy.valid.json";
 import invalid from "../../fixtures/sources/gupy.invalid.json";
 import { gupyAdapter } from "@/adapters/gupy";
+import { htmlToText } from "@/adapters/html-to-text";
 import { prepareValidatedBatchForCommit } from "@/services/sync/schemas";
 import { input, mockJson } from "./helpers";
 
@@ -34,5 +35,16 @@ describe("Gupy contract", () => {
   it("does not manufacture a valid date from an impossible calendar date", async () => {
     mockJson({ ...valid, data: [{ ...valid.data[0], publishedDate: "2026-02-31T00:00:00Z" }] });
     expect((await gupyAdapter.fetchBatch(input())).items[0].publishedAt).toBeNull();
+  });
+  it("scans hostile HTML linearly and yields so the batch abort deadline is observed", async () => {
+    const hostile = "<a>".repeat(33_333);
+    const started = performance.now();
+    expect(htmlToText(hostile)).toBe("");
+    expect(performance.now() - started).toBeLessThan(1000);
+
+    mockJson({ ...valid, data: Array.from({ length: 20 }, (_, index) => ({ ...valid.data[0], id: String(index), description: "plain text" })) });
+    const controller = new AbortController();
+    setTimeout(() => controller.abort(new Error("normalization deadline")), 0);
+    await expect(gupyAdapter.fetchBatch(input({ signal: controller.signal }))).rejects.toThrow("normalization deadline");
   });
 });

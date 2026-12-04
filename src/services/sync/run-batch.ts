@@ -274,16 +274,38 @@ export async function executeClaimedBatch(
       lease.run.cursor
     );
 
-    const committed = await commitFencedBatchResultInDb(syncPool, {
-      claimed: lease.run,
-      batchId,
-      fetchedCount: prepared.fetchedCount,
-      rejectedCount: prepared.batchRejectedCount,
-      drafts: prepared.drafts,
-      nextCursor: prepared.nextCursor,
-      hasMore: prepared.hasMore,
-      scopeAuthoritative: prepared.scopeAuthoritative,
-    });
+    let committed: Awaited<ReturnType<typeof commitFencedBatchResultInDb>>;
+    try {
+      committed = await commitFencedBatchResultInDb(syncPool, {
+        claimed: lease.run,
+        batchId,
+        fetchedCount: prepared.fetchedCount,
+        rejectedCount: prepared.batchRejectedCount,
+        drafts: prepared.drafts,
+        nextCursor: prepared.nextCursor,
+        hasMore: prepared.hasMore,
+        scopeAuthoritative: prepared.scopeAuthoritative,
+      });
+    } catch (error) {
+      if (error instanceof SyncLeaseLostError) throw error;
+      const classified = classifySyncError(error);
+      await commitFencedBatchFailureInDb(syncPool, {
+        mode: "fail_run",
+        claimed: lease.run,
+        openBreakerImmediately: false,
+        errorCode: classified.errorCode,
+      });
+      return {
+        runId: lease.run.runId,
+        sourceId: lease.run.sourceId,
+        outcome: "failed",
+        insertedCount: 0,
+        updatedCount: 0,
+        rejectedCount: prepared.batchRejectedCount,
+        deactivatedJobs: 0,
+        errorCode: classified.errorCode,
+      };
+    }
 
     const outcome: ExecutedBatchSummary["outcome"] =
       committed.finalRunState === "queued"
