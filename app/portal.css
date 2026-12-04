@@ -53,6 +53,12 @@
   gap: 32px;
 }
 
+@media (max-width: 767px) {
+  .landing-stack {
+    gap: 24px;
+  }
+}
+
 .landing-hero-demo {
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
@@ -257,6 +263,11 @@
   border-bottom: 1px solid var(--border-subtle);
 }
 
+.demo-controls .search-input-wrap {
+  flex: 0 0 auto;
+  width: 100%;
+}
+
 .demo-chips-row {
   display: flex;
   flex-wrap: wrap;
@@ -293,6 +304,7 @@
 @media (max-width: 767px) {
   .filter-chip {
     min-height: 44px;
+    min-width: 44px;
     padding: 6px 12px;
   }
 }
@@ -399,7 +411,7 @@
 
 .search-input-with-icon {
   padding-left: 34px;
-  padding-right: 36px;
+  padding-right: 48px;
 }
 
 .search-leading-icon {
@@ -419,8 +431,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  width: 44px;
+  height: 44px;
   border: 0;
   border-radius: 4px;
   background: transparent;
@@ -560,7 +572,12 @@
 
 @media (max-width: 767px) {
   .filter-check-label {
-    min-height: 36px;
+    min-height: 44px;
+  }
+
+  .filter-check-label input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
   }
 }
 
@@ -786,6 +803,7 @@
 }
 
 .job-card-title-btn {
+  min-height: 44px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -883,6 +901,13 @@
   font-size: 0.75rem;
   font-weight: 600;
   cursor: pointer;
+}
+
+@media (max-width: 767px) {
+  .stack-tag-more-btn {
+    min-height: 44px;
+    padding-inline: 12px;
+  }
 }
 
 .job-card-footer {
@@ -1054,6 +1079,35 @@ dialog.portal-dialog::backdrop {
   background-color: var(--bg-surface);
 }
 
+@media (max-width: 767px) {
+  dialog.portal-dialog--drawer[open] {
+    width: 100vw;
+    max-width: none;
+    max-height: min(88dvh, 760px);
+    margin: auto 0 0;
+    border-radius: var(--radius-md) var(--radius-md) 0 0;
+  }
+
+  .dialog-footer {
+    position: sticky;
+    bottom: 0;
+    gap: 8px;
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+
+  .dialog-footer > .portal-btn {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 44px;
+    padding-inline: 8px;
+  }
+
+  .active-chip-btn {
+    min-height: 44px;
+    padding-inline: 10px;
+  }
+}
+
 .job-description-plain {
   margin: 0;
   white-space: pre-wrap;
@@ -1191,6 +1245,18 @@ dialog.portal-dialog::backdrop {
   display: flex;
   justify-content: center;
   padding-top: 8px;
+}
+
+@media (max-width: 767px) {
+  .footer-links {
+    gap: 8px 16px;
+  }
+
+  .footer-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
 }
 
 @media (forced-colors: active) {

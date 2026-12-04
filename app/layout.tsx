@@ -97,9 +97,8 @@ export default async function RootLayout({
         <footer className="site-footer">
           <div className="container footer-inner">
             <p className="footer-text">
-              RadarDev · Modo só links com histórico pessoal isolado. Descrições
-              externas pertencem às fontes originais; confira sempre o domínio
-              oficial antes de enviar seus dados.
+              O RadarDev guarda seus links e o histórico. A candidatura segue
+              no site de origem; confira o endereço antes de enviar seus dados.
             </p>
             <nav aria-label="Links do rodapé" className="footer-links">
               <Link href="/#demo-ao-vivo" className="footer-link">

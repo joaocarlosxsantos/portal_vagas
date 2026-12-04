@@ -685,6 +685,8 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
               <button
                 type="button"
                 className="portal-btn portal-btn--secondary"
+                aria-haspopup="dialog"
+                aria-expanded={mobileFiltersOpen}
                 onClick={() => setMobileFiltersOpen(true)}
               >
                 <SlidersHorizontal
@@ -1036,13 +1038,22 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
         variant="drawer"
         closeLabel="Fechar filtros"
         footer={
-          <button
-            type="button"
-            className="portal-btn portal-btn--primary"
-            onClick={() => setMobileFiltersOpen(false)}
-          >
-            Ver resultados
-          </button>
+          <>
+            <button
+              type="button"
+              className="portal-btn portal-btn--secondary"
+              onClick={clearAllFilters}
+            >
+              Limpar filtros
+            </button>
+            <button
+              type="button"
+              className="portal-btn portal-btn--primary"
+              onClick={() => setMobileFiltersOpen(false)}
+            >
+              Ver resultados
+            </button>
+          </>
         }
       >
         <JobsFiltersPanel

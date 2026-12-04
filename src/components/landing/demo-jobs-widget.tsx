@@ -202,7 +202,7 @@ export function DemoJobsWidget({ initialItems }: DemoJobsWidgetProps) {
         <h2 id="demo-widget-title" className="demo-panel-title">
           Busca interativa
         </h2>
-        <span className="mono-badge">
+        <span className="demo-data-note">
           Demonstração interativa · Dados de exemplo
         </span>
       </div>
@@ -222,7 +222,7 @@ export function DemoJobsWidget({ initialItems }: DemoJobsWidgetProps) {
             id="demo-search-input"
             type="search"
             className="portal-input search-input-with-icon"
-            placeholder="Filtrar demo por stack ou cargo (ex: .NET, React, PJ)..."
+            placeholder="Buscar nos exemplos por cargo, stack ou empresa"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             maxLength={100}

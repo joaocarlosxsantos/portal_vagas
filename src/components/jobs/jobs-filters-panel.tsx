@@ -231,7 +231,7 @@ export function JobsFiltersPanel({
   return (
     <div className="filter-groups">
       <div className="filter-panel-feedback">
-        <p className="filter-panel-hint">Filtros aplicados automaticamente</p>
+        <p className="filter-panel-hint">Os resultados atualizam ao mudar os filtros</p>
         {isSearching ? (
           <div
             className="filter-panel-busy"

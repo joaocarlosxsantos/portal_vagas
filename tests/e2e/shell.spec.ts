@@ -47,7 +47,7 @@ test.describe("RadarDev PR-01 health & shell", () => {
     await expect(
       page.getByRole("heading", {
         level: 1,
-        name: /Todas as suas vagas de dev em um só lugar/,
+        name: /Vagas de desenvolvimento, com os filtros que você usa/,
       })
     ).toBeVisible();
 
