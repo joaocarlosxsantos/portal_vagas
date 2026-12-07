@@ -91,8 +91,8 @@ The palette uses navy as interface chrome, blue for light-theme primary actions,
 
 ## Typography
 
-**Display Font:** Arial, with Helvetica Neue and sans-serif fallbacks  
-**Body Font:** Arial, with Helvetica Neue and sans-serif fallbacks  
+**Display Font:** Arial, with Helvetica Neue and sans-serif fallbacks<br>
+**Body Font:** Arial, with Helvetica Neue and sans-serif fallbacks<br>
 **Label/Mono Font:** ui-monospace, Cascadia Code, Consolas, monospace
 
 **Character:** Compact, familiar sans-serif headings keep the page functional. Monospace is reserved for technical tags and salary details where it is used in the current UI.
