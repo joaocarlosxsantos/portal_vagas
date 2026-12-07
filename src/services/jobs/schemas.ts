@@ -58,11 +58,11 @@ const STACK_ALIAS_MAP: Record<string, string> = {
 };
 
 const CANONICAL_TAG_VARIANTS: Record<string, readonly string[]> = {
-  csharp: ["csharp", "C#", "c#"],
+  csharp: ["csharp", "C#", "c#", "CSharp", "c-sharp"],
   dotnet: ["dotnet", ".NET", ".net"],
   nodejs: ["nodejs", "Node.js", "node.js", "node"],
-  nextjs: ["nextjs", "Next.js", "next.js"],
-  react: ["react", "React", "React.js"],
+  nextjs: ["nextjs", "Next.js", "next.js", "next"],
+  react: ["react", "React", "React.js", "ReactJS", "reactjs"],
   typescript: ["typescript", "TypeScript"],
   javascript: ["javascript", "JavaScript"],
   postgresql: ["postgresql", "PostgreSQL", "postgres"],

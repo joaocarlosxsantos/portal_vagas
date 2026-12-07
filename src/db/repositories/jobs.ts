@@ -16,6 +16,10 @@ import {
   expandCanonicalTagToDbVariants,
   type NormalizedJobsSearchFilters,
 } from "@/services/jobs/schemas";
+import {
+  TECHNOLOGY_ALIASES,
+  TECHNOLOGY_TAG_VALUES,
+} from "@/services/jobs/stack-tags";
 
 const STALE_SOURCE_HIDE_DAYS = 7;
 
@@ -24,6 +28,94 @@ export interface SearchJobsRepoResult {
   items: JobSummaryDto[];
   hasMore: boolean;
   lastCursorTuple: CursorLastTuple | null;
+}
+
+const STACK_TAG_SCHEMA_ALIASES: Readonly<Record<string, string>> = {
+  "c#": "csharp",
+  csharp: "csharp",
+  "c-sharp": "csharp",
+  ".net": "dotnet",
+  dotnet: "dotnet",
+  "dot-net": "dotnet",
+  "node.js": "nodejs",
+  nodejs: "nodejs",
+  node: "nodejs",
+  "next.js": "nextjs",
+  nextjs: "nextjs",
+  next: "nextjs",
+  reactjs: "react",
+  "react.js": "react",
+  react: "react",
+  ts: "typescript",
+  typescript: "typescript",
+  js: "javascript",
+  javascript: "javascript",
+  postgres: "postgresql",
+  postgresql: "postgresql",
+  sqlserver: "sqlserver",
+  "sql-server": "sqlserver",
+  "sql server": "sqlserver",
+  golang: "go",
+  go: "go",
+  k8s: "kubernetes",
+  kubernetes: "kubernetes",
+  springboot: "spring",
+  "spring boot": "spring",
+  spring: "spring",
+};
+
+function buildCanonicalTechnologyTagSql(): SQL {
+  const normalizedTag = sql`lower(btrim(tags.tag))`;
+  const aliases = { ...STACK_TAG_SCHEMA_ALIASES, ...TECHNOLOGY_ALIASES };
+  const aliasCases = Object.entries(aliases).map(
+    ([alias, canonical]) => sql`WHEN ${normalizedTag} = ${alias} THEN ${canonical}`
+  );
+
+  return sql`CASE
+    ${sql.join(aliasCases, sql` `)}
+    WHEN ${normalizedTag} = ANY(${buildTextArraySql(TECHNOLOGY_TAG_VALUES)}) THEN ${normalizedTag}
+    ELSE NULL
+  END`;
+}
+
+export async function listEligibleStackFacets(
+  tx: UserTransactionDb,
+  input: { asOfExact: string; eligibleSourceIds: readonly string[]; userId: string }
+): Promise<Array<{ value: string; count: string }>> {
+  if (input.eligibleSourceIds.length === 0) return [];
+
+  const canonicalTag = buildCanonicalTechnologyTagSql();
+  const result = await tx.execute<{ value: string; count: string }>(sql`
+    WITH eligible_tags AS MATERIALIZED (
+      SELECT DISTINCT j.id AS job_id, ${canonicalTag} AS value
+      FROM app.jobs j
+      CROSS JOIN LATERAL unnest(j.stack_tags) AS tags(tag)
+      WHERE j.is_active = true
+        AND (j.expires_at IS NULL OR j.expires_at > ${input.asOfExact}::timestamptz)
+        AND j.first_seen_at <= ${input.asOfExact}::timestamptz
+        AND j.updated_at <= ${input.asOfExact}::timestamptz
+        AND EXISTS (
+          SELECT 1
+          FROM app.job_source_listings ls
+          WHERE ls.job_id = j.id
+            AND ls.active = true
+            AND ls.source_id = ANY(${buildUuidArraySql(input.eligibleSourceIds)})
+        )
+        AND NOT EXISTS (
+          SELECT 1
+          FROM app.user_job_actions uja
+          WHERE uja.job_id = j.id
+            AND uja.user_id = ${input.userId}::uuid
+            AND uja.removed_at IS NULL
+            AND uja.application_status NOT IN ('none'::app.application_status, 'opened'::app.application_status)
+        )
+    )
+    SELECT value, count(*)::text AS count
+    FROM eligible_tags
+    WHERE value IS NOT NULL
+    GROUP BY value
+  `);
+  return result.rows;
 }
 
 function buildUuidArraySql(ids: readonly string[]): SQL {
@@ -202,11 +294,9 @@ function buildSearchWhereConditions(input: {
     );
   }
 
-  if (filters.hideApplied) {
-    conditions.push(
-      sql`(uja_filter.application_status IS NULL OR uja_filter.application_status IN ('none'::app.application_status, 'opened'::app.application_status))`
-    );
-  }
+  conditions.push(
+    sql`(uja_filter.application_status IS NULL OR uja_filter.application_status IN ('none'::app.application_status, 'opened'::app.application_status))`
+  );
 
   if (cursorLast) {
     if (cursorLast.kind === "newest") {
@@ -287,14 +377,12 @@ export async function searchCatalogJobs(
 
   const whereSql = sql.join(conditions, sql` AND `);
 
-  const hideAppliedJoinSql = filters.hideApplied
-    ? sql`
-        LEFT JOIN app.user_job_actions uja_filter
-          ON uja_filter.job_id = j.id
-          AND uja_filter.user_id = ${userId}::uuid
-          AND uja_filter.removed_at IS NULL
-      `
-    : sql``;
+  const hideAppliedJoinSql = sql`
+    LEFT JOIN app.user_job_actions uja_filter
+      ON uja_filter.job_id = j.id
+      AND uja_filter.user_id = ${userId}::uuid
+      AND uja_filter.removed_at IS NULL
+  `;
 
   let innerOrderBySql: SQL;
   let outerOrderBySql: SQL;

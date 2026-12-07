@@ -6,6 +6,7 @@ import type {
   Tier1JobSourceKey,
   WorkMode,
 } from "@/db/contracts";
+import type { StackFacet } from "@/services/jobs/stack-tags";
 
 export interface JobSalaryDto {
   min: string | null;
@@ -87,6 +88,7 @@ export interface SourceFreshnessDto {
 
 export interface JobSearchResponseDto {
   items: JobSummaryDto[];
+  stackFacets: StackFacet[];
   nextCursor: string | null;
   hasMore: boolean;
   asOf: string;

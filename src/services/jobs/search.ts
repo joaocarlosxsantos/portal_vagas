@@ -1,7 +1,10 @@
 import "server-only";
 import type { NextResponse } from "next/server";
 import type { Pool } from "pg";
-import { searchCatalogJobs } from "@/db/repositories/jobs";
+import {
+  listEligibleStackFacets,
+  searchCatalogJobs,
+} from "@/db/repositories/jobs";
 import { listSourceFreshnessWithDbNow } from "@/db/repositories/sources";
 import { getAppEnv } from "@/lib/env";
 import { UnauthorizedError } from "@/lib/errors";
@@ -18,6 +21,7 @@ import {
 import type { JobSearchResponseDto } from "@/services/jobs/dto";
 import { parseJobsSearchQuery } from "@/services/jobs/schemas";
 import { enqueueStaleSourcesFromSearchBestEffort } from "@/services/sync/enqueue";
+import { buildStackFacetsFromCounts } from "@/services/jobs/stack-tags";
 
 export interface JobsRouteOptions {
   pool?: Pool;
@@ -103,6 +107,13 @@ export async function handleSearchJobsRequest(
         cursorLast: decodedCursor ? decodedCursor.last : null,
         eligibleSourceIds,
       });
+      const stackFacets = buildStackFacetsFromCounts(
+        await listEligibleStackFacets(tx, {
+          asOfExact,
+          eligibleSourceIds,
+          userId: context.userId,
+        })
+      );
 
       const nextCursor =
         searchResult.hasMore && searchResult.lastCursorTuple
@@ -121,6 +132,7 @@ export async function handleSearchJobsRequest(
 
       return {
         items: searchResult.items,
+        stackFacets,
         nextCursor,
         hasMore: searchResult.hasMore,
         asOf: asOfExact,

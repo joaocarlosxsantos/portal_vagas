@@ -8,23 +8,8 @@ import type {
 } from "@/db/contracts";
 import type { ClientJobsSearchParams } from "@/lib/client/jobs-api";
 import { formatJobSourceLabel } from "@/lib/client/jobs-format";
-
-export const STACK_FILTER_OPTIONS: ReadonlyArray<{
-  value: string;
-  label: string;
-}> = [
-  { value: "csharp", label: "C#" },
-  { value: "dotnet", label: ".NET" },
-  { value: "typescript", label: "TypeScript" },
-  { value: "react", label: "React" },
-  { value: "nodejs", label: "Node.js" },
-  { value: "python", label: "Python" },
-  { value: "go", label: "Go" },
-  { value: "java", label: "Java" },
-  { value: "postgresql", label: "PostgreSQL" },
-  { value: "docker", label: "Docker" },
-  { value: "aws", label: "AWS" },
-];
+import type { StackFacet } from "@/services/jobs/stack-tags";
+import { useState } from "react";
 
 export const SENIORITY_FILTER_OPTIONS: ReadonlyArray<{
   value: SeniorityLevel;
@@ -193,6 +178,7 @@ export function buildAppendSearchParams(
 interface JobsFiltersPanelProps {
   idPrefix: string;
   filters: JobsFilterUiState;
+  stackFacets: StackFacet[];
   availableSourceKeys: string[];
   onChange: (next: JobsFilterUiState) => void;
   onClearAll: () => void;
@@ -214,6 +200,7 @@ function toggleArrayItem<T extends string>(list: T[], value: T): T[] {
 export function JobsFiltersPanel({
   idPrefix,
   filters,
+  stackFacets,
   availableSourceKeys,
   onChange,
   onClearAll,
@@ -225,8 +212,12 @@ export function JobsFiltersPanel({
   errorMessage = null,
   announceStatus = false,
 }: JobsFiltersPanelProps) {
+  const [stackSearch, setStackSearch] = useState("");
   const showCompletedStatus =
     !isSearching && !errorMessage && completedSearchCount > 0;
+  const visibleStackFacets = stackFacets.filter((facet) =>
+    facet.label.toLocaleLowerCase("pt-BR").includes(stackSearch.trim().toLocaleLowerCase("pt-BR"))
+  );
 
   return (
     <div className="filter-groups">
@@ -272,8 +263,18 @@ export function JobsFiltersPanel({
 
       <div className="filter-group">
         <h3 className="filter-group-title">Stack / Tecnologias</h3>
+        {stackFacets.length > 12 ? (
+          <input
+            className="portal-input stack-filter-search"
+            type="search"
+            aria-label="Buscar stack ou tecnologia"
+            placeholder="Buscar tecnologia"
+            value={stackSearch}
+            onChange={(event) => setStackSearch(event.target.value)}
+          />
+        ) : null}
         <div className="filter-check-list">
-          {STACK_FILTER_OPTIONS.map((opt) => (
+          {visibleStackFacets.map((opt) => (
             <label key={opt.value} className="filter-check-label">
               <input
                 type="checkbox"
@@ -285,9 +286,11 @@ export function JobsFiltersPanel({
                   })
                 }
               />
-              <span>{opt.label}</span>
+              <span>{opt.label} <small>({opt.count})</small></span>
             </label>
           ))}
+          {stackFacets.length === 0 ? <p className="filter-panel-hint">Nenhuma tecnologia nas vagas disponíveis.</p> : null}
+          {stackFacets.length > 12 && visibleStackFacets.length === 0 ? <p className="filter-panel-hint">Nenhuma tecnologia encontrada.</p> : null}
         </div>
       </div>
 
@@ -552,20 +555,6 @@ export function JobsFiltersPanel({
           <option value="7d">Últimos 7 dias</option>
           <option value="30d">Últimos 30 dias</option>
         </select>
-      </div>
-
-      <div className="filter-group">
-        <h3 className="filter-group-title">Perfil</h3>
-        <label className="filter-check-label">
-          <input
-            type="checkbox"
-            checked={filters.hideApplied}
-            onChange={(e) =>
-              onChange({ ...filters, hideApplied: e.target.checked })
-            }
-          />
-          <span>Ocultar vagas já candidatadas ou arquivadas</span>
-        </label>
       </div>
 
       <div className="filter-group">

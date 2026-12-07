@@ -16,6 +16,8 @@ let originalJobSources: Array<{
   last_success_at: Date | null;
 }> = [];
 const fixtureSourceIds = FIXTURE_JOB_SOURCES.map((source) => source.id);
+const createdSourceIds: string[] = [];
+let baselineSourceId: string;
 
 async function clearTransientRateLimitBuckets(): Promise<void> {
   if (!migratorClient) {
@@ -58,6 +60,41 @@ test.beforeAll(async () => {
      WHERE id = ANY($1::uuid[])`,
     [fixtureSourceIds]
   );
+
+  const sourceId = randomUUID();
+  baselineSourceId = sourceId;
+  const jobId = randomUUID();
+  const scopeKey = `e2e_${randomUUID().slice(0, 8)}`;
+  const canonicalUrl = `https://boards.greenhouse.io/e2e-fixture/jobs/${jobId}`;
+  createdSourceIds.push(sourceId);
+  createdJobIds.push(jobId);
+  await migratorClient.query(
+    `INSERT INTO app.job_sources (
+       id, key, tenant, scope_key, adapter_type, trusted_hosts, enabled,
+       ttl_seconds, permission_status, last_success_at
+     ) VALUES ($1::uuid, $2, '', $3, 'http_json', ARRAY['boards.greenhouse.io'], true, 7200, 'owner_approved', now())`,
+    [sourceId, `qa_e2e_${scopeKey}`, scopeKey]
+  );
+  await migratorClient.query(
+    `INSERT INTO app.jobs (
+       id, primary_source_id, canonical_url, title, company, description_text,
+       stack_tags, contract_type, work_mode, seniority, country, location,
+       eligible_countries, salary_period, published_at, is_active, content_hash
+     ) VALUES (
+       $1::uuid, $2::uuid, $3, $4,
+       'Empresa E2E', 'Vaga fixture para testes autenticados de candidatura.',
+       ARRAY['C#', '.NET', 'ReactJS', 'TypeScript'], 'clt', 'remote', 'mid',
+       'BR', 'Remoto', ARRAY['BR'], 'unknown', now(), true, $5
+     )`,
+    [jobId, sourceId, canonicalUrl, `Pessoa Desenvolvedora Backend C# E2E ${scopeKey}`, randomUUID()]
+  );
+  await migratorClient.query(
+    `INSERT INTO app.job_source_listings (
+       job_id, source_id, external_id, canonical_url, application_url,
+       attribution_text, attribution_url, link_rel_policy, active
+     ) VALUES ($1::uuid, $2::uuid, $3, $4, $5, 'Fonte E2E', $4, 'noopener_noreferrer', true)`,
+    [jobId, sourceId, jobId, canonicalUrl, `https://apply.e2e.invalid/jobs/${jobId}`]
+  );
 });
 
 test.beforeEach(async () => {
@@ -69,6 +106,12 @@ test.afterEach(async () => {
 });
 
 test.afterAll(async () => {
+  if (createdEmails.length > 0) {
+    await migratorClient.query(
+      "DELETE FROM app.users WHERE email_normalized = ANY($1::text[])",
+      [createdEmails]
+    );
+  }
   if (createdJobIds.length > 0) {
     await migratorClient.query(
       "DELETE FROM app.job_source_listings WHERE job_id = ANY($1::uuid[])",
@@ -79,10 +122,10 @@ test.afterAll(async () => {
       [createdJobIds]
     );
   }
-  if (createdEmails.length > 0) {
+  if (createdSourceIds.length > 0) {
     await migratorClient.query(
-      "DELETE FROM app.users WHERE email_normalized = ANY($1::text[])",
-      [createdEmails]
+      "DELETE FROM app.job_sources WHERE id = ANY($1::uuid[])",
+      [createdSourceIds]
     );
   }
   for (const row of originalJobSources) {
@@ -98,6 +141,7 @@ test.afterAll(async () => {
 test("fluxo E2E autenticado completo: login -> /vagas (busca C#, detalhes dialog, salvar, candidatar-se) -> /candidaturas -> atualizar status -> reload", async ({
   page,
 }) => {
+  test.setTimeout(90_000);
   const consoleErrors: string[] = [];
   const pageErrors: string[] = [];
   page.on("console", (msg) => {
@@ -108,11 +152,9 @@ test("fluxo E2E autenticado completo: login -> /vagas (busca C#, detalhes dialog
   page.on("pageerror", (error) => {
     pageErrors.push(error.message);
   });
-
-  // Intercepta window.open para manter o fluxo determinístico na mesma aba sem bloquear a execução
-  await page.addInitScript(() => {
-    window.open = () => ({ closed: false } as unknown as Window);
-  });
+  await page.context().route(/^https:/, (route) =>
+    route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><title>vaga de teste</title>" })
+  );
 
   const email = `e2e-portal-${randomUUID()}@radardev.test`;
   createdEmails.push(email);
@@ -160,14 +202,14 @@ test("fluxo E2E autenticado completo: login -> /vagas (busca C#, detalhes dialog
   await expect(firstCard).toContainText(/C#|\.NET/i);
 
   // Abrir detalhes no <dialog> nativo e checar texto puro + aviso anti-prompt-injection
-  const detailPromise = page.waitForResponse(
+  const applyDetailPromise = page.waitForResponse(
     (res) =>
       res.url().includes("/api/v1/jobs/") &&
       res.request().method() === "GET" &&
       res.status() === 200
   );
   await firstCard.locator(".job-card-title-btn").click();
-  await detailPromise;
+  await applyDetailPromise;
 
   const dialog = page.locator("dialog.portal-dialog[open]");
   await expect(dialog).toBeVisible();
@@ -190,12 +232,33 @@ test("fluxo E2E autenticado completo: login -> /vagas (busca C#, detalhes dialog
   );
 
   // Candidatar-se (apply-click)
+  const appliedJobTitle = (await firstCard.locator(".job-card-title-btn").textContent())?.trim();
   const applyPromise = page.waitForResponse(
     (res) => res.url().includes("/apply-click") && res.status() === 200
   );
+  const popupPromise = page.waitForEvent("popup");
   await firstCard.getByRole("button", { name: "Candidatar-se" }).click();
   await applyPromise;
+  const applyPopup = await popupPromise;
+  await expect.poll(() => new URL(applyPopup.url()).protocol).toBe("https:");
+  expect(await applyPopup.evaluate(() => window.opener === null)).toBe(true);
   await expect(firstCard).toContainText("Link aberto");
+
+  const detailPromise = page.waitForResponse(
+    (res) => res.url().includes("/api/v1/jobs/") && res.request().method() === "GET" && res.status() === 200
+  );
+  await firstCard.locator(".job-card-title-btn").click();
+  await detailPromise;
+  const detailApplyResponse = page.waitForResponse(
+    (res) => res.url().includes("/apply-click") && res.status() === 200
+  );
+  const detailPopupPromise = page.waitForEvent("popup");
+  await page.getByRole("dialog").getByRole("button", { name: "Candidatar-se" }).click();
+  const detailPopup = await detailPopupPromise;
+  await detailApplyResponse;
+  await expect.poll(() => new URL(detailPopup.url()).protocol).toBe("https:");
+  expect(await detailPopup.evaluate(() => window.opener === null)).toBe(true);
+  await page.getByRole("button", { name: "Fechar detalhes da vaga" }).click();
 
   // Navegar para /candidaturas e mudar status para applied + reload
   await page
@@ -207,6 +270,16 @@ test("fluxo E2E autenticado completo: login -> /vagas (busca C#, detalhes dialog
   const appCard = page.getByTestId("application-card").first();
   await expect(appCard).toBeVisible({ timeout: 10_000 });
 
+  const historyApplyResponse = page.waitForResponse(
+    (res) => res.url().includes("/apply-click") && res.status() === 200
+  );
+  const historyPopupPromise = page.waitForEvent("popup");
+  await appCard.getByRole("button", { name: "Abrir vaga" }).click();
+  const historyPopup = await historyPopupPromise;
+  await historyApplyResponse;
+  await expect.poll(() => new URL(historyPopup.url()).protocol).toBe("https:");
+  expect(await historyPopup.evaluate(() => window.opener === null)).toBe(true);
+
   const statusPromise = page.waitForResponse(
     (res) => res.url().includes("/status") && res.status() === 200
   );
@@ -217,6 +290,64 @@ test("fluxo E2E autenticado completo: login -> /vagas (busca C#, detalhes dialog
   await expect(
     page.getByTestId("application-card").first().getByLabel("Status:")
   ).toHaveValue("applied");
+
+  const appliedQuery = appliedJobTitle ?? "C#";
+  const initialVagasLoadPromise = page.waitForResponse(
+    (res) => new URL(res.url()).pathname === "/api/v1/jobs" && res.status() === 200
+  );
+  await page.goto("/vagas");
+  await initialVagasLoadPromise;
+
+  const searchAppliedTitlePromise = page.waitForResponse(
+    (res) =>
+      new URL(res.url()).pathname === "/api/v1/jobs" &&
+      new URL(res.url()).searchParams.get("q") === appliedQuery &&
+      res.status() === 200
+  );
+  await page
+    .getByLabel("Buscar por cargo, tecnologia ou empresa")
+    .fill(appliedQuery);
+  await page.getByRole("button", { name: "Buscar" }).click();
+  await searchAppliedTitlePromise;
+  await expect(page.getByTestId("job-card")).toHaveCount(0);
+
+  await page.goto("/candidaturas");
+  const applicationCard = page.getByTestId("application-card").first();
+  await expect(applicationCard).toBeVisible();
+  const unmarkPromise = page.waitForResponse(
+    (res) => res.url().includes("/status") && res.status() === 200
+  );
+  await applicationCard.getByLabel("Status:").selectOption("none");
+  await unmarkPromise;
+  const restoredInitialLoadPromise = page.waitForResponse(
+    (res) => new URL(res.url()).pathname === "/api/v1/jobs" && res.status() === 200
+  );
+  await page.goto("/vagas");
+  await restoredInitialLoadPromise;
+
+  const restoredSearchPromise = page.waitForResponse(
+    (res) =>
+      new URL(res.url()).pathname === "/api/v1/jobs" &&
+      new URL(res.url()).searchParams.get("q") === appliedQuery &&
+      res.status() === 200
+  );
+  await page
+    .getByLabel("Buscar por cargo, tecnologia ou empresa")
+    .fill(appliedQuery);
+  await page.getByRole("button", { name: "Buscar" }).click();
+  await restoredSearchPromise;
+  await expect(page.getByTestId("job-card").getByRole("button", { name: appliedQuery, exact: true })).toBeVisible();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobileApplyResponse = page.waitForResponse(
+    (res) => res.url().includes("/apply-click") && res.status() === 200
+  );
+  const mobilePopupPromise = page.waitForEvent("popup");
+  await page.getByRole("button", { name: "Candidatar-se" }).click();
+  const mobilePopup = await mobilePopupPromise;
+  await mobileApplyResponse;
+  await expect.poll(() => new URL(mobilePopup.url()).protocol).toBe("https:");
+  expect(await mobilePopup.evaluate(() => window.opener === null)).toBe(true);
 
   // Checar mobile 360x640 sem scroll horizontal em /candidaturas e /vagas
   await page.setViewportSize({ width: 360, height: 640 });
@@ -272,7 +403,7 @@ test("paginação Carregar mais mantém posted_after idêntico ao avançar reló
 
   const batchTag = randomUUID().slice(0, 8);
   const batchJobIds: string[] = [];
-  const gupySourceId = "22222222-2222-4222-8222-222222222201";
+  const gupySourceId = baselineSourceId;
   const basePublishedMs = Date.now() - 2 * 3600_000;
 
   try {

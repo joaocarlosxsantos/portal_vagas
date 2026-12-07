@@ -18,7 +18,7 @@ describe("Remote OK adapter", () => {
     const result = await remoteokAdapter.fetchBatch(input());
     expect(fetch).toHaveBeenCalledTimes(1);
     expect((fetch.mock.calls[0]![0] as URL).toString()).toBe("https://remoteok.com/api");
-    expect(result).toMatchObject({ hasMore: false, scopeAuthoritative: false, items: [{ externalId: "12345", attributionText: "Remote OK", linkRelPolicy: "noopener_noreferrer", workMode: "remote", stackTags: ["node.js", "typescript"] }] });
+    expect(result).toMatchObject({ hasMore: false, scopeAuthoritative: false, items: [{ externalId: "12345", attributionText: "Remote OK", linkRelPolicy: "noopener_noreferrer", workMode: "remote", stackTags: ["nodejs", "typescript"] }] });
     await expect(remoteokAdapter.fetchBatch(input({ cursor: { page: 2 } }))).rejects.toMatchObject({ errorCode: "invalid_cursor" });
     mockJson(remoteokInvalid);
     await expect(remoteokAdapter.fetchBatch(input())).rejects.toMatchObject({ errorCode: "malformed_contract" });
