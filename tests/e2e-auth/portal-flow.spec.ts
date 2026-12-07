@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { Client } from "pg";
+import { FIXTURE_JOB_SOURCES } from "@/db/fixtures";
 import { assertSafeTestTarget } from "@/db/guard";
 
 // Sem trace/HAR/storageState para não registrar cookies, CSRF ou senhas
@@ -9,6 +10,12 @@ test.use({ trace: "off", screenshot: "off", video: "off" });
 let migratorClient: Client;
 const createdEmails: string[] = [];
 const createdJobIds: string[] = [];
+let originalJobSources: Array<{
+  id: string;
+  enabled: boolean;
+  last_success_at: Date | null;
+}> = [];
+const fixtureSourceIds = FIXTURE_JOB_SOURCES.map((source) => source.id);
 
 async function clearTransientRateLimitBuckets(): Promise<void> {
   if (!migratorClient) {
@@ -30,6 +37,27 @@ test.beforeAll(async () => {
   });
   await migratorClient.connect();
   await migratorClient.query("SET ROLE radardev_owner");
+
+  const snapshotResult = await migratorClient.query<{
+    id: string;
+    enabled: boolean;
+    last_success_at: Date | null;
+  }>(
+    "SELECT id, enabled, last_success_at FROM app.job_sources WHERE id = ANY($1::uuid[])",
+    [fixtureSourceIds]
+  );
+  originalJobSources = snapshotResult.rows;
+
+  await migratorClient.query(
+    `UPDATE app.job_sources
+     SET enabled = true,
+         last_success_at = CASE
+           WHEN last_success_at IS NOT NULL AND last_success_at < now() - interval '6 days' THEN now()
+           ELSE last_success_at
+         END
+     WHERE id = ANY($1::uuid[])`,
+    [fixtureSourceIds]
+  );
 });
 
 test.beforeEach(async () => {
@@ -55,6 +83,12 @@ test.afterAll(async () => {
     await migratorClient.query(
       "DELETE FROM app.users WHERE email_normalized = ANY($1::text[])",
       [createdEmails]
+    );
+  }
+  for (const row of originalJobSources) {
+    await migratorClient.query(
+      "UPDATE app.job_sources SET enabled = $2, last_success_at = $3 WHERE id = $1::uuid",
+      [row.id, row.enabled, row.last_success_at]
     );
   }
   await clearTransientRateLimitBuckets();
