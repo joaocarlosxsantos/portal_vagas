@@ -154,6 +154,20 @@ test.describe("RadarDev PR-05 Auth UI, CSP e acessibilidade (sem DB)", () => {
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.route("**/api/v1/auth/csrf", async (route) => {
+      if (route.request().method() !== "GET") {
+        await route.fallback();
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          csrfToken: "ci-test-only-csrf-placeholder",
+          expiresAt: "2099-01-01T00:00:00.000Z",
+        }),
+      });
+    });
     let releaseLogin: (() => void) | undefined;
     const loginPending = new Promise<void>((resolve) => {
       releaseLogin = resolve;
