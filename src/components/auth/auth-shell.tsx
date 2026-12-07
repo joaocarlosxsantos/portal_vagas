@@ -23,6 +23,14 @@ export function AuthShell({
   return (
     <main className="auth-main">
       <div className="container auth-wrap">
+        <aside className="auth-context" aria-label="Sobre a conta RadarDev">
+          <h2>Volte à sua busca.</h2>
+          <p>
+            As vagas salvas e o histórico de links ficam na sua conta. A
+            candidatura continua no site de origem.
+          </p>
+        </aside>
+
         <section className="auth-card" aria-labelledby="conteudo-principal">
           <nav
             aria-label="Alternar entre entrar e criar conta"

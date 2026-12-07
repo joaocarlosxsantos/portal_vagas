@@ -24,11 +24,11 @@ export default async function HomePage() {
         <div className="landing-hero-demo">
           <div className="landing-hero">
             <h1 id="conteudo-principal" tabIndex={-1} className="landing-h1">
-              Vagas de desenvolvimento, com os filtros que você usa.
+              Vagas de desenvolvimento, com filtros técnicos.
             </h1>
             <p className="landing-subtitle">
-              Busque por tecnologia, senioridade, contrato e modalidade. Salve
-              os links e acompanhe cada candidatura no RadarDev.
+              Pesquise por stack, nível, contrato ou formato de trabalho. Salve
+              uma oportunidade e volte ao seu histórico quando precisar.
             </p>
 
             <div className="landing-ctas">
@@ -48,13 +48,13 @@ export default async function HomePage() {
                 href="#demo-ao-vivo"
                 className="portal-btn portal-btn--secondary"
               >
-                Ver busca de exemplo
+                Testar a demonstração
               </a>
             </div>
 
             <div className="sources-strip">
               <span className="sources-strip-label">
-                Fontes de vagas conectadas:
+                Fontes
               </span>
               <div className="sources-strip-badges">
                 {CONNECTED_PORTALS.map((portal) => (
@@ -70,8 +70,8 @@ export default async function HomePage() {
                   className="notice-icon"
                   aria-hidden="true"
                 />{" "}
-                Nas vagas reais, o RadarDev registra o clique e abre o site de
-                origem. A demonstração fica nesta página.
+                A candidatura acontece no site de origem. Os resultados abaixo
+                são exemplos para testar os filtros.
               </p>
             </div>
           </div>
@@ -79,32 +79,37 @@ export default async function HomePage() {
           <DemoJobsWidget initialItems={DEMO_JOBS} />
         </div>
 
-        <section className="landing-steps" aria-label="Como o RadarDev funciona">
-          <div className="landing-step">
-            <h2 className="landing-step-title">1. Busque com filtros de dev</h2>
+        <section className="landing-steps" aria-labelledby="landing-steps-title">
+          <h2 id="landing-steps-title" className="landing-steps-heading">
+            Sobre a busca
+          </h2>
+          <ol className="landing-steps-list">
+          <li className="landing-step">
+            <h3 className="landing-step-title">Busque com filtros de desenvolvimento</h3>
             <p className="landing-step-text">
               Combine stack exata (C# e .NET sem ruído), senioridade, contrato,
               modalidade e faixa salarial.
             </p>
-          </div>
-          <div className="landing-step">
-            <h2 className="landing-step-title">
-              2. Confira o link oficial com segurança
-            </h2>
+          </li>
+          <li className="landing-step">
+            <h3 className="landing-step-title">
+              Confira o endereço da vaga
+            </h3>
             <p className="landing-step-text">
               Veja sempre o domínio HTTPS de destino antes de sair do portal e
               abra em nova aba com proteção.
             </p>
-          </div>
-          <div className="landing-step">
-            <h2 className="landing-step-title">
-              3. Acompanhe salvas e candidaturas
-            </h2>
+          </li>
+          <li className="landing-step">
+            <h3 className="landing-step-title">
+              Volte ao seu histórico
+            </h3>
             <p className="landing-step-text">
               Salve vagas, registre links abertos e avance manualmente de
               candidatura até entrevista e proposta.
             </p>
-          </div>
+          </li>
+          </ol>
         </section>
       </div>
     </main>

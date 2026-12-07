@@ -154,12 +154,54 @@ test.describe("RadarDev PR-05 Auth UI, CSP e acessibilidade (sem DB)", () => {
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.route("**/api/v1/auth/csrf", async (route) => {
+      if (route.request().method() !== "GET") {
+        await route.fallback();
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          csrfToken: "ci-test-only-csrf-placeholder",
+          expiresAt: "2099-01-01T00:00:00.000Z",
+        }),
+      });
+    });
+    let releaseLogin: (() => void) | undefined;
+    const loginPending = new Promise<void>((resolve) => {
+      releaseLogin = resolve;
+    });
+    await page.route("**/api/v1/auth/login", async (route) => {
+      await loginPending;
+      await route.fulfill({
+        status: 401,
+        contentType: "application/json",
+        body: JSON.stringify({
+          error: { code: "invalid_credentials", message: "Credenciais inválidas." },
+        }),
+      });
+    });
     await page.goto("/entrar");
 
     const animDuration = await page
       .locator(".t-stagger-line--1")
       .evaluate((el) => getComputedStyle(el).animationName);
     expect(animDuration).toBe("none");
+
+    await page.getByLabel(/E-mail/).fill("dev@example.invalid");
+    await page.getByLabel(/^Senha/).fill("Senha!Forte#SemDB2026");
+    await page.getByRole("button", { name: "Entrar" }).click();
+
+    const spinner = page.locator(".t-matrix");
+    await expect(spinner).toBeVisible();
+    await expect(page.getByRole("button", { name: /Entrando/ })).toBeDisabled();
+    await expect(page.getByText("Entrando...")).toBeVisible();
+    await expect
+      .poll(() => spinner.evaluate((el) => getComputedStyle(el).animationName))
+      .toBe("none");
+
+    releaseLogin?.();
   });
 
   test("exibe aviso honesto de serviço indisponível quando /api/v1/auth/csrf retorna 503", async ({

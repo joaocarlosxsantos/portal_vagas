@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Route } from "@playwright/test";
 import { Client } from "pg";
 import { assertSafeTestTarget } from "@/db/guard";
 
@@ -93,21 +93,55 @@ test("fluxo E2E autenticado real em radardev_test: cadastro 202 -> login 200 -> 
   await page.getByLabel(/E-mail/).fill(email);
   await page.getByLabel(/^Senha/).fill(password);
 
-  const loginResponsePromise = page.waitForResponse(
-    (res) =>
-      res.url().includes("/api/v1/auth/login") &&
-      res.request().method() === "POST"
-  );
-  await page.getByRole("button", { name: "Entrar" }).click();
-  const loginResponse = await loginResponsePromise;
-  expect(loginResponse.status()).toBe(200);
+  let releaseInitialJobs!: () => void;
+  const initialJobsGate = new Promise<void>((resolve) => {
+    releaseInitialJobs = resolve;
+  });
+  let interceptedInitialJobs = false;
+  const initialJobsRouteHandler = async (route: Route) => {
+    const req = route.request();
+    const url = new URL(req.url());
+    if (
+      !interceptedInitialJobs &&
+      req.method() === "GET" &&
+      url.pathname === "/api/v1/jobs"
+    ) {
+      interceptedInitialJobs = true;
+      await initialJobsGate;
+    }
+    await route.continue();
+  };
+  await page.route("**/api/v1/jobs**", initialJobsRouteHandler);
 
-  await expect(page.getByText("Acesso confirmado")).toBeVisible();
-  await expect(page).toHaveURL("/vagas", { timeout: 10_000 });
-  await expect(
-    page.getByRole("heading", { level: 1, name: "Explorar vagas" })
-  ).toBeVisible();
-  await expect(page.getByTestId("vaga-skeleton")).toHaveCount(5);
+  try {
+    const loginResponsePromise = page.waitForResponse(
+      (res) =>
+        res.url().includes("/api/v1/auth/login") &&
+        res.request().method() === "POST"
+    );
+    await page.getByRole("button", { name: "Entrar" }).click();
+    const loginResponse = await loginResponsePromise;
+    expect(loginResponse.status()).toBe(200);
+
+    await expect(page.getByText("Acesso confirmado")).toBeVisible();
+    await expect(page).toHaveURL("/vagas", { timeout: 10_000 });
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Explorar vagas" })
+    ).toBeVisible();
+    await expect(page.getByTestId("vaga-skeleton")).toHaveCount(5);
+
+    const initialJobsResponsePromise = page.waitForResponse(
+      (res) =>
+        new URL(res.url()).pathname === "/api/v1/jobs" &&
+        res.request().method() === "GET"
+    );
+    releaseInitialJobs();
+    const initialJobsResponse = await initialJobsResponsePromise;
+    expect(initialJobsResponse.status()).toBe(200);
+  } finally {
+    releaseInitialJobs();
+    await page.unroute("**/api/v1/jobs**", initialJobsRouteHandler);
+  }
 
   // Reload preserva sessão real no servidor sem erros de console/hidratação
   await page.reload();

@@ -47,7 +47,7 @@ test.describe("RadarDev PR-01 health & shell", () => {
     await expect(
       page.getByRole("heading", {
         level: 1,
-        name: /Vagas de desenvolvimento, com os filtros que você usa/,
+        name: /Vagas de desenvolvimento, com filtros técnicos/,
       })
     ).toBeVisible();
 
@@ -64,7 +64,7 @@ test.describe("RadarDev PR-01 health & shell", () => {
     const darkBg = await page.evaluate(
       () => getComputedStyle(document.body).backgroundColor
     );
-    expect(darkBg).toBe("rgb(18, 25, 21)");
+    expect(darkBg).toBe("rgb(16, 26, 42)");
 
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
@@ -77,7 +77,7 @@ test.describe("RadarDev PR-01 health & shell", () => {
     const lightBg = await page.evaluate(
       () => getComputedStyle(document.body).backgroundColor
     );
-    expect(lightBg).toBe("rgb(242, 239, 230)");
+    expect(lightBg).toBe("rgb(244, 246, 249)");
 
     expect(consoleErrors).toEqual([]);
     expect(pageErrors).toEqual([]);
