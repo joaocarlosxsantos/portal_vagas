@@ -19,7 +19,6 @@ interface JobDetailDialogProps {
   job: JobDetailDto | null;
   saving: boolean;
   applying: boolean;
-  openedExternalUrl: string | null;
   onClose: () => void;
   onToggleSave: (jobId: string, nextSaved: boolean) => void;
   onApplyClick: (jobId: string) => void;
@@ -32,14 +31,11 @@ export function JobDetailDialog({
   job,
   saving,
   applying,
-  openedExternalUrl,
   onClose,
   onToggleSave,
   onApplyClick,
 }: JobDetailDialogProps) {
-  const safeExternalUrl = sanitizeClientExternalHttpsUrl(
-    openedExternalUrl ?? job?.externalUrl
-  );
+  const safeExternalUrl = sanitizeClientExternalHttpsUrl(job?.externalUrl);
   const isSaved = Boolean(job?.myAction?.savedAt);
 
   return (
@@ -60,26 +56,25 @@ export function JobDetailDialog({
               {isSaved ? "Salva" : "Salvar"}
             </button>
             {job.isActive ? (
-              safeExternalUrl && openedExternalUrl ? (
+              safeExternalUrl ? (
                 <a
                   href={safeExternalUrl}
                   target="_blank"
                   rel={sanitizeLinkRel()}
+                  referrerPolicy="no-referrer"
                   className="portal-btn portal-btn--accent"
+                  onClick={() => onApplyClick(job.id)}
                 >
-                  <span>Abrir vaga</span>
+                  <span>{applying ? "Registrando..." : "Candidatar-se"}</span>
                   <ExternalLink size={15} strokeWidth={2} aria-hidden="true" />
                 </a>
               ) : (
                 <button
                   type="button"
                   className="portal-btn portal-btn--accent"
-                  disabled={applying}
-                  onClick={() => onApplyClick(job.id)}
+                  disabled
                 >
-                  <span>
-                    {applying ? "Registrando..." : "Candidatar-se"}
-                  </span>
+                  <span>URL indisponível</span>
                   <ExternalLink size={15} strokeWidth={2} aria-hidden="true" />
                 </button>
               )

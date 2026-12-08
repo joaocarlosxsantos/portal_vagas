@@ -16,6 +16,8 @@ import {
   sanitizeClientExternalHttpsUrl,
   sanitizeLinkRel,
 } from "@/lib/client/jobs-format";
+import { mapJobRowToSummaryDto } from "@/db/repositories/job-row-mapper";
+import type { JobCatalogDbRow } from "@/db/repositories/job-row-mapper";
 
 describe("jobs client HTTP, URL sanitization and formatters", () => {
   it("reaproveita CSRF em memória, renova uma vez em 403 csrf_invalid e trata 401/409/429/503", async () => {
@@ -266,5 +268,116 @@ describe("jobs client HTTP, URL sanitization and formatters", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("retorna erro controlado em recordApplyClick quando tracking assíncrono falha (503 ou erro de rede)", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === "/api/v1/auth/csrf") {
+        return new Response(JSON.stringify({ csrfToken: "tok-apply" }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (url.endsWith("/apply-click")) {
+        return new Response(
+          JSON.stringify({
+            error: {
+              code: "db_down",
+              message: "Serviço temporariamente indisponível.",
+            },
+          }),
+          { status: 503, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      return new Response(null, { status: 404 });
+    });
+
+    const authClient = createAuthApiClient(fetchMock as unknown as typeof fetch);
+    const jobsClient = createJobsApiClient(authClient);
+
+    const failed503 = await jobsClient.recordApplyClick(
+      "00000000-0000-4000-8000-000000000002"
+    );
+    expect(failed503.ok).toBe(false);
+    if (!failed503.ok) {
+      expect(failed503.status).toBe(503);
+      expect(failed503.message).toContain("indisponível");
+    }
+
+    const networkErrorFetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === "/api/v1/auth/csrf") {
+        return new Response(JSON.stringify({ csrfToken: "tok-apply" }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      throw new Error("Network failure");
+    });
+
+    const netJobsClient = createJobsApiClient(
+      createAuthApiClient(networkErrorFetch as unknown as typeof fetch)
+    );
+    const failedNet = await netJobsClient.recordApplyClick(
+      "00000000-0000-4000-8000-000000000002"
+    );
+    expect(failedNet.ok).toBe(false);
+  });
+
+  it("expõe externalUrl apenas em JobSummaryDto ativo com URL HTTPS válida", () => {
+    const baseRow: JobCatalogDbRow = {
+      id: "00000000-0000-4000-8000-000000000010",
+      title: "Dev .NET Júnior",
+      company: "Empresa Teste",
+      description_text: "Descrição",
+      stack_tags: ["C#", ".NET"],
+      contract_type: "pj",
+      work_mode: "remote",
+      seniority: "junior",
+      location: "Remoto",
+      country: "BR",
+      eligible_countries: ["BR"],
+      salary_min: null,
+      salary_max: null,
+      currency: null,
+      salary_period: "unknown",
+      published_at: "2026-12-01T10:00:00.000Z",
+      expires_at: null,
+      is_active: true,
+      job_canonical_url: "https://apply.example.com/jobs/10",
+      source_id: "src-1",
+      source_key: "gupy",
+      listing_application_url: "https://apply.example.com/jobs/10",
+      listing_canonical_url: "https://apply.example.com/jobs/10",
+      listing_attribution_text: "Via Gupy",
+      listing_attribution_url: "https://gupy.io",
+      listing_link_rel_policy: "noopener_noreferrer",
+      action_saved_at: null,
+      action_apply_clicked_at: null,
+      action_status: null,
+      action_status_updated_at: null,
+      action_archived_at: null,
+    };
+
+    const active = mapJobRowToSummaryDto(baseRow, new Date("2026-12-02T10:00:00.000Z"));
+    expect(active.summary.externalUrl).toBe("https://apply.example.com/jobs/10");
+
+    const inactive = mapJobRowToSummaryDto(
+      { ...baseRow, is_active: false },
+      new Date("2026-12-02T10:00:00.000Z")
+    );
+    expect(inactive.summary.externalUrl).toBeNull();
+
+    const unsafe = mapJobRowToSummaryDto(
+      {
+        ...baseRow,
+        job_canonical_url: "javascript:alert(1)",
+        listing_application_url: "javascript:alert(1)",
+        listing_canonical_url: "http://insecure.example.com/jobs/10",
+      },
+      new Date("2026-12-02T10:00:00.000Z")
+    );
+    expect(unsafe.summary.externalUrl).toBeNull();
   });
 });

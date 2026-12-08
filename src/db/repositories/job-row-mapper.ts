@@ -202,6 +202,7 @@ export function mapJobRowToSummaryDto(
       label: sourceLabel,
     },
     externalHost,
+    externalUrl: isActive ? (validatedLink?.url ?? null) : null,
     attribution: validatedLink
       ? [
           {
