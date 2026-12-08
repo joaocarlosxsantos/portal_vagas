@@ -90,6 +90,52 @@ describe("jobs query schemas and alias parsing", () => {
     expect(parsed.effectiveSort).toBe("newest");
   });
 
+  it("aceita variantes de alias de stack em ?stack= (asp.net, objective-c, go lang, legados) e preserva ambiguidades C/C++ e Go to", () => {
+    expect(normalizeStackTag("asp.net")).toBe("aspnet");
+    expect(normalizeStackTag("ASP.NET Core")).toBe("aspnetcore");
+    expect(normalizeStackTag("aspnet core")).toBe("aspnetcore");
+    expect(normalizeStackTag("objective-c")).toBe("objectivec");
+    expect(normalizeStackTag("Go Lang")).toBe("go");
+    expect(normalizeStackTag("C++")).toBe("c++");
+    expect(() => normalizeStackTag("Go to")).toThrow(ValidationError);
+
+    const parsedNewAliases = parseJobsSearchQuery(
+      new URLSearchParams(
+        "stack=asp.net&stack=ASP.NET%20Core&stack=aspnet%20core&stack=objective-c&stack=go%20lang&stack=go"
+      )
+    );
+    expect(parsedNewAliases.stack).toEqual([
+      "aspnet",
+      "aspnetcore",
+      "go",
+      "objectivec",
+    ]);
+
+    const parsedLegacyAndCpp = parseJobsSearchQuery(
+      new URLSearchParams(
+        "stack=C%2B%2B&stack=c&stack=k8s&stack=ts&stack=js&stack=sql%20server&stack=springboot"
+      )
+    );
+    expect(parsedLegacyAndCpp.stack).toEqual([
+      "c",
+      "c++",
+      "javascript",
+      "kubernetes",
+      "spring",
+      "sqlserver",
+      "typescript",
+    ]);
+
+    expect(() =>
+      parseJobsSearchQuery(new URLSearchParams("stack=Go%20to"))
+    ).toThrow(ValidationError);
+
+    const parsedDemo = parseDemoJobsQuery(
+      new URLSearchParams("stack=asp.net&stack=objective-c&stack=go%20lang")
+    );
+    expect(parsedDemo.stack).toEqual(["aspnet", "go", "objectivec"]);
+  });
+
   it("exige currency e salary_period para filtro numérico ou sort=salary_desc", () => {
     expect(() =>
       parseJobsSearchQuery(new URLSearchParams("salary_min=5000"))

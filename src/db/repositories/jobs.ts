@@ -30,44 +30,9 @@ export interface SearchJobsRepoResult {
   lastCursorTuple: CursorLastTuple | null;
 }
 
-const STACK_TAG_SCHEMA_ALIASES: Readonly<Record<string, string>> = {
-  "c#": "csharp",
-  csharp: "csharp",
-  "c-sharp": "csharp",
-  ".net": "dotnet",
-  dotnet: "dotnet",
-  "dot-net": "dotnet",
-  "node.js": "nodejs",
-  nodejs: "nodejs",
-  node: "nodejs",
-  "next.js": "nextjs",
-  nextjs: "nextjs",
-  next: "nextjs",
-  reactjs: "react",
-  "react.js": "react",
-  react: "react",
-  ts: "typescript",
-  typescript: "typescript",
-  js: "javascript",
-  javascript: "javascript",
-  postgres: "postgresql",
-  postgresql: "postgresql",
-  sqlserver: "sqlserver",
-  "sql-server": "sqlserver",
-  "sql server": "sqlserver",
-  golang: "go",
-  go: "go",
-  k8s: "kubernetes",
-  kubernetes: "kubernetes",
-  springboot: "spring",
-  "spring boot": "spring",
-  spring: "spring",
-};
-
 function buildCanonicalTechnologyTagSql(): SQL {
   const normalizedTag = sql`lower(btrim(tags.tag))`;
-  const aliases = { ...STACK_TAG_SCHEMA_ALIASES, ...TECHNOLOGY_ALIASES };
-  const aliasCases = Object.entries(aliases).map(
+  const aliasCases = Object.entries(TECHNOLOGY_ALIASES).map(
     ([alias, canonical]) => sql`WHEN ${normalizedTag} = ${alias} THEN ${canonical}`
   );
 

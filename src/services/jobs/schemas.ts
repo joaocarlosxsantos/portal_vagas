@@ -23,7 +23,10 @@ export type JobSortOption = (typeof JOB_SORT_OPTIONS)[number];
 export const JOB_ACTIONS_KINDS = ["all", "saved", "opened"] as const;
 export type JobActionsKind = (typeof JOB_ACTIONS_KINDS)[number];
 
-const STACK_ALIAS_MAP: Record<string, string> = {
+export const STACK_ALIAS_MAP: Readonly<Record<string, string>> = {
+  "asp.net": "aspnet",
+  "asp.net core": "aspnetcore",
+  "aspnet core": "aspnetcore",
   "c#": "csharp",
   csharp: "csharp",
   "c-sharp": "csharp",
@@ -36,6 +39,7 @@ const STACK_ALIAS_MAP: Record<string, string> = {
   "next.js": "nextjs",
   nextjs: "nextjs",
   next: "nextjs",
+  "objective-c": "objectivec",
   reactjs: "react",
   "react.js": "react",
   react: "react",
@@ -48,6 +52,7 @@ const STACK_ALIAS_MAP: Record<string, string> = {
   sqlserver: "sqlserver",
   "sql-server": "sqlserver",
   "sql server": "sqlserver",
+  "go lang": "go",
   golang: "go",
   go: "go",
   k8s: "kubernetes",
