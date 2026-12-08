@@ -3,6 +3,7 @@ import { TIER1_JOB_SOURCE_KEYS } from "@/db/contracts";
 import { formatJobSourceLabel } from "@/db/repositories/sources";
 import { ValidationError } from "@/lib/errors";
 import {
+  expandCanonicalTagToDbVariants,
   normalizeStackTag,
   parseDemoJobsQuery,
   parseJobsSearchQuery,
@@ -20,6 +21,13 @@ describe("jobs query schemas and alias parsing", () => {
     expect(normalizeStackTag("Node.js")).toBe("nodejs");
     expect(normalizeStackTag("Next.js")).toBe("nextjs");
     expect(normalizeStackTag("PostgreSQL")).toBe("postgresql");
+    expect(expandCanonicalTagToDbVariants("aspnet")).toContain("ASP.NET");
+    expect(expandCanonicalTagToDbVariants("aspnetcore")).toContain("ASP.NET Core");
+    expect(expandCanonicalTagToDbVariants("typescript")).toContain("ts");
+    expect(expandCanonicalTagToDbVariants("javascript")).toContain("js");
+    expect(expandCanonicalTagToDbVariants("go")).toContain("Go Lang");
+    expect(expandCanonicalTagToDbVariants("spring")).toContain("springboot");
+    expect(expandCanonicalTagToDbVariants("dotnet")).toContain("dot-net");
   });
 
   it("extrai C# e .NET sem degradar para 'c'/'net' e rejeita operadores ambíguos", () => {

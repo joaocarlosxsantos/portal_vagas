@@ -24,6 +24,7 @@ const DISPLAY_LABELS: Record<string, string> = {
   javascript: "JavaScript",
   kubernetes: "Kubernetes",
   mysql: "MySQL",
+  nextjs: "Next.js",
   nodejs: "Node.js",
   objectivec: "Objective-C",
   php: "PHP",
@@ -101,6 +102,33 @@ export function canonicalizeTechnologyTag(raw: string): string | null {
     return null;
   }
   return TECHNOLOGY_TAGS.has(canonical) ? canonical : null;
+}
+
+/**
+ * Canonicaliza tags históricas de stack preservando tags desconhecidas ou não tecnológicas
+ * e deduplicando colisões após canonicalização, sem apagar informação.
+ */
+export function normalizeHistoricalStackTags(
+  tags: readonly string[] | null | undefined
+): string[] {
+  if (!Array.isArray(tags) || tags.length === 0) {
+    return [];
+  }
+
+  const result: string[] = [];
+  const seen = new Set<string>();
+  for (const raw of tags) {
+    if (typeof raw !== "string") continue;
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+
+    const resolved = canonicalizeTechnologyTag(trimmed) ?? trimmed;
+    if (!seen.has(resolved)) {
+      seen.add(resolved);
+      result.push(resolved);
+    }
+  }
+  return result;
 }
 
 export function technologyTagLabel(value: string): string {
