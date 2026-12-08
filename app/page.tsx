@@ -85,6 +85,7 @@ export default async function HomePage() {
           </h2>
           <ol className="landing-steps-list">
           <li className="landing-step">
+            <span className="landing-step-num" aria-hidden="true">01</span>
             <h3 className="landing-step-title">Busque com filtros de desenvolvimento</h3>
             <p className="landing-step-text">
               Combine stack exata (C# e .NET sem ruído), senioridade, contrato,
@@ -92,6 +93,7 @@ export default async function HomePage() {
             </p>
           </li>
           <li className="landing-step">
+            <span className="landing-step-num" aria-hidden="true">02</span>
             <h3 className="landing-step-title">
               Confira o endereço da vaga
             </h3>
@@ -101,6 +103,7 @@ export default async function HomePage() {
             </p>
           </li>
           <li className="landing-step">
+            <span className="landing-step-num" aria-hidden="true">03</span>
             <h3 className="landing-step-title">
               Volte ao seu histórico
             </h3>
