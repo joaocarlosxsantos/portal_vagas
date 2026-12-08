@@ -106,24 +106,26 @@ export function JobDetailDialog({
 
       {!loading && !error && job ? (
         <>
-          <p className="job-card-meta">
-            {[
-              job.company?.trim() || "Empresa confidencial",
-              job.location
-                ? `${formatWorkModeLabel(job.workMode)} (${job.location})`
-                : formatWorkModeLabel(job.workMode),
-              formatSeniorityLabel(job.seniority),
-              formatContractLabel(job.contractType),
-              formatSalaryRange(job.salary),
-            ].join(" · ")}
-          </p>
+          <div className="job-detail-summary">
+            <p className="job-card-meta">
+              {[
+                job.company?.trim() || "Empresa confidencial",
+                job.location
+                  ? `${formatWorkModeLabel(job.workMode)} (${job.location})`
+                  : formatWorkModeLabel(job.workMode),
+                formatSeniorityLabel(job.seniority),
+                formatContractLabel(job.contractType),
+                formatSalaryRange(job.salary),
+              ].join(" · ")}
+            </p>
 
-          {job.externalHost ? (
-            <div className="job-destination-host">
-              <ShieldCheck size={15} strokeWidth={2} aria-hidden="true" />
-              <span>Domínio oficial: {job.externalHost}</span>
-            </div>
-          ) : null}
+            {job.externalHost ? (
+              <div className="job-destination-host">
+                <ShieldCheck size={15} strokeWidth={2} aria-hidden="true" />
+                <span>Domínio oficial: {job.externalHost}</span>
+              </div>
+            ) : null}
+          </div>
 
           <div className="notice-banner" role="note">
             <ShieldAlert

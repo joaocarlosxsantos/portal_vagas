@@ -64,7 +64,7 @@ test.describe("RadarDev PR-01 health & shell", () => {
     const darkBg = await page.evaluate(
       () => getComputedStyle(document.body).backgroundColor
     );
-    expect(darkBg).toBe("rgb(16, 26, 42)");
+    expect(darkBg).toBe("rgb(17, 18, 16)");
 
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
@@ -77,7 +77,7 @@ test.describe("RadarDev PR-01 health & shell", () => {
     const lightBg = await page.evaluate(
       () => getComputedStyle(document.body).backgroundColor
     );
-    expect(lightBg).toBe("rgb(244, 246, 249)");
+    expect(lightBg).toBe("rgb(247, 247, 245)");
 
     expect(consoleErrors).toEqual([]);
     expect(pageErrors).toEqual([]);

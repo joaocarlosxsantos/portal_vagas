@@ -29,6 +29,11 @@ export function AuthShell({
             As vagas salvas e o histórico de links ficam na sua conta. A
             candidatura continua no site de origem.
           </p>
+          <ul className="auth-context-list">
+            <li>Salve vagas e acompanhe cada etapa da candidatura.</li>
+            <li>Filtre por stack, senioridade, contrato e faixa salarial.</li>
+            <li>Acesse links oficiais verificados em HTTPS.</li>
+          </ul>
         </aside>
 
         <section className="auth-card" aria-labelledby="conteudo-principal">

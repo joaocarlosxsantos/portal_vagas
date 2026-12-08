@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -7,6 +8,20 @@ import { ThemeToggle, type ThemePreference } from "@/components/theme-toggle";
 import { getServerOptionalSession } from "@/services/auth/server-session";
 import "./globals.css";
 import "./portal.css";
+
+const plusJakarta = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-jakarta",
+  display: "swap",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  weight: ["500", "600"],
+  variable: "--font-jetbrains-mono",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "RadarDev — Portal de vagas para desenvolvedores",
@@ -35,6 +50,7 @@ export default async function RootLayout({
   return (
     <html
       lang="pt-BR"
+      className={`${plusJakarta.variable} ${jetbrainsMono.variable}`}
       data-theme={initialTheme ?? undefined}
       suppressHydrationWarning={false}
     >
@@ -48,6 +64,31 @@ export default async function RootLayout({
         <header className="site-header">
           <div className="container header-inner">
             <Link href={session ? "/vagas" : "/"} className="brand">
+              <svg
+                className="brand-icon"
+                width="24"
+                height="24"
+                viewBox="0 0 32 32"
+                fill="none"
+                aria-hidden="true"
+              >
+                <rect width="32" height="32" rx="7" fill="var(--primary)" />
+                <path
+                  d="M11.5 10L6.5 16L11.5 22"
+                  stroke="var(--text-on-primary)"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M20.5 10L25.5 16L20.5 22"
+                  stroke="var(--text-on-primary)"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <circle cx="16" cy="16" r="2.6" fill="var(--brand-dot)" />
+              </svg>
               <span>RadarDev</span>
             </Link>
             <div className="header-actions">
