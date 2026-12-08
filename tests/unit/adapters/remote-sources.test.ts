@@ -47,6 +47,76 @@ describe("Himalayas adapter", () => {
     const unknownCurrency = await himalayasAdapter.fetchBatch(input());
     expect(unknownCurrency.items[0]).toMatchObject({ salaryMin: null, salaryMax: null, currency: null, salaryPeriod: "unknown" });
   });
+
+  it("excludes non-tech jobs and false Developer parentCategories without incrementing rejectedCount", async () => {
+    const fixture = himalayasValid.jobs[0]!;
+    mockJson({
+      jobs: [
+        { ...fixture, guid: "https://himalayas.app/jobs/1", title: "VP Managed Care", description: "<p>Healthcare leadership.</p>", categories: ["Healthcare"], parentCategories: [] },
+        { ...fixture, guid: "https://himalayas.app/jobs/2", title: "PROFESSOR I A - LOGÍSTICA", description: "<p>Ensino presencial.</p>", categories: ["Education"], parentCategories: [] },
+        { ...fixture, guid: "https://himalayas.app/jobs/3", title: "Account Manager, Restaurant SaaS & AI", description: "<p>Drive SaaS sales and use SQL dashboards.</p>", categories: ["Sales"], parentCategories: [] },
+        { ...fixture, guid: "https://himalayas.app/jobs/4", title: "Military Operations Expert – UK", description: "<p>Defense advisory.</p>", categories: ["Operations"], parentCategories: [] },
+        { ...fixture, guid: "https://himalayas.app/jobs/5", title: "Intelligence & Surveillance Expert – EU", description: "<p>Evaluate defense AI outputs.</p>", categories: ["Operations"], parentCategories: ["Developer"] },
+      ],
+      nextCursor: "c2",
+    });
+
+    const result = await himalayasAdapter.fetchBatch(input());
+    expect(result).toMatchObject({
+      items: [],
+      rejectedCount: 0,
+      hasMore: true,
+      nextCursor: { cursor: "c2" },
+    });
+  });
+
+  it("keeps legitimate EN, PT, and ES tech roles even when parentCategories is empty", async () => {
+    const fixture = himalayasValid.jobs[0]!;
+    mockJson({
+      jobs: [
+        { ...fixture, guid: "https://himalayas.app/jobs/en", title: "Full-Stack Developer", description: "<p>Build web apps.</p>", parentCategories: [] },
+        { ...fixture, guid: "https://himalayas.app/jobs/pt", title: "Cientista de Dados PL/SR", description: "<p>Modelagem estatística.</p>", parentCategories: [] },
+        { ...fixture, guid: "https://himalayas.app/jobs/sre", title: "Senior SRE", description: "<p>Reliability and observability.</p>", parentCategories: [] },
+        { ...fixture, guid: "https://himalayas.app/jobs/es", title: "Desarrollador Backend", description: "<p>Servicios distribuidos.</p>", parentCategories: [] },
+      ],
+      nextCursor: null,
+    });
+
+    const result = await himalayasAdapter.fetchBatch(input());
+    expect(result.rejectedCount).toBe(0);
+    expect(result.items.map((item) => item.externalId)).toEqual([
+      "https://himalayas.app/jobs/en",
+      "https://himalayas.app/jobs/pt",
+      "https://himalayas.app/jobs/sre",
+      "https://himalayas.app/jobs/es",
+    ]);
+  });
+
+  it("accepts live Unix-second pubDate and numeric timezoneRestrictions safely while rejecting out-of-range values", async () => {
+    const fixture = himalayasValid.jobs[0]!;
+    mockJson({
+      jobs: [
+        { ...fixture, guid: "https://himalayas.app/jobs/live", title: "Senior Software Engineer", pubDate: 1796734807, timezoneRestrictions: [-10, -9, -8, -7, -6, -5, 14] },
+        { ...fixture, guid: "https://himalayas.app/jobs/bad-date", title: "Senior Software Engineer", pubDate: 1e20 },
+        { ...fixture, guid: "https://himalayas.app/jobs/bad-tz", title: "Senior Software Engineer", timezoneRestrictions: [99] },
+      ],
+      nextCursor: null,
+    });
+
+    const result = await himalayasAdapter.fetchBatch(input());
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0]).toMatchObject({
+      externalId: "https://himalayas.app/jobs/live",
+      extractionEvidence: {
+        updatedAt: "2026-12-08T13:00:07.000Z",
+        timezoneRestrictions: ["-10", "-9", "-8", "-7", "-6", "-5", "14"],
+      },
+    });
+    expect(result.rejectedCount).toBe(2);
+    expect(result.rejectionReasons).toEqual({
+      schema_record_invalid: 2,
+    });
+  });
 });
 
 describe("Jobicy adapter", () => {
