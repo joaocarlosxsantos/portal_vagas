@@ -72,3 +72,17 @@ export function getScope(key: string): { keyword: string; region: string } {
   if (!Object.hasOwn(SCOPES, key)) throw new SyncAdapterError({ category: "client_config", errorCode: "unknown_scope", message: "Escopo fora do catálogo confiável." });
   return SCOPES[key as keyof typeof SCOPES];
 }
+
+const FREEHIRE_SCOPES = Object.freeze({
+  default: Object.freeze({ query: "software engineer", maxItems: 1000 }),
+  "developers-anywhere": Object.freeze({ query: "software engineer", maxItems: 1000 }),
+  "freehire-backend": Object.freeze({ query: "backend", maxItems: 1000 }),
+  "freehire-software-engineer": Object.freeze({ query: "software engineer", maxItems: 1000 }),
+  "freehire-dotnet": Object.freeze({ query: ".NET", maxItems: 1000 }),
+  "freehire-typescript": Object.freeze({ query: "TypeScript", maxItems: 1000 }),
+});
+
+export function getFreehireScope(key: string): { query: string; maxItems: number } {
+  if (!Object.hasOwn(FREEHIRE_SCOPES, key)) throw new SyncAdapterError({ category: "client_config", errorCode: "unknown_scope", message: "Escopo fora do catálogo confiável." });
+  return FREEHIRE_SCOPES[key as keyof typeof FREEHIRE_SCOPES];
+}
