@@ -105,6 +105,56 @@ describe("ProgramaThor adapter", () => {
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 
+  it("extracts plain-text description from real ProgramaThor layout without article or main", async () => {
+    const detailWithoutArticleOrMain = `<!doctype html><html><body>
+      <div class="wrapper-header-job-show"><h1>Desenvolvedor(a) Mobile Flutter - Sênior</h1></div>
+      <div class="col-md-9">
+        <div class="wrapper-content-job-show">
+          <h2><a href="/companies/456-ubuntu-future-labs">Ubuntu Future Labs</a></h2>
+          <p>PJ</p><p>Home Office (Remoto)</p>
+          <div class="line-height-2-4">
+            <h3>Descrição da empresa</h3>
+            <p>Empresa de tecnologia &amp; inovação.</p>
+            <h3>Requisitos</h3>
+            <ul><li>Flutter</li><li>Dart</li></ul>
+          </div>
+        </div>
+      </div>
+    </body></html>`;
+    mockHtml(valid.listingHtml, detailWithoutArticleOrMain);
+    vi.useFakeTimers();
+    const pending = programathorAdapter.fetchBatch(input());
+    await vi.advanceTimersByTimeAsync(3000);
+    const result = await pending;
+
+    expect(result.rejectedCount).toBe(0);
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0]).toMatchObject({
+      title: "Desenvolvedor(a) Mobile Flutter - Sênior",
+      company: "Ubuntu Future Labs",
+      workMode: "remote",
+    });
+    expect(result.items[0]!.descriptionText).toContain("Empresa de tecnologia & inovação.");
+    expect(result.items[0]!.descriptionText).toContain("Flutter");
+    expect(result.items[0]!.descriptionText).not.toMatch(/<[a-z][\s\S]*>/i);
+  });
+
+  it("rejects a detail page when descriptionText is empty instead of emitting a silent empty job", async () => {
+    const detailWithEmptyDescription = `<!doctype html><html><body>
+      <div class="wrapper-header-job-show"><h1>Vaga Sem Descrição</h1></div>
+      <div class="wrapper-content-job-show"></div>
+    </body></html>`;
+    mockHtml(valid.listingHtml, detailWithEmptyDescription);
+    vi.useFakeTimers();
+    const pending = programathorAdapter.fetchBatch(input());
+    await vi.advanceTimersByTimeAsync(3000);
+    await expect(pending).resolves.toMatchObject({
+      items: [],
+      rejectedCount: 1,
+      rejectionReasons: { normalization_empty_description: 1 },
+    });
+  });
+
   it("blocks arbitrary detail paths, redirects, and credentials", async () => {
     const fetch = vi.fn().mockResolvedValue(new Response(null, { status: 302, headers: { location: "https://example.invalid/" } }));
     vi.stubGlobal("fetch", fetch);

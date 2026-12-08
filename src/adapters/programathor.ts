@@ -7,7 +7,7 @@ import { normalizeJob } from "./normalization";
 
 const BASE_URL = "https://programathor.com.br";
 const MAX_DETAILS_PER_BATCH = 1;
-const REQUEST_TIMEOUT_MS = 2000;
+const REQUEST_TIMEOUT_MS = 5000;
 const PAGE_LINK = /^\/jobs-city\/remoto\?page=(\d+)$/;
 const JOB_PATH = /^\/jobs\/(\d{1,12})-([a-z0-9]+(?:-[a-z0-9]+)*)\/?$/;
 
@@ -102,8 +102,11 @@ function publishedDateText(text: string): string | null {
 
 function detailDescription(root: ReturnType<typeof parse>): string {
   // Serialize the selected content once; rescanning every heading's suffix is quadratic.
-  const article = root.querySelector("article, main");
-  return article ? htmlToText(article.innerHTML).slice(0, 100_000) : "";
+  const container =
+    root.querySelector("article, main") ??
+    root.querySelector(".wrapper-content-job-show") ??
+    root.querySelector(".line-height-2-4");
+  return container ? htmlToText(container.innerHTML).slice(0, 100_000) : "";
 }
 
 function parseDetail(html: string, job: ListingJob): NormalizedJobDraft {
@@ -118,10 +121,12 @@ function parseDetail(html: string, job: ListingJob): NormalizedJobDraft {
   const metadataText = detailText.slice(0, descriptionStart);
   const publishedDate = publishedDateText(metadataText);
   const modeText = mapWorkMode(metadataText);
+  const descriptionText = detailDescription(root);
+  if (!descriptionText) throw adapterError("malformed", "empty_description");
   const mapped = normalizeJob("programathor", {
     externalId: job.id, title: title.slice(0, 300), company,
     sourceJobUrl: job.sourceJobUrl, applicationUrl: job.sourceJobUrl,
-    descriptionText: detailDescription(root),
+    descriptionText,
     workMode: modeText === "unknown" ? job.workMode : modeText,
     stackTags: job.stackTags,
     evidence: { sourcePage: "public_job_detail", publishedDateText: publishedDate },
