@@ -204,7 +204,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 38px;
+  min-height: 44px;
   padding: 6px 12px;
   border-radius: calc(var(--radius-md) - 2px);
   color: var(--text-secondary);

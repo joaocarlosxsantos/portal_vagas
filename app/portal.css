@@ -386,6 +386,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  min-width: 44px;
   min-height: 44px;
   padding: 8px 14px;
   border: 1px solid var(--border-subtle);
@@ -976,6 +977,8 @@ button.job-card-title-btn:hover {
 .job-attribution-link {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  min-width: 44px;
   min-height: 44px;
   padding: 6px 4px;
   color: var(--primary);
