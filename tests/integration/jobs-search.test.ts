@@ -521,20 +521,78 @@ describe("QA06: busca full-text, filtros, paginação por cursor e freshness", (
         expect.objectContaining({ value: "postgresql", count: 1 }),
       ])
     );
-    expect(userAPayload.stackFacets.some((facet) => facet.value === "full-time")).toBe(false);
+    expect(userAPayload.stackFacets?.some((facet) => facet.value === "full-time")).toBe(false);
 
     const userBPage = await search(userB.cookieHeader);
     const userBPayload = (await userBPage.json()) as JobSearchResponseDto;
     expect(userBPayload.items).toHaveLength(1);
     expect(userBPayload.hasMore).toBe(true);
-    expect(userBPayload.stackFacets.find((facet) => facet.value === "react")?.count).toBe(2);
+    expect(userBPayload.stackFacets?.find((facet) => facet.value === "react")?.count).toBe(2);
 
     expect((await updateStatus(userA, appliedJob, "none")).status).toBe(200);
     const restoredPage = await search(userA.cookieHeader);
     const restoredPayload = (await restoredPage.json()) as JobSearchResponseDto;
     expect(restoredPayload.items.map((job) => job.id)).toContain(appliedJob);
     expect(restoredPayload.hasMore).toBe(true);
-    expect(restoredPayload.stackFacets.find((facet) => facet.value === "react")?.count).toBe(2);
+    expect(restoredPayload.stackFacets?.find((facet) => facet.value === "react")?.count).toBe(2);
+  });
+
+  it("omite stackFacets na paginação com cursor e mantém filtro de stack com variantes legadas", async () => {
+    const user = await createAuthenticatedUser("stack-cursor");
+    const sourceKey = `stack_cur_${randomUUID().slice(0, 6)}`;
+    const sourceId = await insertTestSource({
+      key: sourceKey,
+      scopeKey: randomUUID(),
+    });
+    const newerJob = await insertTestJob({
+      sourceId,
+      slug: "react-cursor-1",
+      title: "ReactJS Senior",
+      descriptionText: "ReactJS role",
+      stackTags: ["ReactJS"],
+      publishedAt: new Date(Date.now() - 30_000),
+    });
+    const olderJob = await insertTestJob({
+      sourceId,
+      slug: "react-cursor-2",
+      title: "React Pleno",
+      descriptionText: "React role",
+      stackTags: ["react"],
+      publishedAt: new Date(Date.now() - 60_000),
+    });
+
+    const page1Res = await withAuthRoute(() =>
+      handleSearchJobsRequest(
+        new Request(
+          `http://localhost:3000/api/v1/jobs?source=${sourceKey}&stack=react&limit=1`,
+          { headers: { cookie: user.cookieHeader } }
+        ),
+        { pool: appPool, env: testEnv }
+      )
+    );
+    expect(page1Res.status).toBe(200);
+    const page1 = (await page1Res.json()) as JobSearchResponseDto;
+    expect(page1.items.map((job) => job.id)).toEqual([newerJob]);
+    expect(page1.hasMore).toBe(true);
+    expect(page1.nextCursor).toBeTruthy();
+    expect(page1.stackFacets).toEqual([
+      { value: "react", label: "React", count: 2 },
+    ]);
+
+    const page2Res = await withAuthRoute(() =>
+      handleSearchJobsRequest(
+        new Request(
+          `http://localhost:3000/api/v1/jobs?source=${sourceKey}&stack=react&limit=1&cursor=${encodeURIComponent(page1.nextCursor!)}`,
+          { headers: { cookie: user.cookieHeader } }
+        ),
+        { pool: appPool, env: testEnv }
+      )
+    );
+    expect(page2Res.status).toBe(200);
+    const page2 = (await page2Res.json()) as JobSearchResponseDto;
+    expect(page2.items.map((job) => job.id)).toEqual([olderJob]);
+    expect(page2.hasMore).toBe(false);
+    expect(page2.stackFacets).toBeUndefined();
   });
 
   it("executa busca PT/EN, distingue C# de .NET, respeita AND/OR, unknown, salário e zero HTTP externo", async () => {

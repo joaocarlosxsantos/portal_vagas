@@ -107,13 +107,15 @@ export async function handleSearchJobsRequest(
         cursorLast: decodedCursor ? decodedCursor.last : null,
         eligibleSourceIds,
       });
-      const stackFacets = buildStackFacetsFromCounts(
-        await listEligibleStackFacets(tx, {
-          asOfExact,
-          eligibleSourceIds,
-          userId: context.userId,
-        })
-      );
+      const stackFacets = decodedCursor
+        ? undefined
+        : buildStackFacetsFromCounts(
+            await listEligibleStackFacets(tx, {
+              asOfExact,
+              eligibleSourceIds,
+              userId: context.userId,
+            })
+          );
 
       const nextCursor =
         searchResult.hasMore && searchResult.lastCursorTuple
@@ -132,7 +134,7 @@ export async function handleSearchJobsRequest(
 
       return {
         items: searchResult.items,
-        stackFacets,
+        ...(stackFacets !== undefined ? { stackFacets } : {}),
         nextCursor,
         hasMore: searchResult.hasMore,
         asOf: asOfExact,

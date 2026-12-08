@@ -73,6 +73,17 @@ type ActiveChipDescriptor =
   | { id: string; label: string; kind: "source"; value: string }
   | { id: string; label: string; kind: "postedRange" };
 
+export function resolveNextStackFacets(
+  prevFacets: StackFacet[],
+  mode: "replace" | "append",
+  incomingFacets: StackFacet[] | undefined
+): StackFacet[] {
+  if (mode === "append") {
+    return prevFacets;
+  }
+  return incomingFacets ?? [];
+}
+
 interface JobsExplorerProps {
   userName: string;
   userEmail: string;
@@ -195,7 +206,9 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
       setErrorState(null);
       setAsOf(result.data.asOf);
       setSourceFreshness(result.data.sourceFreshness);
-      setStackFacets(result.data.stackFacets ?? []);
+      setStackFacets((prev) =>
+        resolveNextStackFacets(prev, mode, result.data.stackFacets)
+      );
       setNextCursor(result.data.nextCursor);
       setHasMore(result.data.hasMore);
       setItems((prev) =>

@@ -191,6 +191,32 @@ interface JobsFiltersPanelProps {
   announceStatus?: boolean;
 }
 
+export const INITIAL_STACK_FACETS_LIMIT = 12;
+
+export function selectVisibleStackFacets(
+  stackFacets: readonly StackFacet[],
+  selectedStacks: readonly string[],
+  searchQuery: string,
+  showAll: boolean,
+  limit = INITIAL_STACK_FACETS_LIMIT
+): StackFacet[] {
+  const normalizedQuery = searchQuery.trim().toLocaleLowerCase("pt-BR");
+  if (normalizedQuery.length > 0) {
+    return stackFacets.filter((facet) =>
+      facet.label.toLocaleLowerCase("pt-BR").includes(normalizedQuery)
+    );
+  }
+
+  if (showAll || stackFacets.length <= limit) {
+    return [...stackFacets];
+  }
+
+  const selectedSet = new Set(selectedStacks);
+  return stackFacets.filter(
+    (facet, index) => index < limit || selectedSet.has(facet.value)
+  );
+}
+
 function toggleArrayItem<T extends string>(list: T[], value: T): T[] {
   return list.includes(value)
     ? list.filter((item) => item !== value)
@@ -213,10 +239,17 @@ export function JobsFiltersPanel({
   announceStatus = false,
 }: JobsFiltersPanelProps) {
   const [stackSearch, setStackSearch] = useState("");
+  const [showAllStacks, setShowAllStacks] = useState(false);
   const showCompletedStatus =
     !isSearching && !errorMessage && completedSearchCount > 0;
-  const visibleStackFacets = stackFacets.filter((facet) =>
-    facet.label.toLocaleLowerCase("pt-BR").includes(stackSearch.trim().toLocaleLowerCase("pt-BR"))
+  const hasStackSearch = stackSearch.trim().length > 0;
+  const canToggleStackLimit =
+    !hasStackSearch && stackFacets.length > INITIAL_STACK_FACETS_LIMIT;
+  const visibleStackFacets = selectVisibleStackFacets(
+    stackFacets,
+    filters.stack,
+    stackSearch,
+    showAllStacks
   );
 
   return (
@@ -263,7 +296,7 @@ export function JobsFiltersPanel({
 
       <div className="filter-group">
         <h3 className="filter-group-title">Stack / Tecnologias</h3>
-        {stackFacets.length > 12 ? (
+        {stackFacets.length > INITIAL_STACK_FACETS_LIMIT ? (
           <input
             className="portal-input stack-filter-search"
             type="search"
@@ -290,8 +323,21 @@ export function JobsFiltersPanel({
             </label>
           ))}
           {stackFacets.length === 0 ? <p className="filter-panel-hint">Nenhuma tecnologia nas vagas disponíveis.</p> : null}
-          {stackFacets.length > 12 && visibleStackFacets.length === 0 ? <p className="filter-panel-hint">Nenhuma tecnologia encontrada.</p> : null}
+          {stackFacets.length > 0 && hasStackSearch && visibleStackFacets.length === 0 ? <p className="filter-panel-hint">Nenhuma tecnologia encontrada.</p> : null}
         </div>
+        {canToggleStackLimit ? (
+          <button
+            type="button"
+            className="portal-btn portal-btn--secondary"
+            data-testid={`${idPrefix}-stack-toggle`}
+            aria-expanded={showAllStacks}
+            onClick={() => setShowAllStacks((prev) => !prev)}
+          >
+            {showAllStacks
+              ? "Mostrar menos"
+              : `Mostrar todas (${stackFacets.length})`}
+          </button>
+        ) : null}
       </div>
 
       <div className="filter-group">
