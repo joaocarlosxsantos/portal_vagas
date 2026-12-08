@@ -42,12 +42,24 @@ export const githubIssuesEnvelope = z.array(z.unknown()).max(30);
 
 export const remoteOkEnvelope = z.array(z.unknown()).max(5000);
 
+const MAX_UNIX_SECONDS = 253_402_300_799; // 9999-12-31T23:59:59Z
+const himalayasDate = z.union([
+  z.string().max(64),
+  z.number().finite().min(0).max(MAX_UNIX_SECONDS).transform((seconds) => new Date(seconds * 1000).toISOString()),
+]).nullish();
+const himalayasTimezoneRestriction = z.union([
+  z.string().trim().min(1).max(80),
+  z.number().finite().min(-24).max(24).transform(String),
+]);
+const himalayasCategoryList = z.array(z.string().trim().min(1).max(120)).max(100).nullish();
+
 const salaryAmount = z.union([z.number().finite(), z.string().regex(/^\d{1,12}(?:\.\d{1,4})?$/)]).transform(String).nullish();
 export const himalayasRecord = z.object({
   guid: link, title: text, companyName: text.nullish(), description: description,
-  pubDate: date, expiryDate: date, applicationLink: link,
+  pubDate: himalayasDate, expiryDate: himalayasDate, applicationLink: link,
+  categories: himalayasCategoryList, parentCategories: himalayasCategoryList,
   locationRestrictions: z.array(z.string().trim().min(1).max(80)).max(100).nullish(),
-  timezoneRestrictions: z.array(z.string().trim().min(1).max(80)).max(100).nullish(),
+  timezoneRestrictions: z.array(himalayasTimezoneRestriction).max(100).nullish(),
   minSalary: salaryAmount, maxSalary: salaryAmount, currency: z.string().trim().max(20).nullish(),
   salaryPeriod: z.string().trim().max(20).nullish(),
 });
