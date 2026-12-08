@@ -3,6 +3,7 @@ import { TIER1_JOB_SOURCE_KEYS } from "@/db/contracts";
 import { formatJobSourceLabel } from "@/db/repositories/sources";
 import { ValidationError } from "@/lib/errors";
 import {
+  expandCanonicalTagToDbVariants,
   normalizeStackTag,
   parseDemoJobsQuery,
   parseJobsSearchQuery,
@@ -20,6 +21,13 @@ describe("jobs query schemas and alias parsing", () => {
     expect(normalizeStackTag("Node.js")).toBe("nodejs");
     expect(normalizeStackTag("Next.js")).toBe("nextjs");
     expect(normalizeStackTag("PostgreSQL")).toBe("postgresql");
+    expect(expandCanonicalTagToDbVariants("aspnet")).toContain("ASP.NET");
+    expect(expandCanonicalTagToDbVariants("aspnetcore")).toContain("ASP.NET Core");
+    expect(expandCanonicalTagToDbVariants("typescript")).toContain("ts");
+    expect(expandCanonicalTagToDbVariants("javascript")).toContain("js");
+    expect(expandCanonicalTagToDbVariants("go")).toContain("Go Lang");
+    expect(expandCanonicalTagToDbVariants("spring")).toContain("springboot");
+    expect(expandCanonicalTagToDbVariants("dotnet")).toContain("dot-net");
   });
 
   it("extrai C# e .NET sem degradar para 'c'/'net' e rejeita operadores ambíguos", () => {
@@ -80,6 +88,52 @@ describe("jobs query schemas and alias parsing", () => {
     expect(parsed.workModes).toEqual(["hybrid", "remote"]);
     expect(parsed.sort).toBe("relevance");
     expect(parsed.effectiveSort).toBe("newest");
+  });
+
+  it("aceita variantes de alias de stack em ?stack= (asp.net, objective-c, go lang, legados) e preserva ambiguidades C/C++ e Go to", () => {
+    expect(normalizeStackTag("asp.net")).toBe("aspnet");
+    expect(normalizeStackTag("ASP.NET Core")).toBe("aspnetcore");
+    expect(normalizeStackTag("aspnet core")).toBe("aspnetcore");
+    expect(normalizeStackTag("objective-c")).toBe("objectivec");
+    expect(normalizeStackTag("Go Lang")).toBe("go");
+    expect(normalizeStackTag("C++")).toBe("c++");
+    expect(() => normalizeStackTag("Go to")).toThrow(ValidationError);
+
+    const parsedNewAliases = parseJobsSearchQuery(
+      new URLSearchParams(
+        "stack=asp.net&stack=ASP.NET%20Core&stack=aspnet%20core&stack=objective-c&stack=go%20lang&stack=go"
+      )
+    );
+    expect(parsedNewAliases.stack).toEqual([
+      "aspnet",
+      "aspnetcore",
+      "go",
+      "objectivec",
+    ]);
+
+    const parsedLegacyAndCpp = parseJobsSearchQuery(
+      new URLSearchParams(
+        "stack=C%2B%2B&stack=c&stack=k8s&stack=ts&stack=js&stack=sql%20server&stack=springboot"
+      )
+    );
+    expect(parsedLegacyAndCpp.stack).toEqual([
+      "c",
+      "c++",
+      "javascript",
+      "kubernetes",
+      "spring",
+      "sqlserver",
+      "typescript",
+    ]);
+
+    expect(() =>
+      parseJobsSearchQuery(new URLSearchParams("stack=Go%20to"))
+    ).toThrow(ValidationError);
+
+    const parsedDemo = parseDemoJobsQuery(
+      new URLSearchParams("stack=asp.net&stack=objective-c&stack=go%20lang")
+    );
+    expect(parsedDemo.stack).toEqual(["aspnet", "go", "objectivec"]);
   });
 
   it("exige currency e salary_period para filtro numérico ou sort=salary_desc", () => {

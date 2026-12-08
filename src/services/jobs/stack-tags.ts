@@ -1,4 +1,4 @@
-import { normalizeStackTag } from "@/services/jobs/schemas";
+import { normalizeStackTag, STACK_ALIAS_MAP } from "@/services/jobs/schemas";
 
 export const TECHNOLOGY_TAG_VALUES = `angular ansible apache apachekafka aspnet aspnetcore aws azure bash c csharp css cypress dart datadog db2 deno django dotnet dynamodb elasticsearch elixir erlang express fastapi flask flutter gcp git github gitlab go golang grafana graphql groovy grpc hadoop haskell html java javascript jenkins jest kafka kotlin kubernetes laravel linux lua mongodb mysql nestjs nextjs nginx nodejs nuget objectivec ocaml oracle pandas php playwright postgresql powershell prisma python pytorch rabbitmq rails react redis ruby rust scala scikit-learn spring sqlite sql sqlserver swift terraform typescript vue`.split(" ");
 
@@ -24,6 +24,7 @@ const DISPLAY_LABELS: Record<string, string> = {
   javascript: "JavaScript",
   kubernetes: "Kubernetes",
   mysql: "MySQL",
+  nextjs: "Next.js",
   nodejs: "Node.js",
   objectivec: "Objective-C",
   php: "PHP",
@@ -41,21 +42,7 @@ const DISPLAY_LABELS: Record<string, string> = {
   vue: "Vue",
 };
 
-export const TECHNOLOGY_ALIASES: Readonly<Record<string, string>> = {
-  "asp.net": "aspnet",
-  "asp.net core": "aspnetcore",
-  "aspnet core": "aspnetcore",
-  "c-sharp": "csharp",
-  "go lang": "go",
-  "node.js": "nodejs",
-  "next.js": "nextjs",
-  "objective-c": "objectivec",
-  "postgres": "postgresql",
-  "react.js": "react",
-  "reactjs": "react",
-  "spring boot": "spring",
-  "sql server": "sqlserver",
-};
+export const TECHNOLOGY_ALIASES: Readonly<Record<string, string>> = STACK_ALIAS_MAP;
 
 const STACK_MENTION_PATTERNS: ReadonlyArray<[string, RegExp]> = [
   ["csharp", /(?:^|[^a-z0-9])c\s*#(?:$|[^a-z0-9])/i],
@@ -101,6 +88,33 @@ export function canonicalizeTechnologyTag(raw: string): string | null {
     return null;
   }
   return TECHNOLOGY_TAGS.has(canonical) ? canonical : null;
+}
+
+/**
+ * Canonicaliza tags históricas de stack preservando tags desconhecidas ou não tecnológicas
+ * e deduplicando colisões após canonicalização, sem apagar informação.
+ */
+export function normalizeHistoricalStackTags(
+  tags: readonly string[] | null | undefined
+): string[] {
+  if (!Array.isArray(tags) || tags.length === 0) {
+    return [];
+  }
+
+  const result: string[] = [];
+  const seen = new Set<string>();
+  for (const raw of tags) {
+    if (typeof raw !== "string") continue;
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+
+    const resolved = canonicalizeTechnologyTag(trimmed) ?? trimmed;
+    if (!seen.has(resolved)) {
+      seen.add(resolved);
+      result.push(resolved);
+    }
+  }
+  return result;
 }
 
 export function technologyTagLabel(value: string): string {

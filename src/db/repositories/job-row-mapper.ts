@@ -16,6 +16,7 @@ import type {
   UserJobActionStateDto,
 } from "@/services/jobs/dto";
 import { buildValidatedExternalLink } from "@/services/jobs/external-links";
+import { normalizeHistoricalStackTags } from "@/services/jobs/stack-tags";
 
 export interface JobCatalogDbRow extends Record<string, unknown> {
   id: string;
@@ -182,7 +183,7 @@ export function mapJobRowToSummaryDto(
     id: row.id,
     title: row.title,
     company: row.company,
-    stackTags: Array.isArray(row.stack_tags) ? row.stack_tags : [],
+    stackTags: normalizeHistoricalStackTags(row.stack_tags),
     contractType: row.contract_type,
     workMode: row.work_mode,
     seniority: row.seniority,

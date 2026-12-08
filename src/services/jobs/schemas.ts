@@ -23,7 +23,10 @@ export type JobSortOption = (typeof JOB_SORT_OPTIONS)[number];
 export const JOB_ACTIONS_KINDS = ["all", "saved", "opened"] as const;
 export type JobActionsKind = (typeof JOB_ACTIONS_KINDS)[number];
 
-const STACK_ALIAS_MAP: Record<string, string> = {
+export const STACK_ALIAS_MAP: Readonly<Record<string, string>> = {
+  "asp.net": "aspnet",
+  "asp.net core": "aspnetcore",
+  "aspnet core": "aspnetcore",
   "c#": "csharp",
   csharp: "csharp",
   "c-sharp": "csharp",
@@ -36,6 +39,7 @@ const STACK_ALIAS_MAP: Record<string, string> = {
   "next.js": "nextjs",
   nextjs: "nextjs",
   next: "nextjs",
+  "objective-c": "objectivec",
   reactjs: "react",
   "react.js": "react",
   react: "react",
@@ -48,6 +52,7 @@ const STACK_ALIAS_MAP: Record<string, string> = {
   sqlserver: "sqlserver",
   "sql-server": "sqlserver",
   "sql server": "sqlserver",
+  "go lang": "go",
   golang: "go",
   go: "go",
   k8s: "kubernetes",
@@ -58,20 +63,23 @@ const STACK_ALIAS_MAP: Record<string, string> = {
 };
 
 const CANONICAL_TAG_VARIANTS: Record<string, readonly string[]> = {
+  aspnet: ["aspnet", "ASP.NET", "asp.net"],
+  aspnetcore: ["aspnetcore", "ASP.NET Core", "asp.net core", "aspnet core"],
   csharp: ["csharp", "C#", "c#", "CSharp", "c-sharp"],
-  dotnet: ["dotnet", ".NET", ".net"],
+  dotnet: ["dotnet", ".NET", ".net", "dot-net"],
   nodejs: ["nodejs", "Node.js", "node.js", "node"],
   nextjs: ["nextjs", "Next.js", "next.js", "next"],
+  objectivec: ["objectivec", "Objective-C", "objective-c"],
   react: ["react", "React", "React.js", "ReactJS", "reactjs"],
-  typescript: ["typescript", "TypeScript"],
-  javascript: ["javascript", "JavaScript"],
-  postgresql: ["postgresql", "PostgreSQL", "postgres"],
-  sqlserver: ["sqlserver", "SQL Server", "sql-server"],
-  go: ["go", "Go", "golang"],
+  typescript: ["typescript", "TypeScript", "ts", "TS"],
+  javascript: ["javascript", "JavaScript", "js", "JS"],
+  postgresql: ["postgresql", "PostgreSQL", "postgres", "Postgres"],
+  sqlserver: ["sqlserver", "SQL Server", "sql-server", "sql server"],
+  go: ["go", "Go", "golang", "Golang", "go lang", "Go Lang"],
   kubernetes: ["kubernetes", "Kubernetes", "k8s"],
   python: ["python", "Python"],
   java: ["java", "Java"],
-  spring: ["spring", "Spring", "Spring Boot"],
+  spring: ["spring", "Spring", "Spring Boot", "spring boot", "springboot"],
   docker: ["docker", "Docker"],
   redis: ["redis", "Redis"],
   aws: ["aws", "AWS"],

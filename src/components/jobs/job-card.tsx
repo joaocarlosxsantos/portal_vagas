@@ -8,6 +8,7 @@ import type {
   WorkMode,
 } from "@/db/contracts";
 import type { JobAttributionDto, JobSalaryDto } from "@/services/jobs/dto";
+import { technologyTagLabel } from "@/services/jobs/stack-tags";
 import {
   formatContractLabel,
   formatFullDateTimePtBr,
@@ -135,7 +136,7 @@ export function JobCard({
                     : "stack-tag"
                 }
               >
-                {tag}
+                {technologyTagLabel(tag)}
               </span>
             ))}
             {!tagsExpanded && hiddenCount > 0 ? (
