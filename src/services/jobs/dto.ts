@@ -88,7 +88,7 @@ export interface SourceFreshnessDto {
 
 export interface JobSearchResponseDto {
   items: JobSummaryDto[];
-  stackFacets: StackFacet[];
+  stackFacets?: StackFacet[];
   nextCursor: string | null;
   hasMore: boolean;
   asOf: string;
