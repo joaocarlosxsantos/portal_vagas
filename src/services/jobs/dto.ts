@@ -61,6 +61,7 @@ export interface JobSummaryDto {
   isActive: boolean;
   source: JobSourceSummaryDto;
   externalHost: string | null;
+  externalUrl: string | null;
   attribution: JobAttributionDto[];
   myAction: JobSummaryMyActionDto | null;
 }
@@ -121,7 +122,7 @@ export interface StatusMutationResponseDto {
   action: UserJobActionStateDto;
 }
 
-export interface DemoJobItemDto extends Omit<JobSummaryDto, "source" | "myAction"> {
+export interface DemoJobItemDto extends Omit<JobSummaryDto, "source" | "myAction" | "externalUrl"> {
   demo: true;
   source: {
     id: string;

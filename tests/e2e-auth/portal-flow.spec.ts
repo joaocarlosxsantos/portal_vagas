@@ -236,12 +236,17 @@ test("fluxo E2E autenticado completo: login -> /vagas (busca C#, detalhes dialog
   const applyPromise = page.waitForResponse(
     (res) => res.url().includes("/apply-click") && res.status() === 200
   );
+  const applyLink = firstCard.getByRole("link", { name: "Candidatar-se" });
+  await expect(applyLink).toHaveAttribute("rel", /noopener/);
+  await expect(applyLink).toHaveAttribute("rel", /noreferrer/);
+  await expect(applyLink).toHaveAttribute("referrerpolicy", "no-referrer");
   const popupPromise = page.waitForEvent("popup");
-  await firstCard.getByRole("button", { name: "Candidatar-se" }).click();
+  await applyLink.click();
   await applyPromise;
   const applyPopup = await popupPromise;
   await expect.poll(() => new URL(applyPopup.url()).protocol).toBe("https:");
   expect(await applyPopup.evaluate(() => window.opener === null)).toBe(true);
+  await expect(page.getByText(/navegador bloqueou o popup/i)).toHaveCount(0);
   await expect(firstCard).toContainText("Link aberto");
 
   const detailPromise = page.waitForResponse(
@@ -253,7 +258,7 @@ test("fluxo E2E autenticado completo: login -> /vagas (busca C#, detalhes dialog
     (res) => res.url().includes("/apply-click") && res.status() === 200
   );
   const detailPopupPromise = page.waitForEvent("popup");
-  await page.getByRole("dialog").getByRole("button", { name: "Candidatar-se" }).click();
+  await page.getByRole("dialog").getByRole("link", { name: "Candidatar-se" }).click();
   const detailPopup = await detailPopupPromise;
   await detailApplyResponse;
   await expect.poll(() => new URL(detailPopup.url()).protocol).toBe("https:");
@@ -274,7 +279,7 @@ test("fluxo E2E autenticado completo: login -> /vagas (busca C#, detalhes dialog
     (res) => res.url().includes("/apply-click") && res.status() === 200
   );
   const historyPopupPromise = page.waitForEvent("popup");
-  await appCard.getByRole("button", { name: "Abrir vaga" }).click();
+  await appCard.getByRole("link", { name: "Abrir vaga" }).click();
   const historyPopup = await historyPopupPromise;
   await historyApplyResponse;
   await expect.poll(() => new URL(historyPopup.url()).protocol).toBe("https:");
@@ -343,7 +348,7 @@ test("fluxo E2E autenticado completo: login -> /vagas (busca C#, detalhes dialog
     (res) => res.url().includes("/apply-click") && res.status() === 200
   );
   const mobilePopupPromise = page.waitForEvent("popup");
-  await page.getByRole("button", { name: "Candidatar-se" }).click();
+  await page.getByRole("link", { name: "Candidatar-se" }).click();
   const mobilePopup = await mobilePopupPromise;
   await mobileApplyResponse;
   await expect.poll(() => new URL(mobilePopup.url()).protocol).toBe("https:");
@@ -370,6 +375,105 @@ test("fluxo E2E autenticado completo: login -> /vagas (busca C#, detalhes dialog
   expect(overflowVagas).toBe(false);
 
   expect(consoleErrors).toEqual([]);
+  expect(pageErrors).toEqual([]);
+});
+
+test("navegação externa com popup bloqueado (window.open = null) e falha de tracking assíncrono em /apply-click", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const consoleErrors: string[] = [];
+  const pageErrors: string[] = [];
+  page.on("console", (msg) => {
+    if (msg.type() === "error") {
+      consoleErrors.push(msg.text());
+    }
+  });
+  page.on("pageerror", (error) => {
+    pageErrors.push(error.message);
+  });
+
+  await page.addInitScript(() => {
+    window.open = () => null;
+  });
+  await page.context().route(/^https:/, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "text/html",
+      body: "<!doctype html><title>vaga de teste</title>",
+    })
+  );
+
+  const email = `e2e-popup-blocked-${randomUUID()}@radardev.test`;
+  createdEmails.push(email);
+  const password = "Senha!Forte#PortalUI2026";
+
+  await page.goto("/cadastro");
+  await page.getByLabel(/Nome completo/).fill("Dev Popup Bloqueado");
+  await page.getByLabel(/E-mail/).fill(email);
+  await page.getByLabel(/^Senha/).fill(password);
+
+  const regPromise = page.waitForResponse(
+    (res) => res.url().includes("/api/v1/auth/register") && res.status() === 202
+  );
+  await page.getByRole("button", { name: "Criar conta" }).click();
+  await regPromise;
+
+  await page.goto("/entrar");
+  await page.getByLabel(/E-mail/).fill(email);
+  await page.getByLabel(/^Senha/).fill(password);
+  const loginPromise = page.waitForResponse(
+    (res) => res.url().includes("/api/v1/auth/login") && res.status() === 200
+  );
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await loginPromise;
+
+  await expect(page).toHaveURL("/vagas", { timeout: 10_000 });
+  const cards = page.getByTestId("job-card");
+  await expect(cards.first()).toBeVisible({ timeout: 10_000 });
+
+  // 1. Popup bloqueado (window.open = null): link nativo abre na 1ª tentativa e registra tracking
+  const firstCard = cards.nth(0);
+  const applyPromise = page.waitForResponse(
+    (res) => res.url().includes("/apply-click") && res.status() === 200
+  );
+  const popupPromise = page.waitForEvent("popup");
+  await firstCard.getByRole("link", { name: "Candidatar-se" }).click();
+  await applyPromise;
+  const firstPopup = await popupPromise;
+  await expect.poll(() => new URL(firstPopup.url()).protocol).toBe("https:");
+  expect(await firstPopup.evaluate(() => window.opener === null)).toBe(true);
+  await expect(page.getByText(/navegador bloqueou o popup/i)).toHaveCount(0);
+  await expect(firstCard).toContainText("Link aberto");
+
+  // 2. Falha no tracking assíncrono (503): navegação externa ainda acontece, mas status não muda para Link aberto
+  const secondCard = cards.nth(1);
+  await expect(secondCard).toBeVisible();
+  await page.route("**/api/v1/me/jobs/*/apply-click", (route) =>
+    route.fulfill({
+      status: 503,
+      contentType: "application/json",
+      body: JSON.stringify({
+        error: { code: "db_down", message: "Tracking indisponível no momento." },
+      }),
+    })
+  );
+
+  const failedApplyPromise = page.waitForResponse(
+    (res) => res.url().includes("/apply-click") && res.status() === 503
+  );
+  const failedTrackingPopupPromise = page.waitForEvent("popup");
+  await secondCard.getByRole("link", { name: "Candidatar-se" }).click();
+  await failedApplyPromise;
+  await expect(page.getByText("Serviço temporariamente indisponível.")).toBeVisible();
+  const secondPopup = await failedTrackingPopupPromise;
+  await expect.poll(() => new URL(secondPopup.url()).protocol).toBe("https:");
+  expect(await secondPopup.evaluate(() => window.opener === null)).toBe(true);
+  await expect(secondCard).not.toContainText("Link aberto");
+
+  expect(
+    consoleErrors.filter((err) => !err.includes("503 (Service Unavailable)"))
+  ).toEqual([]);
   expect(pageErrors).toEqual([]);
 });
 
@@ -1179,3 +1283,4 @@ test("mobile 390x844 e 360x640: drawer exibe status da busca, Ver resultados fec
   expect(consoleErrors).toEqual([]);
   expect(pageErrors).toEqual([]);
 });
+

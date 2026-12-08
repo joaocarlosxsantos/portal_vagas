@@ -24,10 +24,6 @@ import type {
 import type { StackFacet } from "@/services/jobs/stack-tags";
 import { jobsApiClient } from "@/lib/client/jobs-api";
 import {
-  navigateReservedExternalTab,
-  reserveExternalTab,
-} from "@/lib/client/external-navigation";
-import {
   formatContractLabel,
   formatFreshnessStateLabel,
   formatSeniorityLabel,
@@ -118,10 +114,6 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [savingMap, setSavingMap] = useState<Record<string, boolean>>({});
   const [applyingMap, setApplyingMap] = useState<Record<string, boolean>>({});
-  const [openedUrls, setOpenedUrls] = useState<Record<string, string>>({});
-  const [popupBlockedMap, setPopupBlockedMap] = useState<
-    Record<string, boolean>
-  >({});
 
   const [detailJobId, setDetailJobId] = useState<string | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -502,42 +494,32 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
 
   async function handleApplyClick(jobId: string) {
     if (applyingMap[jobId]) return;
-    const reservedTab = reserveExternalTab();
     setApplyingMap((prev) => ({ ...prev, [jobId]: true }));
 
-    const result = await jobsApiClient.recordApplyClick(jobId);
-    setApplyingMap((prev) => ({ ...prev, [jobId]: false }));
+    try {
+      const result = await jobsApiClient.recordApplyClick(jobId);
 
-    if (!result.ok) {
-      reservedTab?.close();
-      if (result.status === 401) {
-        setErrorState({ status: 401, message: result.message });
+      if (!result.ok) {
+        if (result.status === 401) {
+          setErrorState({ status: 401, message: result.message });
+        }
+        showToast(result.message);
+        return;
       }
-      showToast(result.message);
-      return;
-    }
 
-    updateItemMyAction(jobId, result.data.action);
+      updateItemMyAction(jobId, result.data.action);
 
-    const safeUrl = sanitizeClientExternalHttpsUrl(result.data.externalUrl);
-    if (!safeUrl) {
-      reservedTab?.close();
-      showToast("URL externa da vaga inválida ou bloqueada por segurança.");
-      return;
-    }
+      const safeUrl = sanitizeClientExternalHttpsUrl(result.data.externalUrl);
+      if (!safeUrl) {
+        showToast("URL externa da vaga inválida ou bloqueada por segurança.");
+        return;
+      }
 
-    setOpenedUrls((prev) => ({ ...prev, [jobId]: safeUrl }));
-    navigateReservedExternalTab(reservedTab, safeUrl);
-    if (!reservedTab) {
-      setPopupBlockedMap((prev) => ({ ...prev, [jobId]: true }));
-      showToast(
-        "Link registrado no seu histórico. O navegador bloqueou o popup — use 'Abrir vaga'."
-      );
-    } else {
-      setPopupBlockedMap((prev) => ({ ...prev, [jobId]: false }));
       showToast(
         "Link oficial aberto e registrado no seu histórico. Ao concluir, marque como candidatada."
       );
+    } finally {
+      setApplyingMap((prev) => ({ ...prev, [jobId]: false }));
     }
   }
 
@@ -919,9 +901,9 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
                   const isSaved = Boolean(job.myAction?.savedAt);
                   const status = job.myAction?.status ?? "none";
                   const isSaving = Boolean(savingMap[job.id]);
-                  const isApplying = Boolean(applyingMap[job.id]);
-                  const safeOpenedUrl = openedUrls[job.id];
-                  const wasPopupBlocked = Boolean(popupBlockedMap[job.id]);
+                  const safeApplyUrl = sanitizeClientExternalHttpsUrl(
+                    job.externalUrl
+                  );
 
                   return (
                     <JobCard
@@ -983,25 +965,48 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
                           </button>
 
                           {job.isActive ? (
-                            <button
-                              type="button"
-                              className="portal-btn portal-btn--accent"
-                              disabled={isApplying}
-                              onClick={() => void handleApplyClick(job.id)}
-                            >
-                              <span>
-                                {isApplying
-                                  ? "Abrindo..."
-                                  : status === "opened"
+                            safeApplyUrl ? (
+                              <a
+                                href={safeApplyUrl}
+                                target="_blank"
+                                rel={sanitizeLinkRel()}
+                                referrerPolicy="no-referrer"
+                                className="portal-btn portal-btn--accent"
+                                onClick={() => void handleApplyClick(job.id)}
+                              >
+                                <span>
+                                  {status === "opened"
                                     ? "Abrir novamente"
                                     : "Candidatar-se"}
-                              </span>
-                              <ExternalLink
-                                size={15}
-                                strokeWidth={2}
-                                aria-hidden="true"
-                              />
-                            </button>
+                                </span>
+                                <ExternalLink
+                                  size={15}
+                                  strokeWidth={2}
+                                  aria-hidden="true"
+                                />
+                              </a>
+                            ) : (
+                              <button
+                                type="button"
+                                className="portal-btn portal-btn--accent"
+                                onClick={() =>
+                                  showToast(
+                                    "URL externa da vaga inválida ou bloqueada por segurança."
+                                  )
+                                }
+                              >
+                                <span>
+                                  {status === "opened"
+                                    ? "Abrir novamente"
+                                    : "Candidatar-se"}
+                                </span>
+                                <ExternalLink
+                                  size={15}
+                                  strokeWidth={2}
+                                  aria-hidden="true"
+                                />
+                              </button>
+                            )
                           ) : null}
 
                           {status === "opened" ? (
@@ -1017,22 +1022,6 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
                               />
                               <span>Marcar como candidatada</span>
                             </button>
-                          ) : null}
-
-                          {safeOpenedUrl && wasPopupBlocked ? (
-                            <a
-                              href={safeOpenedUrl}
-                              target="_blank"
-                              rel={sanitizeLinkRel()}
-                              className="portal-btn portal-btn--secondary"
-                            >
-                              <span>Abrir vaga</span>
-                              <ExternalLink
-                                size={15}
-                                strokeWidth={2}
-                                aria-hidden="true"
-                              />
-                            </a>
                           ) : null}
                         </>
                       }
@@ -1107,11 +1096,6 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
         job={detailJob}
         saving={detailJob ? Boolean(savingMap[detailJob.id]) : false}
         applying={detailJob ? Boolean(applyingMap[detailJob.id]) : false}
-        openedExternalUrl={
-          detailJob && popupBlockedMap[detailJob.id]
-            ? (openedUrls[detailJob.id] ?? null)
-            : null
-        }
         onClose={() => {
           setDetailJobId(null);
           setDetailJob(null);
