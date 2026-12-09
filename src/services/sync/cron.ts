@@ -24,6 +24,7 @@ export interface CronSyncRouteOptions {
   leaseTtlSeconds?: number;
   sameSourceIntervalMs?: number;
   runCleanup?: boolean;
+  ensureDefaultSources?: boolean;
 }
 
 export async function handleCronSyncRequest(
@@ -57,6 +58,7 @@ export async function handleCronSyncRequest(
     leaseTtlSeconds: options.leaseTtlSeconds,
     sameSourceIntervalMs: options.sameSourceIntervalMs,
     runCleanup: options.runCleanup,
+    ensureDefaultSources: options.ensureDefaultSources,
   });
 
   const payload: CronSyncResponseDto = {

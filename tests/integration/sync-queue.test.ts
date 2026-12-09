@@ -4,7 +4,11 @@ import { Client, Pool } from "pg";
 import { createFakeSourceAdapter, createTestAdapterRegistry } from "@/adapters/fake";
 import { closeDbPools } from "@/db/client";
 import { assertSafeTestTarget } from "@/db/guard";
-import { enqueueSourceRunIdempotent } from "@/db/repositories/sync-runs";
+import {
+  ensureAllowlistedSourcesInDb,
+  enqueueSourceRunIdempotent,
+  type AllowlistedSourceSeed,
+} from "@/db/repositories/sync-runs";
 import { withAuthRoute } from "@/lib/http/error-response";
 import { handleLoginRequest } from "@/services/auth/login";
 import { handleRegisterRequest } from "@/services/auth/register";
@@ -633,6 +637,7 @@ describe("QA07: fila durável, cron diário, refresh after(), retry/breaker, tom
         syncPool,
         adapterRegistry: registry,
         runCleanup: false,
+        ensureDefaultSources: false,
       }
     );
     expect(cronPartial.status).toBe(200);
@@ -1273,4 +1278,95 @@ describe("QA07: fila durável, cron diário, refresh after(), retry/breaker, tom
     },
     45_000
   );
+
+  it("ativação automática é idempotente, nunca religa fonte desligada após sync_runs e nunca toca fontes fora da allowlist", async () => {
+    const suffix = randomUUID().slice(0, 8);
+    const newKey = `allow-new-${suffix}`;
+    const existingNoHistoryKey = `allow-nohist-${suffix}`;
+    const untouchedKey = `untouched-gh-${suffix}`;
+
+    const existingNoHistoryId = await createSyntheticSource({
+      key: existingNoHistoryKey,
+      enabled: false,
+    });
+    const untouchedId = await createSyntheticSource({
+      key: untouchedKey,
+      enabled: false,
+    });
+
+    const testAllowlist: AllowlistedSourceSeed[] = [
+      {
+        key: newKey,
+        tenant: "",
+        scopeKey: "default",
+        adapterType: "http_json",
+        trustedHosts: ["example.invalid"],
+        ttlSeconds: 7200,
+        budget: { userCooldownSeconds: 60 },
+      },
+      {
+        key: existingNoHistoryKey,
+        tenant: "",
+        scopeKey: "default",
+        adapterType: "http_json",
+        trustedHosts: ["example.invalid"],
+        ttlSeconds: 7200,
+        budget: { userCooldownSeconds: 60 },
+      },
+    ];
+
+    try {
+      // 1ª execução: insere newKey habilitada e habilita existingNoHistoryKey (sem histórico)
+      const first = await ensureAllowlistedSourcesInDb(syncPool, testAllowlist);
+      expect(first).toEqual({ inserted: 1, enabled: 1 });
+
+      const newRowRes = await migratorClient.query<{ id: string; enabled: boolean }>(
+        "SELECT id, enabled FROM app.job_sources WHERE key = $1 AND tenant = '' AND scope_key = 'default'",
+        [newKey]
+      );
+      expect(newRowRes.rows[0]?.enabled).toBe(true);
+      const newSourceId = newRowRes.rows[0]!.id;
+      createdSourceIds.push(newSourceId);
+
+      const existingRowRes = await migratorClient.query<{ enabled: boolean }>(
+        "SELECT enabled FROM app.job_sources WHERE id = $1::uuid",
+        [existingNoHistoryId]
+      );
+      expect(existingRowRes.rows[0]?.enabled).toBe(true);
+
+      // Fonte fora da allowlist continua intacta (enabled = false)
+      const untouchedRes = await migratorClient.query<{ enabled: boolean }>(
+        "SELECT enabled FROM app.job_sources WHERE id = $1::uuid",
+        [untouchedId]
+      );
+      expect(untouchedRes.rows[0]?.enabled).toBe(false);
+
+      // Simula histórico em sync_runs e posterior desligamento manual/sistema
+      await enqueueSourceRunIdempotent(syncPool, existingNoHistoryId, "default");
+      await migratorClient.query(
+        "UPDATE app.job_sources SET enabled = false WHERE id = $1::uuid",
+        [existingNoHistoryId]
+      );
+
+      // 2ª execução: idempotente e NÃO religa a fonte desligada que já possui sync_runs
+      const second = await ensureAllowlistedSourcesInDb(syncPool, testAllowlist);
+      expect(second).toEqual({ inserted: 0, enabled: 0 });
+
+      const afterSecondRes = await migratorClient.query<{ enabled: boolean }>(
+        "SELECT enabled FROM app.job_sources WHERE id = $1::uuid",
+        [existingNoHistoryId]
+      );
+      expect(afterSecondRes.rows[0]?.enabled).toBe(false);
+    } finally {
+      // Garantir limpeza mesmo se falhar antes de push
+      await migratorClient.query(
+        "DELETE FROM app.sync_runs WHERE source_id IN (SELECT id FROM app.job_sources WHERE key = ANY($1::text[]))",
+        [[newKey, existingNoHistoryKey, untouchedKey]]
+      );
+      await migratorClient.query(
+        "DELETE FROM app.job_sources WHERE key = ANY($1::text[])",
+        [[newKey, existingNoHistoryKey, untouchedKey]]
+      );
+    }
+  });
 });
