@@ -125,8 +125,8 @@ export default async function RootLayout({
                     </Link>
                   </>
                 )}
+                <ThemeToggle initialTheme={initialTheme} />
               </MobileNav>
-              <ThemeToggle initialTheme={initialTheme} />
             </div>
           </div>
         </header>
