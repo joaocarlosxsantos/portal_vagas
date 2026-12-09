@@ -292,7 +292,6 @@ export async function renewSourceLeaseInDb(
 
   return (res.rowCount ?? 0) === 1;
 }
-}
 
 export interface AllowlistedSourceSeed {
   readonly key: string;
