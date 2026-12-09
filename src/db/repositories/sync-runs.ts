@@ -10,6 +10,8 @@ export { getSourceMetadataForRefresh } from "./sync-runs-queries";
 export {
   claimNextQueuedRunInDb,
   enqueueDueEnabledSourcesInDb,
+  ensureAllowlistedSourcesInDb,
+  type AllowlistedSourceSeed,
   enqueueSourceRunIdempotent,
   recoverExpiredLeasesInDb,
   renewSourceLeaseInDb,

@@ -190,7 +190,7 @@ export async function claimNextQueuedRunInDb(
            OR s.breaker_until IS NULL
            OR s.breaker_until <= clock_timestamp()
          )
-       ORDER BY s.last_success_at ASC NULLS FIRST, r.requested_at ASC, r.id ASC
+       ORDER BY r.attempt_count ASC, r.updated_at ASC, s.last_success_at ASC NULLS FIRST, r.requested_at ASC, r.id ASC
        FOR UPDATE OF r, s SKIP LOCKED
        LIMIT 1`,
       [targetRunId]
@@ -291,4 +291,93 @@ export async function renewSourceLeaseInDb(
   );
 
   return (res.rowCount ?? 0) === 1;
+}
+}
+
+export interface AllowlistedSourceSeed {
+  readonly key: string;
+  readonly tenant: string;
+  readonly scopeKey: string;
+  readonly adapterType: AdapterType;
+  readonly trustedHosts: readonly string[];
+  readonly ttlSeconds: number;
+  readonly budget: Record<string, unknown>;
+}
+
+/**
+ * Garante a existência e ativação inicial (uma única vez) das fontes da allowlist
+ * fixa sem histórico em `app.sync_runs` (nunca religa fontes desligadas após
+ * alguma execução nem altera fontes fora da lista).
+ */
+export async function ensureAllowlistedSourcesInDb(
+  syncPool: Pool,
+  sources: readonly AllowlistedSourceSeed[]
+): Promise<{ inserted: number; enabled: number }> {
+  if (sources.length === 0) {
+    return { inserted: 0, enabled: 0 };
+  }
+
+  return withSyncTransaction(syncPool, async (client) => {
+    let inserted = 0;
+    let enabled = 0;
+
+    for (const source of sources) {
+      const insertRes = await client.query<{ id: string }>(
+        `INSERT INTO app.job_sources (
+           key,
+           tenant,
+           scope_key,
+           adapter_type,
+           trusted_hosts,
+           enabled,
+           ttl_seconds,
+           permission_status,
+           budget
+         )
+         VALUES ($1, $2, $3, $4::app.adapter_type, $5::text[], true, $6, 'owner_approved', $7::jsonb)
+         ON CONFLICT (key, tenant, scope_key) DO NOTHING
+         RETURNING id`,
+        [
+          source.key,
+          source.tenant,
+          source.scopeKey,
+          source.adapterType,
+          [...source.trustedHosts],
+          source.ttlSeconds,
+          JSON.stringify({ ...source.budget, autoEnabled: true }),
+        ]
+      );
+
+      if ((insertRes.rowCount ?? 0) > 0) {
+        inserted += 1;
+        continue;
+      }
+
+      const updateRes = await client.query<{ id: string }>(
+        `UPDATE app.job_sources s
+         SET
+           enabled = true,
+           budget = COALESCE(s.budget, '{}'::jsonb) || '{"autoEnabled": true}'::jsonb
+         WHERE s.key = $1
+           AND s.tenant = $2
+           AND s.scope_key = $3
+           AND s.enabled = false
+           AND s.last_success_at IS NULL
+           AND COALESCE(s.budget->>'autoEnabled', '') <> 'true'
+           AND NOT EXISTS (
+             SELECT 1
+             FROM app.sync_runs r
+             WHERE r.source_id = s.id
+           )
+         RETURNING s.id`,
+        [source.key, source.tenant, source.scopeKey]
+      );
+
+      if ((updateRes.rowCount ?? 0) > 0) {
+        enabled += 1;
+      }
+    }
+
+    return { inserted, enabled };
+  });
 }
