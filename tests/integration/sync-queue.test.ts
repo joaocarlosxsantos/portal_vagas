@@ -1472,7 +1472,7 @@ describe("QA07: fila durável, cron diário, refresh after(), retry/breaker, tom
          attribution_text, attribution_url, link_rel_policy, active, missed_scans
        ) VALUES (
          $1::uuid, $2::uuid, 'ext-seeded', $3, $3,
-         'SlowA', 'https://example.invalid', 'external_nofollow', true, 0
+         'SlowA', 'https://example.invalid', 'noopener_noreferrer', true, 0
        )`,
       [seededJobId, slowAId, seededUrl]
     );
