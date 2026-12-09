@@ -1573,6 +1573,10 @@ describe("QA07: fila durável, cron diário, refresh after(), retry/breaker, tom
       });
     } finally {
       await migratorClient.query(
+        "DELETE FROM app.ingest_receipts WHERE source_id = ANY($1::uuid[])",
+        [[slowAId, slowBId, fastCId]]
+      );
+      await migratorClient.query(
         "DELETE FROM app.job_source_listings WHERE source_id = ANY($1::uuid[])",
         [[slowAId, slowBId, fastCId]]
       );
