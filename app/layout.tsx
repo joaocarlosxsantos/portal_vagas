@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { LogoutButton } from "@/components/logout-button";
+import { MobileNav } from "@/components/mobile-nav";
 import { ThemeToggle, type ThemePreference } from "@/components/theme-toggle";
 import { getAppEnv } from "@/lib/env";
 import { getServerOptionalSession } from "@/services/auth/server-session";
@@ -94,7 +95,7 @@ export default async function RootLayout({
               <span>RadarDev</span>
             </Link>
             <div className="header-actions">
-              <nav aria-label="Navegação principal" className="header-nav">
+              <MobileNav>
                 {session ? (
                   <>
                     <Link href="/vagas" className="nav-link nav-link--secondary">
@@ -124,7 +125,7 @@ export default async function RootLayout({
                     </Link>
                   </>
                 )}
-              </nav>
+              </MobileNav>
               <ThemeToggle initialTheme={initialTheme} />
             </div>
           </div>

@@ -1,0 +1,103 @@
+"use client";
+
+import { usePathname } from "next/navigation";
+import { Menu, X } from "lucide-react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
+
+interface MobileNavProps {
+  children: ReactNode;
+}
+
+export function MobileNav({ children }: MobileNavProps) {
+  const navId = useId();
+  const pathname = usePathname();
+  const [prevPathname, setPrevPathname] = useState(pathname);
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+
+  if (prevPathname !== pathname) {
+    setPrevPathname(pathname);
+    if (open) {
+      setOpen(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setOpen(false);
+        buttonRef.current?.focus();
+      }
+    }
+
+    function handlePointerDown(event: PointerEvent) {
+      const target = event.target;
+      if (
+        target instanceof Node &&
+        containerRef.current &&
+        !containerRef.current.contains(target)
+      ) {
+        setOpen(false);
+      }
+    }
+
+    document.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("pointerdown", handlePointerDown);
+
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("pointerdown", handlePointerDown);
+    };
+  }, [open]);
+
+  function handleNavClick(event: MouseEvent<HTMLElement>) {
+    const target = event.target;
+    if (target instanceof HTMLElement && target.closest("a")) {
+      setOpen(false);
+    }
+  }
+
+  return (
+    <div ref={containerRef} className="mobile-nav">
+      <button
+        ref={buttonRef}
+        type="button"
+        className="mobile-nav-toggle"
+        aria-expanded={open}
+        aria-controls={navId}
+        aria-label={open ? "Fechar menu" : "Abrir menu"}
+        data-testid="mobile-nav-toggle"
+        onClick={() => setOpen((prev) => !prev)}
+      >
+        {open ? (
+          <X size={20} strokeWidth={1.75} aria-hidden="true" />
+        ) : (
+          <Menu size={20} strokeWidth={1.75} aria-hidden="true" />
+        )}
+      </button>
+
+      <nav
+        id={navId}
+        aria-label="Navegação principal"
+        className="header-nav"
+        data-open={open ? "true" : "false"}
+        onClick={handleNavClick}
+      >
+        {children}
+      </nav>
+    </div>
+  );
+}
