@@ -203,6 +203,7 @@ describe("auth validation schemas, limits and request guards", () => {
         env: {
           APP_ENV: "preview",
           APP_ORIGIN: "https://preview.radardev.example",
+          VERCEL: "1",
         } as unknown as NodeJS.ProcessEnv,
       })
     ).toBe("203.0.113.88");
