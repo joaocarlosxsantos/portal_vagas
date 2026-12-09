@@ -61,6 +61,18 @@ describe("GitHub Issues BR contract", () => {
     expect(await githubIssuesBrAdapter.fetchBatch(input())).toMatchObject({
       hasMore: true, nextCursor: { repository: 0, page: 2 }, items: expect.any(Array),
     });
+    expect(await githubIssuesBrAdapter.fetchBatch(input({ cursor: { repository: 0, page: 10 } }))).toMatchObject({
+      hasMore: true, nextCursor: { repository: 1, page: 1 }, scopeAuthoritative: false,
+    });
+    const lastRepoPage = Array.from({ length: 30 }, (_, index) => ({
+      ...record,
+      number: index + 1,
+      html_url: `https://github.com/frontendbr/vagas/issues/${index + 1}`,
+    }));
+    mockJson(lastRepoPage);
+    expect(await githubIssuesBrAdapter.fetchBatch(input({ cursor: { repository: 2, page: 10 } }))).toMatchObject({
+      hasMore: false, nextCursor: null, scopeAuthoritative: false,
+    });
   });
 
   it("keeps the optional token on the fixed GitHub origin and rejects redirects", async () => {
