@@ -130,8 +130,10 @@ export async function enforceAuthenticatedUserRateLimit(
   ]);
 }
 
+export const SOURCE_REFRESH_COOLDOWN_SECONDS = 60;
+
 export async function enforceSourceRefreshRateLimit(
-  input: { userId: string },
+  input: { userId: string; sourceId: string },
   options?: RateLimitRuntimeOptions
 ): Promise<RateLimitConsumptionResult> {
   const env = options?.env ?? process.env;
@@ -140,5 +142,12 @@ export async function enforceSourceRefreshRateLimit(
 
   return enforceBuckets(pool, [
     buildBucket("source_refresh_user", input.userId, 60, 1, secret),
+    buildBucket(
+      "source_refresh_source",
+      input.sourceId,
+      SOURCE_REFRESH_COOLDOWN_SECONDS,
+      1,
+      secret
+    ),
   ]);
 }

@@ -92,7 +92,7 @@ export async function handlePostRefreshSourceRequest(
   }
 
   await enforceSourceRefreshRateLimit(
-    { userId: session.userId },
+    { userId: session.userId, sourceId: sourceMeta.id },
     { pool: appPool, env }
   );
 
