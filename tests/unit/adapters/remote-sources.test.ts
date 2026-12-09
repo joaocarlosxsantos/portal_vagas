@@ -7,10 +7,11 @@ import jobicyValid from "../../fixtures/sources/jobicy.valid.json";
 import jobicyInvalid from "../../fixtures/sources/jobicy.invalid.json";
 import { remoteokAdapter } from "@/adapters/remoteok";
 import { himalayasAdapter } from "@/adapters/himalayas";
+import * as htmlToTextModule from "@/adapters/html-to-text";
 import { jobicyAdapter } from "@/adapters/jobicy";
 import { input, mockJson } from "./helpers";
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe("Remote OK adapter", () => {
   it("skips the legal row, keeps attribution, and uses a follow link policy", async () => {
@@ -117,6 +118,17 @@ describe("Himalayas adapter", () => {
       schema_record_invalid: 2,
     });
   });
+
+  it("rejects invalid limit with batchLimit and converts description HTML once per eligible job", async () => {
+    await expect(himalayasAdapter.fetchBatch(input({ limit: Number.NaN }))).rejects.toMatchObject({ errorCode: "invalid_limit" });
+    await expect(himalayasAdapter.fetchBatch(input({ limit: 0 }))).rejects.toMatchObject({ errorCode: "invalid_limit" });
+
+    const htmlSpy = vi.spyOn(htmlToTextModule, "htmlToText");
+    mockJson(himalayasValid);
+    const result = await himalayasAdapter.fetchBatch(input());
+    expect(result.items).toHaveLength(1);
+    expect(htmlSpy).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("Jobicy adapter", () => {
@@ -143,5 +155,10 @@ describe("Jobicy adapter", () => {
     expect(fetch).toHaveBeenCalledTimes(2);
     expect((fetch.mock.calls[0]![0] as URL).searchParams.get("cursor")).toBe("expired");
     expect((fetch.mock.calls[1]![0] as URL).searchParams.has("cursor")).toBe(false);
+  });
+
+  it("rejects invalid limit with batchLimit", async () => {
+    await expect(jobicyAdapter.fetchBatch(input({ limit: Number.NaN }))).rejects.toMatchObject({ errorCode: "invalid_limit" });
+    await expect(jobicyAdapter.fetchBatch(input({ limit: 0 }))).rejects.toMatchObject({ errorCode: "invalid_limit" });
   });
 });

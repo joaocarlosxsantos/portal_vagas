@@ -8,11 +8,11 @@ import { DemoJobsWidget } from "@/components/landing/demo-jobs-widget";
 const CONNECTED_PORTALS = [
   "Gupy",
   "Jobgether",
-  "FreeHire",
-  "RemoteOK",
-  "Greenhouse",
-  "Lever",
-  "Ashby",
+  "Freehire",
+  "GitHub Issues BR",
+  "Remote OK",
+  "Himalayas",
+  "Jobicy",
   "ProgramaThor",
 ] as const;
 

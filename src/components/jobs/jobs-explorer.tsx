@@ -2,37 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import {
-  Bookmark,
-  BookmarkCheck,
-  Check,
-  ExternalLink,
-  Search,
-  SlidersHorizontal,
-  X,
-} from "lucide-react";
-import type {
-  ContractType,
-  SeniorityLevel,
-  WorkMode,
-} from "@/db/contracts";
-import type {
-  JobDetailDto,
-  JobSummaryDto,
-  SourceFreshnessDto,
-} from "@/services/jobs/dto";
+import type { JobSummaryDto, SourceFreshnessDto } from "@/services/jobs/dto";
 import type { StackFacet } from "@/services/jobs/stack-tags";
 import { jobsApiClient } from "@/lib/client/jobs-api";
-import {
-  formatContractLabel,
-  formatFreshnessStateLabel,
-  formatSeniorityLabel,
-  formatStatusLabel,
-  formatWorkModeLabel,
-  sanitizeClientExternalHttpsUrl,
-  sanitizeLinkRel,
-} from "@/lib/client/jobs-format";
-import { JobCard } from "@/components/jobs/job-card";
+import { formatFreshnessStateLabel } from "@/lib/client/jobs-format";
 import { JobDetailDialog } from "@/components/jobs/job-detail-dialog";
 import {
   buildAppendSearchParams,
@@ -42,9 +15,20 @@ import {
   type JobsFilterUiState,
   type SearchGenerationBaseParams,
 } from "@/components/jobs/jobs-filters-panel";
-import { ModalDialog } from "@/components/ui/modal-dialog";
-
-const SKELETON_IDS = [1, 2, 3, 4, 5] as const;
+import {
+  applyChipRemoval,
+  buildActiveChips,
+  JobsActiveChipsBar,
+  type ActiveChipDescriptor,
+} from "@/components/jobs/jobs-active-chips";
+import { JobsMobileFiltersDrawer } from "@/components/jobs/jobs-mobile-filters-drawer";
+import {
+  JobsSearchToolbar,
+  type JobsSortOption,
+} from "@/components/jobs/jobs-search-toolbar";
+import { JobsList } from "@/components/jobs/jobs-list";
+import { JobsPagination } from "@/components/jobs/jobs-pagination";
+import { useJobActions } from "@/components/jobs/use-job-actions";
 
 function formatSearchTimeLabel(asOfIso: string | null): string | null {
   if (!asOfIso) return null;
@@ -56,18 +40,6 @@ function formatSearchTimeLabel(asOfIso: string | null): string | null {
     second: "2-digit",
   }).format(parsed);
 }
-
-type ActiveChipDescriptor =
-  | { id: string; label: string; kind: "q" }
-  | { id: string; label: string; kind: "stack"; value: string }
-  | { id: string; label: string; kind: "workMode"; value: WorkMode }
-  | { id: string; label: string; kind: "seniority"; value: SeniorityLevel }
-  | { id: string; label: string; kind: "contract"; value: ContractType }
-  | { id: string; label: string; kind: "country" }
-  | { id: string; label: string; kind: "location" }
-  | { id: string; label: string; kind: "salary" }
-  | { id: string; label: string; kind: "source"; value: string }
-  | { id: string; label: string; kind: "postedRange" };
 
 export function resolveNextStackFacets(
   prevFacets: StackFacet[],
@@ -88,9 +60,7 @@ interface JobsExplorerProps {
 export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
   const [queryInput, setQueryInput] = useState("");
   const [appliedQuery, setAppliedQuery] = useState("");
-  const [sort, setSort] = useState<"newest" | "relevance" | "salary_desc">(
-    "newest"
-  );
+  const [sort, setSort] = useState<JobsSortOption>("newest");
   const [filters, setFilters] =
     useState<JobsFilterUiState>(EMPTY_FILTERS_STATE);
 
@@ -112,13 +82,6 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
   } | null>(null);
 
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
-  const [savingMap, setSavingMap] = useState<Record<string, boolean>>({});
-  const [applyingMap, setApplyingMap] = useState<Record<string, boolean>>({});
-
-  const [detailJobId, setDetailJobId] = useState<string | null>(null);
-  const [detailLoading, setDetailLoading] = useState(false);
-  const [detailError, setDetailError] = useState<string | null>(null);
-  const [detailJob, setDetailJob] = useState<JobDetailDto | null>(null);
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [completedSearchCount, setCompletedSearchCount] = useState(0);
@@ -214,7 +177,7 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
   const startReplaceSearch = useCallback(
     (
       nextQuery: string,
-      nextSort: "newest" | "relevance" | "salary_desc",
+      nextSort: JobsSortOption,
       nextFilters: JobsFilterUiState
     ) => {
       const seq = ++requestSeqRef.current;
@@ -308,140 +271,18 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
     return Array.from(keys).sort();
   }, [sourceFreshness]);
 
-  const activeChips = useMemo(() => {
-    const chips: ActiveChipDescriptor[] = [];
-
-    if (appliedQuery.trim()) {
-      chips.push({
-        id: "q",
-        label: `Busca: ${appliedQuery.trim()}`,
-        kind: "q",
-      });
-    }
-    for (const tag of filters.stack) {
-      chips.push({
-        id: `stack-${tag}`,
-        label: `Stack: ${tag}`,
-        kind: "stack",
-        value: tag,
-      });
-    }
-    for (const wm of filters.workMode) {
-      chips.push({
-        id: `wm-${wm}`,
-        label: formatWorkModeLabel(wm),
-        kind: "workMode",
-        value: wm,
-      });
-    }
-    for (const sen of filters.seniority) {
-      chips.push({
-        id: `sen-${sen}`,
-        label: formatSeniorityLabel(sen),
-        kind: "seniority",
-        value: sen,
-      });
-    }
-    for (const c of filters.contract) {
-      chips.push({
-        id: `contract-${c}`,
-        label: formatContractLabel(c),
-        kind: "contract",
-        value: c,
-      });
-    }
-    if (filters.country) {
-      chips.push({
-        id: "country",
-        label: `País: ${filters.country}`,
-        kind: "country",
-      });
-    }
-    if (filters.location.trim()) {
-      chips.push({
-        id: "location",
-        label: `Local: ${filters.location.trim()}`,
-        kind: "location",
-      });
-    }
-    if (filters.salaryMin || filters.salaryMax || filters.hasSalary) {
-      chips.push({
-        id: "salary",
-        label: filters.hasSalary ? "Com salário" : "Faixa salarial",
-        kind: "salary",
-      });
-    }
-    for (const src of filters.source) {
-      chips.push({
-        id: `src-${src}`,
-        label: `Portal: ${src}`,
-        kind: "source",
-        value: src,
-      });
-    }
-    if (filters.postedRange) {
-      chips.push({
-        id: "posted",
-        label: `Período: ${filters.postedRange}`,
-        kind: "postedRange",
-      });
-    }
-    return chips;
-  }, [appliedQuery, filters]);
+  const activeChips = useMemo(
+    () => buildActiveChips(appliedQuery, filters),
+    [appliedQuery, filters]
+  );
 
   function removeChip(chip: ActiveChipDescriptor) {
-    switch (chip.kind) {
-      case "q":
-        clearQuerySearch();
-        return;
-      case "stack":
-        updateFilters({
-          ...filters,
-          stack: filters.stack.filter((x) => x !== chip.value),
-        });
-        return;
-      case "workMode":
-        updateFilters({
-          ...filters,
-          workMode: filters.workMode.filter((x) => x !== chip.value),
-        });
-        return;
-      case "seniority":
-        updateFilters({
-          ...filters,
-          seniority: filters.seniority.filter((x) => x !== chip.value),
-        });
-        return;
-      case "contract":
-        updateFilters({
-          ...filters,
-          contract: filters.contract.filter((x) => x !== chip.value),
-        });
-        return;
-      case "country":
-        updateFilters({ ...filters, country: "" });
-        return;
-      case "location":
-        updateFilters({ ...filters, location: "" });
-        return;
-      case "salary":
-        updateFilters({
-          ...filters,
-          salaryMin: "",
-          salaryMax: "",
-          hasSalary: false,
-        });
-        return;
-      case "source":
-        updateFilters({
-          ...filters,
-          source: filters.source.filter((x) => x !== chip.value),
-        });
-        return;
-      case "postedRange":
-        updateFilters({ ...filters, postedRange: "" });
-        return;
+    const nextFilters = applyChipRemoval(chip, filters);
+    if (nextFilters === null) {
+      clearQuerySearch();
+      return;
     }
+    updateFilters(nextFilters);
   }
 
   function clearAllFilters() {
@@ -451,116 +292,23 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
     startReplaceSearch("", sort, EMPTY_FILTERS_STATE);
   }
 
-  function updateItemMyAction(
-    jobId: string,
-    action: {
-      savedAt: string | null;
-      applyClickedAt: string | null;
-      status: NonNullable<JobSummaryDto["myAction"]>["status"];
-      statusUpdatedAt: string;
-      archivedAt: string | null;
-    }
-  ) {
-    setItems((prev) =>
-      prev.map((item) =>
-        item.id === jobId ? { ...item, myAction: action } : item
-      )
-    );
-    setDetailJob((prev) =>
-      prev && prev.id === jobId ? { ...prev, myAction: action } : prev
-    );
-  }
-
-  async function handleToggleSave(jobId: string, nextSaved: boolean) {
-    if (savingMap[jobId]) return;
-    setSavingMap((prev) => ({ ...prev, [jobId]: true }));
-
-    const result = await jobsApiClient.setJobSaved(jobId, nextSaved);
-    setSavingMap((prev) => ({ ...prev, [jobId]: false }));
-
-    if (!result.ok) {
-      if (result.status === 401) {
-        setErrorState({ status: 401, message: result.message });
-      }
-      showToast(result.message);
-      return;
-    }
-
-    updateItemMyAction(jobId, result.data.action);
-    showToast(
-      nextSaved ? "Vaga salva no seu perfil." : "Vaga removida das salvas."
-    );
-  }
-
-  async function handleApplyClick(jobId: string) {
-    if (applyingMap[jobId]) return;
-    setApplyingMap((prev) => ({ ...prev, [jobId]: true }));
-
-    try {
-      const result = await jobsApiClient.recordApplyClick(jobId);
-
-      if (!result.ok) {
-        if (result.status === 401) {
-          setErrorState({ status: 401, message: result.message });
-        }
-        showToast(result.message);
-        return;
-      }
-
-      updateItemMyAction(jobId, result.data.action);
-
-      const safeUrl = sanitizeClientExternalHttpsUrl(result.data.externalUrl);
-      if (!safeUrl) {
-        showToast("URL externa da vaga inválida ou bloqueada por segurança.");
-        return;
-      }
-
-      showToast(
-        "Link oficial aberto e registrado no seu histórico. Ao concluir, marque como candidatada."
-      );
-    } finally {
-      setApplyingMap((prev) => ({ ...prev, [jobId]: false }));
-    }
-  }
-
-  async function handleMarkApplied(jobId: string) {
-    const result = await jobsApiClient.updateJobStatus(jobId, "applied");
-    if (!result.ok) {
-      showToast(result.message);
-      return;
-    }
-    setItems((prev) => prev.filter((item) => item.id !== jobId));
-    setDetailJob((prev) =>
-      prev && prev.id === jobId
-        ? {
-            ...prev,
-            myAction: {
-              savedAt: result.data.action.savedAt,
-              applyClickedAt: result.data.action.applyClickedAt,
-              status: result.data.action.status,
-              statusUpdatedAt: result.data.action.statusUpdatedAt,
-              archivedAt: result.data.action.archivedAt,
-            },
-          }
-        : prev
-    );
-    showToast("Status atualizado para Candidatada.");
-  }
-
-  async function handleOpenDetail(jobId: string) {
-    setDetailJobId(jobId);
-    setDetailJob(null);
-    setDetailError(null);
-    setDetailLoading(true);
-
-    const result = await jobsApiClient.getJobDetail(jobId);
-    setDetailLoading(false);
-    if (!result.ok) {
-      setDetailError(result.message);
-      return;
-    }
-    setDetailJob(result.data.job);
-  }
+  const {
+    savingMap,
+    applyingMap,
+    detailJobId,
+    detailLoading,
+    detailError,
+    detailJob,
+    handleToggleSave,
+    handleApplyClick,
+    handleMarkApplied,
+    handleOpenDetail,
+    closeDetail,
+  } = useJobActions({
+    setItems,
+    setErrorState,
+    showToast,
+  });
 
   const isSearching = initialLoading || refreshing;
   const allSourcesNeverSynced = useMemo(
@@ -641,453 +389,90 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
             aria-label="Pesquisa e resultados de vagas"
             aria-busy={isSearching}
           >
-            <form
-              className="search-form-row"
-              onSubmit={(e) => {
+            <JobsSearchToolbar
+              searchInputRef={searchInputRef}
+              queryInput={queryInput}
+              onQueryInputChange={setQueryInput}
+              onSubmitSearch={(e) => {
                 e.preventDefault();
                 setAppliedQuery(queryInput);
                 startReplaceSearch(queryInput, sort, filters);
               }}
-            >
-              <div className="search-input-wrap">
-                <Search
-                  size={16}
-                  strokeWidth={1.75}
-                  className="search-leading-icon"
-                  aria-hidden="true"
-                />
-                <label htmlFor="jobs-search-input" className="visually-hidden">
-                  Buscar por cargo, tecnologia ou empresa
-                </label>
-                <input
-                  ref={searchInputRef}
-                  id="jobs-search-input"
-                  type="search"
-                  className="portal-input search-input-with-icon"
-                  placeholder="Buscar por cargo, tecnologia ou empresa (ex: .NET C#, Backend Júnior)..."
-                  value={queryInput}
-                  onChange={(e) => setQueryInput(e.target.value)}
-                  maxLength={200}
-                  enterKeyHint="search"
-                />
-                {queryInput.length > 0 ? (
-                  <button
-                    type="button"
-                    className="search-clear-btn"
-                    onClick={clearQuerySearch}
-                    aria-label="Limpar busca"
-                  >
-                    <X size={15} strokeWidth={2} aria-hidden="true" />
-                  </button>
-                ) : null}
-              </div>
+              onClearQuery={clearQuerySearch}
+              isSearching={isSearching}
+              mobileFiltersOpen={mobileFiltersOpen}
+              activeChipsCount={activeChips.length}
+              onOpenMobileFilters={() => setMobileFiltersOpen(true)}
+              refreshing={refreshing}
+              initialLoading={initialLoading}
+              errorState={errorState}
+              itemsCount={items.length}
+              hasMore={hasMore}
+              completedSearchCount={completedSearchCount}
+              lastUpdatedTime={lastUpdatedTime}
+              freshnessSummaryText={freshnessSummaryText}
+              sort={sort}
+              onSortChange={(nextSort) => {
+                setSort(nextSort);
+                startReplaceSearch(appliedQuery, nextSort, filters);
+              }}
+            />
 
-              <button
-                type="submit"
-                className="portal-btn portal-btn--primary"
-                data-testid="jobs-search-submit"
-              >
-                {isSearching ? "Buscando..." : "Buscar"}
-              </button>
-            </form>
+            <JobsActiveChipsBar
+              chips={activeChips}
+              onRemoveChip={removeChip}
+              onClearAll={clearAllFilters}
+            />
 
-            <div className="vagas-mobile-filter-bar">
-              <button
-                type="button"
-                className="portal-btn portal-btn--secondary"
-                aria-haspopup="dialog"
-                aria-expanded={mobileFiltersOpen}
-                onClick={() => setMobileFiltersOpen(true)}
-              >
-                <SlidersHorizontal
-                  size={15}
-                  strokeWidth={1.75}
-                  aria-hidden="true"
-                />
-                <span>Filtros ({activeChips.length})</span>
-              </button>
-              {refreshing ? (
-                <span
-                  className="vagas-mobile-busy"
-                  data-testid="mobile-bar-searching"
-                >
-                  Buscando...
-                </span>
-              ) : null}
-            </div>
+            <JobsList
+              items={items}
+              initialLoading={initialLoading}
+              refreshing={refreshing}
+              errorState={errorState}
+              allSourcesNeverSynced={allSourcesNeverSynced}
+              activeChipsCount={activeChips.length}
+              referenceNowMs={referenceNowMs}
+              savingMap={savingMap}
+              onRetry={() => void loadJobs("replace")}
+              onClearAllFilters={clearAllFilters}
+              onOpenDetail={(id) => void handleOpenDetail(id)}
+              onToggleSave={(id, nextSaved) =>
+                void handleToggleSave(id, nextSaved)
+              }
+              onApplyClick={(id) => void handleApplyClick(id)}
+              onMarkApplied={(id) => void handleMarkApplied(id)}
+              onBlockedUrl={() =>
+                showToast(
+                  "URL externa da vaga inválida ou bloqueada por segurança."
+                )
+              }
+            />
 
-            <div className="results-toolbar">
-              <div className="results-meta">
-                <span className="results-count">
-                  {initialLoading ? (
-                    "Carregando catálogo..."
-                  ) : refreshing ? (
-                    <span
-                      className="results-searching-inline"
-                      data-testid="results-searching"
-                    >
-                      <progress
-                        aria-label="Buscando vagas"
-                        className="portal-progress-inline"
-                      />
-                      <span>Buscando...</span>
-                    </span>
-                  ) : errorState ? (
-                    items.length > 0 ? (
-                      `${items.length} ${items.length === 1 ? "vaga exibida" : "vagas exibidas"} (atualização falhou)`
-                    ) : (
-                      "Não foi possível atualizar o catálogo"
-                    )
-                  ) : (
-                    `${items.length} ${items.length === 1 ? "vaga exibida" : "vagas exibidas"}${hasMore ? "+" : ""}`
-                  )}
-                </span>
-                <span
-                  className={
-                    !isSearching && !errorState && completedSearchCount > 0
-                      ? "results-status"
-                      : "results-status visually-hidden"
-                  }
-                  role={mobileFiltersOpen ? undefined : "status"}
-                  aria-live={mobileFiltersOpen ? undefined : "polite"}
-                  data-testid="results-status"
-                  data-search-seq={completedSearchCount}
-                >
-                  {!isSearching && !errorState && completedSearchCount > 0
-                    ? `Busca concluída${lastUpdatedTime ? ` às ${lastUpdatedTime}` : ""} · ${items.length} ${items.length === 1 ? "vaga" : "vagas"}${hasMore ? "+" : ""}`
-                    : ""}
-                </span>
-                <span className="results-freshness">{freshnessSummaryText}</span>
-              </div>
-
-              <div className="sort-control">
-                <label htmlFor="jobs-sort-select" className="sort-label">
-                  Ordenar:
-                </label>
-                <select
-                  id="jobs-sort-select"
-                  className="portal-select"
-                  value={sort}
-                  onChange={(e) => {
-                    const nextSort = e.target.value as
-                      | "newest"
-                      | "relevance"
-                      | "salary_desc";
-                    setSort(nextSort);
-                    startReplaceSearch(appliedQuery, nextSort, filters);
-                  }}
-                >
-                  <option value="newest">Mais recentes</option>
-                  <option value="relevance">Maior aderência</option>
-                  <option value="salary_desc">Maior salário</option>
-                </select>
-              </div>
-            </div>
-
-            {activeChips.length > 0 ? (
-              <div
-                className="active-chips-bar"
-                aria-label="Filtros ativos selecionados"
-              >
-                {activeChips.map((chip) => (
-                  <button
-                    key={chip.id}
-                    type="button"
-                    className="active-chip-btn"
-                    onClick={() => removeChip(chip)}
-                    aria-label={`Remover filtro ${chip.label}`}
-                  >
-                    <span>{chip.label}</span>
-                    <X size={13} strokeWidth={2} aria-hidden="true" />
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  className="portal-btn portal-btn--secondary"
-                  onClick={clearAllFilters}
-                >
-                  Limpar filtros
-                </button>
-              </div>
-            ) : null}
-
-            {errorState ? (
-              <div className="portal-alert" role="alert">
-                <span>{errorState.message}</span>
-                {errorState.status === 401 ? (
-                  <Link
-                    href="/entrar?next=/vagas"
-                    className="portal-btn portal-btn--primary"
-                  >
-                    Entrar novamente
-                  </Link>
-                ) : (
-                  <button
-                    type="button"
-                    className="portal-btn portal-btn--secondary"
-                    onClick={() => void loadJobs("replace")}
-                  >
-                    Tentar novamente
-                  </button>
-                )}
-              </div>
-            ) : null}
-
-            {initialLoading ? (
-              <div
-                className="jobs-cards-list"
-                aria-label="Lista de vagas em carregamento"
-              >
-                {SKELETON_IDS.map((cardId) => (
-                  <div
-                    key={cardId}
-                    className="t-skel"
-                    data-state="loading"
-                    data-testid="vaga-skeleton"
-                  >
-                    <div
-                      className="t-skel-skeleton is-pulsing"
-                      aria-hidden="true"
-                    >
-                      <div className="t-skel-bar t-skel-bar--title" />
-                      <div className="t-skel-bar t-skel-bar--meta" />
-                      <div className="t-skel-bar t-skel-bar--tags" />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (errorState || refreshing) && items.length === 0 ? null : items.length === 0 ? (
-              <div className="empty-state-panel" data-testid="empty-state-panel">
-                {allSourcesNeverSynced ? (
-                  <>
-                    <h2 className="empty-state-title">
-                      Catálogo aguardando primeira sincronização
-                    </h2>
-                    <p className="empty-state-text">
-                      As fontes ainda não tiveram uma sincronização. Aguarde a
-                      primeira atualização do catálogo.
-                    </p>
-                  </>
-                ) : (
-                  <>
-                    <h2 className="empty-state-title">
-                      Nenhuma vaga encontrada para esses filtros
-                    </h2>
-                    <p className="empty-state-text">
-                      Ajuste os critérios de tecnologia, modalidade ou período
-                      para ver mais oportunidades.
-                    </p>
-                  </>
-                )}
-                {activeChips.length > 0 ? (
-                  <button
-                    type="button"
-                    className="portal-btn portal-btn--primary"
-                    onClick={clearAllFilters}
-                  >
-                    Limpar todos os filtros
-                  </button>
-                ) : null}
-              </div>
-            ) : (
-              <div
-                className={
-                  refreshing
-                    ? "jobs-cards-list jobs-cards-list--refreshing"
-                    : "jobs-cards-list"
-                }
-              >
-                {items.map((job) => {
-                  const isSaved = Boolean(job.myAction?.savedAt);
-                  const status = job.myAction?.status ?? "none";
-                  const isSaving = Boolean(savingMap[job.id]);
-                  const safeApplyUrl = sanitizeClientExternalHttpsUrl(
-                    job.externalUrl
-                  );
-
-                  return (
-                    <JobCard
-                      key={job.id}
-                      job={{
-                        id: job.id,
-                        title: job.title,
-                        company: job.company,
-                        stackTags: job.stackTags,
-                        contractType: job.contractType,
-                        workMode: job.workMode,
-                        seniority: job.seniority,
-                        location: job.location,
-                        salary: job.salary,
-                        publishedAt: job.publishedAt,
-                        isActive: job.isActive,
-                        sourceLabel: job.source.label,
-                        externalHost: job.externalHost,
-                        attribution: job.attribution,
-                      }}
-                      referenceNowMs={referenceNowMs}
-                      onOpenDetail={(id) => void handleOpenDetail(id)}
-                      badgesSlot={
-                        status !== "none" ? (
-                          <span className="status-pill">
-                            {formatStatusLabel(status)}
-                          </span>
-                        ) : null
-                      }
-                      actionsSlot={
-                        <>
-                          <button
-                            type="button"
-                            className={
-                              isSaved
-                                ? "portal-btn portal-btn--saved"
-                                : "portal-btn portal-btn--secondary"
-                            }
-                            disabled={isSaving}
-                            aria-pressed={isSaved}
-                            onClick={() =>
-                              void handleToggleSave(job.id, !isSaved)
-                            }
-                          >
-                            {isSaved ? (
-                              <BookmarkCheck
-                                size={15}
-                                strokeWidth={1.75}
-                                aria-hidden="true"
-                              />
-                            ) : (
-                              <Bookmark
-                                size={15}
-                                strokeWidth={1.75}
-                                aria-hidden="true"
-                              />
-                            )}
-                            <span>{isSaved ? "Salva" : "Salvar"}</span>
-                          </button>
-
-                          {job.isActive ? (
-                            safeApplyUrl ? (
-                              <a
-                                href={safeApplyUrl}
-                                target="_blank"
-                                rel={sanitizeLinkRel()}
-                                referrerPolicy="no-referrer"
-                                className="portal-btn portal-btn--accent"
-                                onClick={() => void handleApplyClick(job.id)}
-                              >
-                                <span>
-                                  {status === "opened"
-                                    ? "Abrir novamente"
-                                    : "Candidatar-se"}
-                                </span>
-                                <ExternalLink
-                                  size={15}
-                                  strokeWidth={2}
-                                  aria-hidden="true"
-                                />
-                              </a>
-                            ) : (
-                              <button
-                                type="button"
-                                className="portal-btn portal-btn--accent"
-                                onClick={() =>
-                                  showToast(
-                                    "URL externa da vaga inválida ou bloqueada por segurança."
-                                  )
-                                }
-                              >
-                                <span>
-                                  {status === "opened"
-                                    ? "Abrir novamente"
-                                    : "Candidatar-se"}
-                                </span>
-                                <ExternalLink
-                                  size={15}
-                                  strokeWidth={2}
-                                  aria-hidden="true"
-                                />
-                              </button>
-                            )
-                          ) : null}
-
-                          {status === "opened" ? (
-                            <button
-                              type="button"
-                              className="portal-btn portal-btn--primary"
-                              onClick={() => void handleMarkApplied(job.id)}
-                            >
-                              <Check
-                                size={15}
-                                strokeWidth={2}
-                                aria-hidden="true"
-                              />
-                              <span>Marcar como candidatada</span>
-                            </button>
-                          ) : null}
-                        </>
-                      }
-                    />
-                  );
-                })}
-              </div>
-            )}
-
-            {hasMore && nextCursor ? (
-              <div className="load-more-wrap">
-                <button
-                  type="button"
-                  className="portal-btn portal-btn--secondary"
-                  disabled={loadingMore}
-                  onClick={() => void loadJobs("append", nextCursor)}
-                >
-                  {loadingMore ? "Carregando mais..." : "Carregar mais"}
-                </button>
-              </div>
-            ) : null}
+            <JobsPagination
+              hasMore={hasMore}
+              nextCursor={nextCursor}
+              loadingMore={loadingMore}
+              onLoadMore={(cursor) => void loadJobs("append", cursor)}
+            />
           </section>
         </div>
       </div>
 
-      <ModalDialog
+      <JobsMobileFiltersDrawer
         open={mobileFiltersOpen}
         onClose={() => setMobileFiltersOpen(false)}
-        title="Filtros de vagas"
-        variant="drawer"
-        closeLabel="Fechar filtros"
-        footer={
-          <>
-            <button
-              type="button"
-              className="portal-btn portal-btn--secondary"
-              onClick={clearAllFilters}
-            >
-              Limpar filtros
-            </button>
-            <button
-              type="button"
-              className="portal-btn portal-btn--primary"
-              onClick={() => setMobileFiltersOpen(false)}
-            >
-              Ver resultados
-            </button>
-          </>
-        }
-      >
-        <JobsFiltersPanel
-          idPrefix="mobile"
-          filters={filters}
-          stackFacets={stackFacets}
-          availableSourceKeys={availableSourceKeys}
-          onChange={updateFilters}
-          onClearAll={clearAllFilters}
-          isSearching={isSearching}
-          resultsCount={items.length}
-          hasMore={hasMore}
-          completedSearchCount={completedSearchCount}
-          lastUpdatedTime={lastUpdatedTime}
-          errorMessage={errorState?.message ?? null}
-          announceStatus={mobileFiltersOpen}
-        />
-      </ModalDialog>
+        filters={filters}
+        stackFacets={stackFacets}
+        availableSourceKeys={availableSourceKeys}
+        onChange={updateFilters}
+        onClearAll={clearAllFilters}
+        isSearching={isSearching}
+        resultsCount={items.length}
+        hasMore={hasMore}
+        completedSearchCount={completedSearchCount}
+        lastUpdatedTime={lastUpdatedTime}
+        errorMessage={errorState?.message ?? null}
+      />
 
       <JobDetailDialog
         open={detailJobId !== null}
@@ -1096,11 +481,7 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
         job={detailJob}
         saving={detailJob ? Boolean(savingMap[detailJob.id]) : false}
         applying={detailJob ? Boolean(applyingMap[detailJob.id]) : false}
-        onClose={() => {
-          setDetailJobId(null);
-          setDetailJob(null);
-          setDetailError(null);
-        }}
+        onClose={closeDetail}
         onToggleSave={(id, nextSaved) => void handleToggleSave(id, nextSaved)}
         onApplyClick={(id) => void handleApplyClick(id)}
       />
