@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Pool } from "pg";
 import { createFakeSourceAdapter, createTestAdapterRegistry } from "@/adapters/fake";
-import { ensureAllowlistedSourcesInDb } from "@/db/repositories/sync-runs";
+import {
+  claimNextQueuedRunInDb,
+  ensureAllowlistedSourcesInDb,
+} from "@/db/repositories/sync-runs";
 import * as syncRunsRepo from "@/db/repositories/sync-runs";
 import * as claimService from "@/services/sync/claim";
 import * as enqueueService from "@/services/sync/enqueue";
@@ -111,5 +114,64 @@ describe("Allowlist de ativação automática no cron", () => {
     expect(updateQuery).toContain("NOT EXISTS");
     expect(updateQuery).toContain("app.sync_runs");
     expect(updateQuery).toContain("s.last_success_at IS NULL");
+    expect(updateQuery).toContain("autoEnabled");
+    expect(updateQuery).toContain("COALESCE(s.budget, '{}'::jsonb)");
+  });
+
+  it("persiste marcador autoEnabled no budget no INSERT para sobreviver à retenção de sync_runs", async () => {
+    const insertParams: unknown[][] = [];
+    const fakeClient = {
+      query: vi.fn(async (text: string, params?: unknown[]) => {
+        if (text.startsWith("INSERT INTO app.job_sources")) {
+          if (params) insertParams.push(params);
+          return { rowCount: 1, rows: [{ id: "src-1" }] };
+        }
+        return { rowCount: 0, rows: [] };
+      }),
+      release: vi.fn(),
+    };
+    const fakePool = {
+      connect: vi.fn(async () => fakeClient),
+      query: vi.fn(async () => ({
+        rows: [{ role_name: "radardev_test_sync", is_super: false, bypass_rls: false }],
+      })),
+    } as unknown as Pool;
+
+    const outcome = await ensureAllowlistedSourcesInDb(fakePool, [
+      AUTO_ENABLE_SOURCES[0]!,
+    ]);
+
+    expect(outcome).toEqual({ inserted: 1, enabled: 0 });
+    expect(insertParams).toHaveLength(1);
+    const budgetJson = JSON.parse(String(insertParams[0]![6])) as Record<string, unknown>;
+    expect(budgetJson.autoEnabled).toBe(true);
+  });
+
+  it("claimNextQueuedRunInDb prioriza menor attempt_count e updated_at antes de last_success_at para evitar starvation", async () => {
+    const executedQueries: string[] = [];
+    const fakeClient = {
+      query: vi.fn(async (text: string) => {
+        executedQueries.push(text);
+        return { rowCount: 0, rows: [] };
+      }),
+      release: vi.fn(),
+    };
+    const fakePool = {
+      connect: vi.fn(async () => fakeClient),
+      query: vi.fn(async () => ({
+        rows: [{ role_name: "radardev_test_sync", is_super: false, bypass_rls: false }],
+      })),
+    } as unknown as Pool;
+
+    const result = await claimNextQueuedRunInDb(fakePool);
+    expect(result).toBeNull();
+
+    const selectQuery = executedQueries.find((q) =>
+      q.includes("FROM app.sync_runs r")
+    );
+    expect(selectQuery).toBeDefined();
+    expect(selectQuery).toContain(
+      "ORDER BY r.attempt_count ASC, r.updated_at ASC, s.last_success_at ASC NULLS FIRST"
+    );
   });
 });

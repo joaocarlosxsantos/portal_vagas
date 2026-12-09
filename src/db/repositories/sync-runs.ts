@@ -329,7 +329,7 @@ export async function claimNextQueuedRunInDb(
            OR s.breaker_until IS NULL
            OR s.breaker_until <= clock_timestamp()
          )
-       ORDER BY s.last_success_at ASC NULLS FIRST, r.requested_at ASC, r.id ASC
+       ORDER BY r.attempt_count ASC, r.updated_at ASC, s.last_success_at ASC NULLS FIRST, r.requested_at ASC, r.id ASC
        FOR UPDATE OF r, s SKIP LOCKED
        LIMIT 1`,
       [targetRunId]
@@ -1157,7 +1157,7 @@ export async function ensureAllowlistedSourcesInDb(
           source.adapterType,
           [...source.trustedHosts],
           source.ttlSeconds,
-          JSON.stringify(source.budget),
+          JSON.stringify({ ...source.budget, autoEnabled: true }),
         ]
       );
 
@@ -1168,12 +1168,15 @@ export async function ensureAllowlistedSourcesInDb(
 
       const updateRes = await client.query<{ id: string }>(
         `UPDATE app.job_sources s
-         SET enabled = true
+         SET
+           enabled = true,
+           budget = COALESCE(s.budget, '{}'::jsonb) || '{"autoEnabled": true}'::jsonb
          WHERE s.key = $1
            AND s.tenant = $2
            AND s.scope_key = $3
            AND s.enabled = false
            AND s.last_success_at IS NULL
+           AND COALESCE(s.budget->>'autoEnabled', '') <> 'true'
            AND NOT EXISTS (
              SELECT 1
              FROM app.sync_runs r

@@ -1369,4 +1369,225 @@ describe("QA07: fila durável, cron diário, refresh after(), retry/breaker, tom
       );
     }
   });
+
+  it("não religa fonte desligada sem last_success_at após cleanup_sync_retention apagar sync_runs", async () => {
+    const suffix = randomUUID().slice(0, 8);
+    const retentionKey = `allow-ret-${suffix}`;
+    const sourceId = await createSyntheticSource({
+      key: retentionKey,
+      enabled: false,
+    });
+
+    const testAllowlist: AllowlistedSourceSeed[] = [
+      {
+        key: retentionKey,
+        tenant: "",
+        scopeKey: "default",
+        adapterType: "http_json",
+        trustedHosts: ["example.invalid"],
+        ttlSeconds: 7200,
+        budget: { userCooldownSeconds: 60 },
+      },
+    ];
+
+    try {
+      const first = await ensureAllowlistedSourcesInDb(syncPool, testAllowlist);
+      expect(first).toEqual({ inserted: 0, enabled: 1 });
+
+      // Simula run antigo finalizado sem sucesso (last_success_at continua NULL),
+      // desligamento manual e limpeza de retenção apagando sync_runs.
+      await migratorClient.query(
+        `INSERT INTO app.sync_runs (source_id, scope_key, state, finished_at)
+         VALUES ($1::uuid, 'default', 'failed', clock_timestamp() - interval '40 days')`,
+        [sourceId]
+      );
+      await migratorClient.query(
+        "UPDATE app.job_sources SET enabled = false WHERE id = $1::uuid",
+        [sourceId]
+      );
+
+      await runSyncRetentionCleanup(syncPool);
+
+      const remainingRuns = await migratorClient.query<{ count: string }>(
+        "SELECT COUNT(*)::text AS count FROM app.sync_runs WHERE source_id = $1::uuid",
+        [sourceId]
+      );
+      expect(Number(remainingRuns.rows[0]?.count ?? 0)).toBe(0);
+
+      // Mesmo sem sync_runs e com last_success_at IS NULL, não pode religar.
+      const afterRetention = await ensureAllowlistedSourcesInDb(syncPool, testAllowlist);
+      expect(afterRetention).toEqual({ inserted: 0, enabled: 0 });
+
+      const sourceRes = await migratorClient.query<{ enabled: boolean }>(
+        "SELECT enabled FROM app.job_sources WHERE id = $1::uuid",
+        [sourceId]
+      );
+      expect(sourceRes.rows[0]?.enabled).toBe(false);
+    } finally {
+      await migratorClient.query(
+        "DELETE FROM app.sync_runs WHERE source_id = $1::uuid",
+        [sourceId]
+      );
+      await migratorClient.query(
+        "DELETE FROM app.job_sources WHERE id = $1::uuid",
+        [sourceId]
+      );
+    }
+  });
+
+  it("evita starvation quando fontes multi-página retornam hasMore: true e não fecha vagas em lote parcial", async () => {
+    const suffix = randomUUID().slice(0, 8);
+    const slowAKey = `starve-slow-a-${suffix}`;
+    const slowBKey = `starve-slow-b-${suffix}`;
+    const fastCKey = `starve-fast-c-${suffix}`;
+
+    const slowAId = await createSyntheticSource({
+      key: slowAKey,
+      enabled: true,
+    });
+    const slowBId = await createSyntheticSource({
+      key: slowBKey,
+      enabled: true,
+    });
+    const fastCId = await createSyntheticSource({
+      key: fastCKey,
+      enabled: true,
+      lastSuccessAtSql: "clock_timestamp() - interval '1 day'",
+    });
+
+    // Vaga pré-existente em slowA que não aparecerá no lote parcial
+    const seededUrl = `https://example.invalid/jobs/seeded-${suffix}`;
+    const seededJobRes = await migratorClient.query<{ id: string }>(
+      `INSERT INTO app.jobs (
+         primary_source_id, canonical_url, title, description_text, is_active, content_hash
+       ) VALUES (
+         $1::uuid, $2, 'Vaga Prévia SlowA', 'Descrição prévia', true, 'seed-hash'
+       ) RETURNING id`,
+      [slowAId, seededUrl]
+    );
+    const seededJobId = seededJobRes.rows[0]!.id;
+    await migratorClient.query(
+      `INSERT INTO app.job_source_listings (
+         job_id, source_id, external_id, canonical_url, application_url,
+         attribution_text, attribution_url, link_rel_policy, active, missed_scans
+       ) VALUES (
+         $1::uuid, $2::uuid, 'ext-seeded', $3, $3,
+         'SlowA', 'https://example.invalid', 'external_nofollow', true, 0
+       )`,
+      [seededJobId, slowAId, seededUrl]
+    );
+
+    const makeDraft = (key: string, page: number) => ({
+      externalId: `${key}-p${page}`,
+      canonicalUrl: `https://example.invalid/jobs/${key}-${page}`,
+      title: `Vaga ${key} p${page}`,
+      company: "Acme Sync",
+      descriptionText: `Descrição ${key} p${page}`,
+      stackTags: ["typescript"],
+      contractType: "clt" as const,
+      workMode: "remote" as const,
+      seniority: "junior" as const,
+      country: "BR",
+      location: "Remoto",
+      eligibleCountries: ["BR"],
+      salaryMin: "6000.00",
+      salaryMax: "9000.00",
+      currency: "BRL",
+      salaryPeriod: "month" as const,
+      publishedAt: new Date("2026-12-01T10:00:00.000Z"),
+      expiresAt: null,
+      contentHash: "",
+    });
+
+    const registry = createTestAdapterRegistry({
+      [slowAKey]: createFakeSourceAdapter({
+        fetchBatch: async ({ cursor }) => {
+          const page = typeof cursor?.page === "number" ? cursor.page : 1;
+          return {
+            items: [makeDraft(slowAKey, page)],
+            nextCursor: page < 4 ? { page: page + 1 } : null,
+            hasMore: page < 4,
+            scopeAuthoritative: false,
+          };
+        },
+      }),
+      [slowBKey]: createFakeSourceAdapter({
+        fetchBatch: async ({ cursor }) => {
+          const page = typeof cursor?.page === "number" ? cursor.page : 1;
+          return {
+            items: [makeDraft(slowBKey, page)],
+            nextCursor: page < 4 ? { page: page + 1 } : null,
+            hasMore: page < 4,
+            scopeAuthoritative: false,
+          };
+        },
+      }),
+      [fastCKey]: createFakeSourceAdapter({
+        fetchBatch: async () => ({
+          items: [makeDraft(fastCKey, 1)],
+          nextCursor: null,
+          hasMore: false,
+          scopeAuthoritative: true,
+        }),
+      }),
+    });
+
+    try {
+      await enqueueSourceRunIdempotent(syncPool, slowAId, "default");
+      await enqueueSourceRunIdempotent(syncPool, slowBId, "default");
+      await enqueueSourceRunIdempotent(syncPool, fastCId, "default");
+
+      // 3 claims iniciais: todas as 3 fontes devem receber vez antes de qualquer 2º lote
+      const firstRoundKeys: string[] = [];
+      for (let i = 0; i < 3; i += 1) {
+        const lease = await claimNextRunnableSyncLease(syncPool);
+        expect(lease).not.toBeNull();
+        firstRoundKeys.push(lease!.run.sourceKey);
+        const summary = await executeClaimedBatch(syncPool, lease!, {
+          adapterRegistry: registry,
+          deadlineMs: Date.now() + 15_000,
+        });
+        expect(["continued", "succeeded"]).toContain(summary.outcome);
+      }
+      expect(new Set(firstRoundKeys)).toEqual(new Set([slowAKey, slowBKey, fastCKey]));
+
+      // Lote parcial de slowA não pode fechar/expirar vaga não vista
+      const listingCheck = await migratorClient.query<{
+        active: boolean;
+        missed_scans: number;
+      }>(
+        "SELECT active, missed_scans FROM app.job_source_listings WHERE job_id = $1::uuid AND source_id = $2::uuid",
+        [seededJobId, slowAId]
+      );
+      expect(listingCheck.rows[0]).toEqual({ active: true, missed_scans: 0 });
+
+      // Novo ciclo diário: fastC tem last_success_at preenchido e novo run (attempt_count = 0),
+      // enquanto slowA/slowB seguem com last_success_at = NULL e attempt_count = 1.
+      await enqueueSourceRunIdempotent(syncPool, fastCId, "default");
+      const nextLease = await claimNextRunnableSyncLease(syncPool);
+      expect(nextLease).not.toBeNull();
+      expect(nextLease!.run.sourceKey).toBe(fastCKey);
+      await executeClaimedBatch(syncPool, nextLease!, {
+        adapterRegistry: registry,
+        deadlineMs: Date.now() + 15_000,
+      });
+    } finally {
+      await migratorClient.query(
+        "DELETE FROM app.job_source_listings WHERE source_id = ANY($1::uuid[])",
+        [[slowAId, slowBId, fastCId]]
+      );
+      await migratorClient.query(
+        "DELETE FROM app.jobs WHERE primary_source_id = ANY($1::uuid[])",
+        [[slowAId, slowBId, fastCId]]
+      );
+      await migratorClient.query(
+        "DELETE FROM app.sync_runs WHERE source_id = ANY($1::uuid[])",
+        [[slowAId, slowBId, fastCId]]
+      );
+      await migratorClient.query(
+        "DELETE FROM app.job_sources WHERE id = ANY($1::uuid[])",
+        [[slowAId, slowBId, fastCId]]
+      );
+    }
+  });
 });
