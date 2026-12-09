@@ -552,6 +552,20 @@ body {
     width: 100%;
     align-items: stretch;
   }
+
+  .header-nav .theme-toggle {
+    width: 100%;
+    justify-content: flex-start;
+    min-height: 44px;
+    padding: 10px 14px;
+    margin-top: 2px;
+  }
+}
+
+@media (min-width: 768px) {
+  .header-nav .theme-toggle {
+    margin-inline-start: 4px;
+  }
 }
 
 @media (max-width: 380px) {

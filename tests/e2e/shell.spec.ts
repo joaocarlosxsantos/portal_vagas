@@ -99,11 +99,27 @@ test.describe("RadarDev PR-01 health & shell", () => {
         );
         expect(hasHorizontalOverflow).toBe(false);
 
-        const toggleBox = await page.getByTestId("theme-toggle").boundingBox();
+        const toggle = page.getByTestId("theme-toggle");
+        if (vp.width < 768) {
+          await expect(toggle).toBeHidden();
+          await page.getByTestId("mobile-nav-toggle").click();
+          await expect(toggle).toBeVisible();
+        } else {
+          await expect(toggle).toBeVisible();
+        }
+
+        const toggleBox = await toggle.boundingBox();
         expect(toggleBox).not.toBeNull();
-        expect(toggleBox!.height).toBeGreaterThanOrEqual(
-          vp.width < 768 ? 44 : 36
-        );
+        expect(toggleBox!.height).toBeGreaterThanOrEqual(44);
+
+        if (vp.width < 768) {
+          await toggle.click();
+          await expect(page.locator("nav.header-nav")).toHaveAttribute(
+            "data-open",
+            "true"
+          );
+          await expect(toggle).toBeVisible();
+        }
       });
     }
   }
