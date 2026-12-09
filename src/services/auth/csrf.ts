@@ -140,6 +140,7 @@ export function issueCsrfPair(options: {
   };
 }
 
+// Decisão (T12): token não é de uso único; reuso dentro do TTL é aceito no double-submit. Só endurecer com nonce consumido se o dono pedir.
 export function verifyCsrfPair(options: {
   headerToken: string | null;
   cookieValue: string | null;

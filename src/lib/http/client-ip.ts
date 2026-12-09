@@ -27,8 +27,10 @@ export function resolveClientIp(
     return LOCAL_TEST_FALLBACK_IP;
   }
 
-  // Em Preview/Produção na Vercel, usar apenas x-vercel-forwarded-for.
-  const rawHeader = request.headers.get("x-vercel-forwarded-for");
+  // x-vercel-forwarded-for só é confiável atrás da edge da Vercel; fora dela o cliente forja o cabeçalho.
+  // Fora da Vercel falha fechado (mesmo erro do cabeçalho ausente), sem IP forjável.
+  const rawHeader =
+    env.VERCEL === "1" ? request.headers.get("x-vercel-forwarded-for") : null;
   if (!rawHeader || rawHeader.length > MAX_FORWARDED_HEADER_LEN) {
     throw new ForbiddenError(
       "Cabeçalho de IP confiável ausente ou inválido.",

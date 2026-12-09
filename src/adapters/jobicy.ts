@@ -3,7 +3,7 @@ import type { JobSourceAdapter } from "./contracts";
 import { getScope } from "./catalog";
 import { fetchSourceJson, adapterError } from "./safe-http";
 import { SyncAdapterError } from "@/services/sync/retry";
-import { jobicyEnvelope, jobicyRecord, parseEnvelope } from "./schemas";
+import { batchLimit, jobicyEnvelope, jobicyRecord, parseEnvelope } from "./schemas";
 import { htmlToText } from "./html-to-text";
 import { normalizeJob, normalizeRecords } from "./normalization";
 
@@ -27,7 +27,7 @@ export const jobicyAdapter: JobSourceAdapter = {
   async fetchBatch(input) {
     const scope = getScope(input.scopeKey);
     const cursor = parseCursor(input.cursor);
-    const limit = Math.min(100, Math.max(1, input.limit));
+    const limit = batchLimit(input.limit, 100);
     const query: Record<string, string | number> = { count: limit, tag: scope.keyword, geo: scope.region };
     if (cursor) query.cursor = cursor;
     let payload: unknown;

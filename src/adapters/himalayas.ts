@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { JobSourceAdapter } from "./contracts";
 import { fetchSourceJson, adapterError } from "./safe-http";
-import { himalayasEnvelope, himalayasRecord, parseEnvelope } from "./schemas";
+import { batchLimit, himalayasEnvelope, himalayasRecord, parseEnvelope } from "./schemas";
 import { htmlToText } from "./html-to-text";
 import { normalizeJob, normalizeRecords } from "./normalization";
 import { extractTechnologyTags } from "@/services/jobs/stack-tags";
@@ -107,7 +107,7 @@ export const himalayasAdapter: JobSourceAdapter = {
   policy: { key: "himalayas", adapterType: "http_json", trustedHosts: ["himalayas.app"], ttlSeconds: 21_600, attributionRequired: true, slowIngestOnly: false },
   async fetchBatch(input) {
     const cursor = parseCursor(input.cursor);
-    const limit = Math.min(20, Math.max(1, input.limit));
+    const limit = batchLimit(input.limit, 20);
     const query: Record<string, string | number> = { limit };
     if (cursor) query.cursor = cursor;
     const envelope = parseEnvelope(himalayasEnvelope, await fetchSourceJson("himalayas", query, input.signal));
@@ -115,6 +115,7 @@ export const himalayasAdapter: JobSourceAdapter = {
     const nextCursor = envelope.nextCursor ?? null;
     if (nextCursor && envelope.jobs.length === 0) throw adapterError("malformed", "pagination_stalled");
     const usable: unknown[] = [];
+    const descriptionByGuid = new Map<string, string>();
     for (const raw of envelope.jobs) {
       input.signal?.throwIfAborted();
       const parsed = himalayasRecord.safeParse(raw);
@@ -138,6 +139,7 @@ export const himalayasAdapter: JobSourceAdapter = {
         categories: parsed.data.categories,
         parentCategories: parsed.data.parentCategories,
       })) {
+        descriptionByGuid.set(parsed.data.guid, descriptionText);
         usable.push(raw);
       }
     }
@@ -152,7 +154,7 @@ export const himalayasAdapter: JobSourceAdapter = {
         allowExternalApplicationUrl: true,
         title: job.title,
         company: job.companyName ?? null,
-        descriptionText: htmlToText(job.description ?? "", input.signal),
+        descriptionText: descriptionByGuid.get(job.guid) ?? htmlToText(job.description ?? "", input.signal),
         // Spec identifies pubDate as last updated, not original publication.
         evidence: { updatedAt: job.pubDate ?? null, locationRestrictions: job.locationRestrictions ?? [], timezoneRestrictions: job.timezoneRestrictions ?? [] },
         expiresAt: job.expiryDate,

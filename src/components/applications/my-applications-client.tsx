@@ -350,9 +350,11 @@ export function MyApplicationsClient({
               return (
                 <button
                   key={tab.key}
+                  id={`candidaturas-tab-${tab.key}`}
                   type="button"
                   role="tab"
                   aria-selected={selected}
+                  aria-controls="candidaturas-tabpanel"
                   className="candidaturas-tab-btn"
                   onClick={() => setActiveTab(tab.key)}
                 >
@@ -411,7 +413,14 @@ export function MyApplicationsClient({
             </button>
           </form>
 
-          {errorState ? (
+          <div
+            id="candidaturas-tabpanel"
+            role="tabpanel"
+            aria-labelledby={`candidaturas-tab-${activeTab}`}
+            aria-busy={initialLoading || refreshing}
+            className="vagas-results-col"
+          >
+            {errorState ? (
             <div className="portal-alert" role="alert">
               <span>{errorState.message}</span>
               {errorState.status === 401 ? (
@@ -622,18 +631,19 @@ export function MyApplicationsClient({
             </div>
           )}
 
-          {hasMore && nextCursor ? (
-            <div className="load-more-wrap">
-              <button
-                type="button"
-                className="portal-btn portal-btn--secondary"
-                disabled={loadingMore}
-                onClick={() => void loadActions("append", nextCursor)}
-              >
-                {loadingMore ? "Carregando mais..." : "Carregar mais"}
-              </button>
-            </div>
-          ) : null}
+            {hasMore && nextCursor ? (
+              <div className="load-more-wrap">
+                <button
+                  type="button"
+                  className="portal-btn portal-btn--secondary"
+                  disabled={loadingMore}
+                  onClick={() => void loadActions("append", nextCursor)}
+                >
+                  {loadingMore ? "Carregando mais..." : "Carregar mais"}
+                </button>
+              </div>
+            ) : null}
+          </div>
         </div>
       </div>
 

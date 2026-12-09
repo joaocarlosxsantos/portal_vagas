@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { LogoutButton } from "@/components/logout-button";
 import { ThemeToggle, type ThemePreference } from "@/components/theme-toggle";
+import { getAppEnv } from "@/lib/env";
 import { getServerOptionalSession } from "@/services/auth/server-session";
 import "./globals.css";
 import "./portal.css";
@@ -24,6 +25,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(getAppEnv().APP_ORIGIN),
   title: "RadarDev — Portal de vagas para desenvolvedores",
   description:
     "Agregador de vagas para desenvolvedores em modo só links com filtros técnicos e rastreamento pessoal de candidaturas.",

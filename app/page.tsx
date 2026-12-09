@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Info } from "lucide-react";
 import { DEMO_JOBS } from "@/fixtures/demo-jobs";
@@ -7,13 +8,36 @@ import { DemoJobsWidget } from "@/components/landing/demo-jobs-widget";
 const CONNECTED_PORTALS = [
   "Gupy",
   "Jobgether",
-  "FreeHire",
-  "RemoteOK",
-  "Greenhouse",
-  "Lever",
-  "Ashby",
+  "Freehire",
+  "GitHub Issues BR",
+  "Remote OK",
+  "Himalayas",
+  "Jobicy",
   "ProgramaThor",
 ] as const;
+
+const HOME_TITLE = "RadarDev — Portal de vagas para desenvolvedores";
+const HOME_DESCRIPTION =
+  "Agregador de vagas para desenvolvedores em modo só links com filtros técnicos e rastreamento pessoal de candidaturas.";
+
+export const metadata: Metadata = {
+  title: HOME_TITLE,
+  description: HOME_DESCRIPTION,
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    locale: "pt_BR",
+    siteName: "RadarDev",
+    title: HOME_TITLE,
+    description: HOME_DESCRIPTION,
+    url: "/",
+  },
+  twitter: {
+    card: "summary",
+    title: HOME_TITLE,
+    description: HOME_DESCRIPTION,
+  },
+};
 
 export default async function HomePage() {
   const session = await getServerOptionalSession();

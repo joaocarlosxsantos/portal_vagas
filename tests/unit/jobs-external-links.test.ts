@@ -94,3 +94,23 @@ describe("jobs external link validation and rel policy", () => {
     ).toBeNull();
   });
 });
+
+describe("buildValidatedExternalLink: null vs undefined", () => {
+  const canonicalUrl = "https://boards.greenhouse.io/company/jobs/999";
+  const base = {
+    canonicalUrl,
+    attributionText: null,
+    attributionUrl: null,
+    linkRelPolicy: null,
+  };
+
+  it("applicationUrl null não usa o canonicalUrl e retorna null", () => {
+    expect(buildValidatedExternalLink({ ...base, applicationUrl: null })).toBeNull();
+  });
+
+  it("applicationUrl undefined cai no fallback para canonicalUrl", () => {
+    expect(buildValidatedExternalLink({ ...base, applicationUrl: undefined })?.url).toBe(
+      canonicalUrl
+    );
+  });
+});

@@ -106,7 +106,7 @@ function detailDescription(root: ReturnType<typeof parse>): string {
     root.querySelector("article, main") ??
     root.querySelector(".wrapper-content-job-show") ??
     root.querySelector(".line-height-2-4");
-  return container ? htmlToText(container.innerHTML).slice(0, 100_000) : "";
+  return container ? htmlToText(container.innerHTML) : "";
 }
 
 function parseDetail(html: string, job: ListingJob): NormalizedJobDraft {
