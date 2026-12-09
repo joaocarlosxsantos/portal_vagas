@@ -2,7 +2,14 @@ import "server-only";
 
 import type { Pool } from "pg";
 import { getSyncPool } from "@/db/client";
-import type { SyncAdapterRegistry } from "@/adapters/registry";
+import {
+  ensureAllowlistedSourcesInDb,
+  type AllowlistedSourceSeed,
+} from "@/db/repositories/sync-runs";
+import {
+  PRODUCTION_ADAPTER_REGISTRY,
+  type SyncAdapterRegistry,
+} from "@/adapters/registry";
 import {
   claimNextRunnableSyncLease,
   recoverExpiredLeases,
@@ -35,7 +42,45 @@ export interface SyncDispatcherOptions {
   leaseTtlSeconds?: number;
   sameSourceIntervalMs?: number;
   runCleanup?: boolean;
+  ensureDefaultSources?: boolean;
+  defaultSourceAllowlist?: readonly AllowlistedSourceSeed[];
 }
+
+const AUTO_ENABLE_SOURCE_KEYS = [
+  "jobicy",
+  "remoteok",
+  "himalayas",
+  "freehire",
+  "github-issues-br",
+  "programathor",
+] as const;
+
+export const AUTO_ENABLE_SOURCES: readonly AllowlistedSourceSeed[] = Object.freeze(
+  AUTO_ENABLE_SOURCE_KEYS.map((key) => {
+    const adapter = PRODUCTION_ADAPTER_REGISTRY.getAdapter(key);
+    if (!adapter) {
+      throw new Error(`Adaptador ausente no catálogo para allowlist: ${key}`);
+    }
+    const { policy } = adapter;
+    const budget: Record<string, unknown> = {
+      userCooldownSeconds: 60,
+      attributionRequired: policy.attributionRequired,
+    };
+    if (policy.slowIngestOnly) {
+      budget.slowIngestOnly = true;
+      budget.detailFetchOnClick = false;
+    }
+    return Object.freeze({
+      key: policy.key,
+      tenant: "",
+      scopeKey: "default",
+      adapterType: policy.adapterType,
+      trustedHosts: Object.freeze([...policy.trustedHosts]),
+      ttlSeconds: policy.ttlSeconds,
+      budget: Object.freeze(budget),
+    });
+  })
+);
 
 export interface CronCycleResult {
   recoveredLeases: number;
@@ -63,6 +108,13 @@ export async function runCronSyncCycle(
       options.maxConcurrentWorkers ?? SYNC_MAX_CONCURRENT_SOURCES
     )
   );
+
+  if (options.ensureDefaultSources !== false) {
+    await ensureAllowlistedSourcesInDb(
+      syncPool,
+      options.defaultSourceAllowlist ?? AUTO_ENABLE_SOURCES
+    ).catch(() => undefined);
+  }
 
   const recoveredLeases = await recoverExpiredLeases(syncPool);
   const enqueuedIds = await enqueueDueSourcesForCycle(syncPool);
