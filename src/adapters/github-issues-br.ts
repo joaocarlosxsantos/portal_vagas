@@ -44,10 +44,10 @@ export const githubIssuesBrAdapter: JobSourceAdapter = {
       });
     }, input.signal);
 
-    if (records.length === 30 && cursor.page === 10) throw adapterError("malformed", "pagination_incomplete");
+    // The per-repository page ceiling is a valid bounded run, but never a full snapshot.
     let nextCursor: Record<string, unknown> | null = null;
     let hasMore = false;
-    if (records.length === 30) {
+    if (records.length === 30 && cursor.page < 10) {
       nextCursor = { repository: cursor.repository, page: cursor.page + 1 };
       hasMore = true;
     } else if (cursor.repository + 1 < GITHUB_ISSUE_REPOSITORIES.length) {
