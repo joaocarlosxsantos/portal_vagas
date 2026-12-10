@@ -10,12 +10,14 @@ import {
   type MouseEvent,
   type ReactNode,
 } from "react";
+import { useT } from "@/i18n/client";
 
 interface MobileNavProps {
   children: ReactNode;
 }
 
 export function MobileNav({ children }: MobileNavProps) {
+  const t = useT();
   const navId = useId();
   const pathname = usePathname();
   const [prevPathname, setPrevPathname] = useState(pathname);
@@ -78,7 +80,7 @@ export function MobileNav({ children }: MobileNavProps) {
         className="mobile-nav-toggle"
         aria-expanded={open}
         aria-controls={navId}
-        aria-label={open ? "Fechar menu" : "Abrir menu"}
+        aria-label={open ? t("shell.nav.closeMenu") : t("shell.nav.openMenu")}
         data-testid="mobile-nav-toggle"
         onClick={() => setOpen((prev) => !prev)}
       >
@@ -91,7 +93,7 @@ export function MobileNav({ children }: MobileNavProps) {
 
       <nav
         id={navId}
-        aria-label="Navegação principal"
+        aria-label={t("shell.nav.mainAriaLabel")}
         className="header-nav"
         data-open={open ? "true" : "false"}
         onClick={handleNavClick}

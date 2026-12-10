@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/i18n/client";
+
 interface JobsPaginationProps {
   hasMore: boolean;
   nextCursor: string | null;
@@ -13,6 +15,8 @@ export function JobsPagination({
   loadingMore,
   onLoadMore,
 }: JobsPaginationProps) {
+  const t = useT();
+
   if (!hasMore || !nextCursor) {
     return null;
   }
@@ -25,7 +29,9 @@ export function JobsPagination({
         disabled={loadingMore}
         onClick={() => onLoadMore(nextCursor)}
       >
-        {loadingMore ? "Carregando mais..." : "Carregar mais"}
+        {loadingMore
+          ? t("jobs.pagination.loadingMore")
+          : t("jobs.pagination.loadMore")}
       </button>
     </div>
   );

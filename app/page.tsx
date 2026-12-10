@@ -4,6 +4,8 @@ import { Info } from "lucide-react";
 import { DEMO_JOBS } from "@/fixtures/demo-jobs";
 import { getServerOptionalSession } from "@/services/auth/server-session";
 import { DemoJobsWidget } from "@/components/landing/demo-jobs-widget";
+import { getLocale } from "@/i18n/server";
+import { getT } from "@/i18n/translator";
 
 const CONNECTED_PORTALS = [
   "Gupy",
@@ -16,30 +18,35 @@ const CONNECTED_PORTALS = [
   "ProgramaThor",
 ] as const;
 
-const HOME_TITLE = "RadarDev — Portal de vagas para desenvolvedores";
-const HOME_DESCRIPTION =
-  "Agregador de vagas para desenvolvedores em modo só links com filtros técnicos e rastreamento pessoal de candidaturas.";
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getLocale();
+  const t = getT(locale);
+  const title = t("metadata.siteTitle");
+  const description = t("metadata.siteDescription");
 
-export const metadata: Metadata = {
-  title: HOME_TITLE,
-  description: HOME_DESCRIPTION,
-  alternates: { canonical: "/" },
-  openGraph: {
-    type: "website",
-    locale: "pt_BR",
-    siteName: "RadarDev",
-    title: HOME_TITLE,
-    description: HOME_DESCRIPTION,
-    url: "/",
-  },
-  twitter: {
-    card: "summary",
-    title: HOME_TITLE,
-    description: HOME_DESCRIPTION,
-  },
-};
+  return {
+    title,
+    description,
+    alternates: { canonical: "/" },
+    openGraph: {
+      type: "website",
+      locale: locale === "pt-BR" ? "pt_BR" : "en_US",
+      siteName: "RadarDev",
+      title,
+      description,
+      url: "/",
+    },
+    twitter: {
+      card: "summary",
+      title,
+      description,
+    },
+  };
+}
 
 export default async function HomePage() {
+  const locale = await getLocale();
+  const t = getT(locale);
   const session = await getServerOptionalSession();
 
   return (
@@ -48,37 +55,34 @@ export default async function HomePage() {
         <div className="landing-hero-demo">
           <div className="landing-hero">
             <h1 id="conteudo-principal" tabIndex={-1} className="landing-h1">
-              Vagas de desenvolvimento, com filtros técnicos.
+              {t("landing.heroTitle")}
             </h1>
-            <p className="landing-subtitle">
-              Pesquise por stack, nível, contrato ou formato de trabalho. Salve
-              uma oportunidade e volte ao seu histórico quando precisar.
-            </p>
+            <p className="landing-subtitle">{t("landing.heroSubtitle")}</p>
 
             <div className="landing-ctas">
               {session ? (
                 <Link href="/vagas" className="portal-btn portal-btn--primary">
-                  Ir para minhas vagas
+                  {t("landing.ctaGoToJobs")}
                 </Link>
               ) : (
                 <Link
                   href="/cadastro"
                   className="portal-btn portal-btn--primary"
                 >
-                  Criar conta
+                  {t("landing.ctaCreateAccount")}
                 </Link>
               )}
               <a
                 href="#demo-ao-vivo"
                 className="portal-btn portal-btn--secondary"
               >
-                Testar a demonstração
+                {t("landing.ctaTryDemo")}
               </a>
             </div>
 
             <div className="sources-strip">
               <span className="sources-strip-label">
-                Fontes
+                {t("landing.sourcesLabel")}
               </span>
               <div className="sources-strip-badges">
                 {CONNECTED_PORTALS.map((portal) => (
@@ -94,8 +98,7 @@ export default async function HomePage() {
                   className="notice-icon"
                   aria-hidden="true"
                 />{" "}
-                A candidatura acontece no site de origem. Os resultados abaixo
-                são exemplos para testar os filtros.
+                {t("landing.honestLinksNote")}
               </p>
             </div>
           </div>
@@ -105,37 +108,32 @@ export default async function HomePage() {
 
         <section className="landing-steps" aria-labelledby="landing-steps-title">
           <h2 id="landing-steps-title" className="landing-steps-heading">
-            Sobre a busca
+            {t("landing.stepsTitle")}
           </h2>
           <ol className="landing-steps-list">
-          <li className="landing-step">
-            <span className="landing-step-num" aria-hidden="true">01</span>
-            <h3 className="landing-step-title">Busque com filtros de desenvolvimento</h3>
-            <p className="landing-step-text">
-              Combine stack exata (C# e .NET sem ruído), senioridade, contrato,
-              modalidade e faixa salarial.
-            </p>
-          </li>
-          <li className="landing-step">
-            <span className="landing-step-num" aria-hidden="true">02</span>
-            <h3 className="landing-step-title">
-              Confira o endereço da vaga
-            </h3>
-            <p className="landing-step-text">
-              Veja sempre o domínio HTTPS de destino antes de sair do portal e
-              abra em nova aba com proteção.
-            </p>
-          </li>
-          <li className="landing-step">
-            <span className="landing-step-num" aria-hidden="true">03</span>
-            <h3 className="landing-step-title">
-              Volte ao seu histórico
-            </h3>
-            <p className="landing-step-text">
-              Salve vagas, registre links abertos e avance manualmente de
-              candidatura até entrevista e proposta.
-            </p>
-          </li>
+            <li className="landing-step">
+              <span className="landing-step-num" aria-hidden="true">01</span>
+              <h3 className="landing-step-title">
+                {t("landing.steps.oneTitle")}
+              </h3>
+              <p className="landing-step-text">{t("landing.steps.oneText")}</p>
+            </li>
+            <li className="landing-step">
+              <span className="landing-step-num" aria-hidden="true">02</span>
+              <h3 className="landing-step-title">
+                {t("landing.steps.twoTitle")}
+              </h3>
+              <p className="landing-step-text">{t("landing.steps.twoText")}</p>
+            </li>
+            <li className="landing-step">
+              <span className="landing-step-num" aria-hidden="true">03</span>
+              <h3 className="landing-step-title">
+                {t("landing.steps.threeTitle")}
+              </h3>
+              <p className="landing-step-text">
+                {t("landing.steps.threeText")}
+              </p>
+            </li>
           </ol>
         </section>
       </div>

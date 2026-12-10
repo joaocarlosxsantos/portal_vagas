@@ -7,7 +7,13 @@ import type {
   WorkMode,
 } from "@/db/contracts";
 import type { ClientJobsSearchParams } from "@/lib/client/jobs-api";
-import { formatJobSourceLabel } from "@/lib/client/jobs-format";
+import { useLocale, useT } from "@/i18n/client";
+import {
+  formatContractLabel,
+  formatJobSourceLabel,
+  formatSeniorityLabel,
+  formatWorkModeLabel,
+} from "@/lib/client/jobs-format";
 import type { StackFacet } from "@/services/jobs/stack-tags";
 import { useState } from "react";
 
@@ -238,6 +244,8 @@ export function JobsFiltersPanel({
   errorMessage = null,
   announceStatus = false,
 }: JobsFiltersPanelProps) {
+  const t = useT();
+  const locale = useLocale();
   const [stackSearch, setStackSearch] = useState("");
   const [showAllStacks, setShowAllStacks] = useState(false);
   const showCompletedStatus =
@@ -251,21 +259,25 @@ export function JobsFiltersPanel({
     stackSearch,
     showAllStacks
   );
+  const jobWord =
+    resultsCount === 1
+      ? t("jobs.toolbar.jobSingular")
+      : t("jobs.toolbar.jobPlural");
 
   return (
     <div className="filter-groups">
       <div className="filter-panel-feedback">
-        <p className="filter-panel-hint">Os resultados atualizam ao mudar os filtros</p>
+        <p className="filter-panel-hint">{t("jobs.filters.autoUpdateHint")}</p>
         {isSearching ? (
           <div
             className="filter-panel-busy"
             data-testid={`${idPrefix}-filter-searching`}
           >
             <progress
-              aria-label="Buscando vagas"
+              aria-label={t("jobs.toolbar.searchingJobsAria")}
               className="portal-progress-inline"
             />
-            <span>Buscando...</span>
+            <span>{t("jobs.toolbar.searching")}</span>
           </div>
         ) : null}
         {!isSearching && errorMessage ? (
@@ -289,19 +301,19 @@ export function JobsFiltersPanel({
           data-search-seq={completedSearchCount}
         >
           {showCompletedStatus
-            ? `Busca concluída${lastUpdatedTime ? ` às ${lastUpdatedTime}` : ""} · ${resultsCount} ${resultsCount === 1 ? "vaga" : "vagas"}${hasMore ? "+" : ""}`
+            ? `${t("jobs.toolbar.searchDonePrefix")}${lastUpdatedTime ? t("jobs.toolbar.searchDoneAt", { time: lastUpdatedTime }) : ""} · ${resultsCount} ${jobWord}${hasMore ? "+" : ""}`
             : ""}
         </p>
       </div>
 
       <div className="filter-group">
-        <h3 className="filter-group-title">Stack / Tecnologias</h3>
+        <h3 className="filter-group-title">{t("jobs.filters.stackTitle")}</h3>
         {stackFacets.length > INITIAL_STACK_FACETS_LIMIT ? (
           <input
             className="portal-input stack-filter-search"
             type="search"
-            aria-label="Buscar stack ou tecnologia"
-            placeholder="Buscar tecnologia"
+            aria-label={t("jobs.filters.stackSearchAria")}
+            placeholder={t("jobs.filters.stackSearchPlaceholder")}
             value={stackSearch}
             onChange={(event) => setStackSearch(event.target.value)}
           />
@@ -322,8 +334,16 @@ export function JobsFiltersPanel({
               <span>{opt.label} <small>({opt.count})</small></span>
             </label>
           ))}
-          {stackFacets.length === 0 ? <p className="filter-panel-hint">Nenhuma tecnologia nas vagas disponíveis.</p> : null}
-          {stackFacets.length > 0 && hasStackSearch && visibleStackFacets.length === 0 ? <p className="filter-panel-hint">Nenhuma tecnologia encontrada.</p> : null}
+          {stackFacets.length === 0 ? (
+            <p className="filter-panel-hint">
+              {t("jobs.filters.noStacksAvailable")}
+            </p>
+          ) : null}
+          {stackFacets.length > 0 && hasStackSearch && visibleStackFacets.length === 0 ? (
+            <p className="filter-panel-hint">
+              {t("jobs.filters.noStacksFound")}
+            </p>
+          ) : null}
         </div>
         {canToggleStackLimit ? (
           <button
@@ -334,14 +354,14 @@ export function JobsFiltersPanel({
             onClick={() => setShowAllStacks((prev) => !prev)}
           >
             {showAllStacks
-              ? "Mostrar menos"
-              : `Mostrar todas (${stackFacets.length})`}
+              ? t("jobs.filters.showLess")
+              : t("jobs.filters.showAll", { count: stackFacets.length })}
           </button>
         ) : null}
       </div>
 
       <div className="filter-group">
-        <h3 className="filter-group-title">Modalidade</h3>
+        <h3 className="filter-group-title">{t("jobs.filters.workModeTitle")}</h3>
         <div className="filter-check-list">
           {WORK_MODE_FILTER_OPTIONS.map((opt) => (
             <label key={opt.value} className="filter-check-label">
@@ -355,14 +375,14 @@ export function JobsFiltersPanel({
                   })
                 }
               />
-              <span>{opt.label}</span>
+              <span>{formatWorkModeLabel(opt.value, locale)}</span>
             </label>
           ))}
         </div>
       </div>
 
       <div className="filter-group">
-        <h3 className="filter-group-title">Senioridade</h3>
+        <h3 className="filter-group-title">{t("jobs.filters.seniorityTitle")}</h3>
         <div className="filter-check-list">
           {SENIORITY_FILTER_OPTIONS.map((opt) => (
             <label key={opt.value} className="filter-check-label">
@@ -376,14 +396,14 @@ export function JobsFiltersPanel({
                   })
                 }
               />
-              <span>{opt.label}</span>
+              <span>{formatSeniorityLabel(opt.value, locale)}</span>
             </label>
           ))}
         </div>
       </div>
 
       <div className="filter-group">
-        <h3 className="filter-group-title">Tipo de contrato</h3>
+        <h3 className="filter-group-title">{t("jobs.filters.contractTitle")}</h3>
         <div className="filter-check-list">
           {CONTRACT_FILTER_OPTIONS.map((opt) => (
             <label key={opt.value} className="filter-check-label">
@@ -397,20 +417,22 @@ export function JobsFiltersPanel({
                   })
                 }
               />
-              <span>{opt.label}</span>
+              <span>{formatContractLabel(opt.value, locale)}</span>
             </label>
           ))}
         </div>
       </div>
 
       <div className="filter-group">
-        <h3 className="filter-group-title">País e localização</h3>
+        <h3 className="filter-group-title">
+          {t("jobs.filters.countryLocationTitle")}
+        </h3>
         <div>
           <label
             htmlFor={`${idPrefix}-country`}
             className="filter-field-label"
           >
-            País
+            {t("jobs.filters.countryLabel")}
           </label>
           <select
             id={`${idPrefix}-country`}
@@ -420,12 +442,12 @@ export function JobsFiltersPanel({
               onChange({ ...filters, country: e.target.value })
             }
           >
-            <option value="">Todos os países</option>
-            <option value="BR">Brasil (BR)</option>
-            <option value="US">Estados Unidos (US)</option>
-            <option value="PT">Portugal (PT)</option>
-            <option value="DE">Alemanha (DE)</option>
-            <option value="GB">Reino Unido (GB)</option>
+            <option value="">{t("jobs.filters.allCountries")}</option>
+            <option value="BR">{t("jobs.filters.countries.BR")}</option>
+            <option value="US">{t("jobs.filters.countries.US")}</option>
+            <option value="PT">{t("jobs.filters.countries.PT")}</option>
+            <option value="DE">{t("jobs.filters.countries.DE")}</option>
+            <option value="GB">{t("jobs.filters.countries.GB")}</option>
           </select>
         </div>
         <div>
@@ -433,14 +455,14 @@ export function JobsFiltersPanel({
             htmlFor={`${idPrefix}-location`}
             className="filter-field-label"
           >
-            Cidade / Região
+            {t("jobs.filters.locationLabel")}
           </label>
           <input
             id={`${idPrefix}-location`}
             type="text"
             maxLength={100}
             className="portal-input"
-            placeholder="Ex: São Paulo, Remoto"
+            placeholder={t("jobs.filters.locationPlaceholder")}
             value={filters.location}
             onChange={(e) =>
               onChange({ ...filters, location: e.target.value })
@@ -450,14 +472,16 @@ export function JobsFiltersPanel({
       </div>
 
       <div className="filter-group">
-        <h3 className="filter-group-title">Faixa salarial</h3>
+        <h3 className="filter-group-title">
+          {t("jobs.filters.salaryRangeTitle")}
+        </h3>
         <div className="filter-salary-grid">
           <div>
             <label
               htmlFor={`${idPrefix}-salary-min`}
               className="filter-field-label"
             >
-              Mínimo
+              {t("jobs.filters.salaryMin")}
             </label>
             <input
               id={`${idPrefix}-salary-min`}
@@ -476,7 +500,7 @@ export function JobsFiltersPanel({
               htmlFor={`${idPrefix}-salary-max`}
               className="filter-field-label"
             >
-              Máximo
+              {t("jobs.filters.salaryMax")}
             </label>
             <input
               id={`${idPrefix}-salary-max`}
@@ -498,7 +522,7 @@ export function JobsFiltersPanel({
               htmlFor={`${idPrefix}-currency`}
               className="filter-field-label"
             >
-              Moeda
+              {t("jobs.filters.currency")}
             </label>
             <select
               id={`${idPrefix}-currency`}
@@ -511,7 +535,7 @@ export function JobsFiltersPanel({
                 })
               }
             >
-              <option value="">Qualquer</option>
+              <option value="">{t("jobs.filters.any")}</option>
               <option value="BRL">BRL</option>
               <option value="USD">USD</option>
               <option value="EUR">EUR</option>
@@ -522,7 +546,7 @@ export function JobsFiltersPanel({
               htmlFor={`${idPrefix}-period`}
               className="filter-field-label"
             >
-              Período
+              {t("jobs.filters.period")}
             </label>
             <select
               id={`${idPrefix}-period`}
@@ -537,10 +561,10 @@ export function JobsFiltersPanel({
                 })
               }
             >
-              <option value="">Qualquer</option>
-              <option value="month">/mês</option>
-              <option value="year">/ano</option>
-              <option value="hour">/hora</option>
+              <option value="">{t("jobs.filters.any")}</option>
+              <option value="month">{t("jobs.filters.periodMonth")}</option>
+              <option value="year">{t("jobs.filters.periodYear")}</option>
+              <option value="hour">{t("jobs.filters.periodHour")}</option>
             </select>
           </div>
         </div>
@@ -553,13 +577,13 @@ export function JobsFiltersPanel({
               onChange({ ...filters, hasSalary: e.target.checked })
             }
           />
-          <span>Apenas com salário informado</span>
+          <span>{t("jobs.filters.onlyWithSalary")}</span>
         </label>
       </div>
 
       {availableSourceKeys.length > 0 ? (
         <div className="filter-group">
-          <h3 className="filter-group-title">Portal de origem</h3>
+          <h3 className="filter-group-title">{t("jobs.filters.sourceTitle")}</h3>
           <div className="filter-check-list">
             {availableSourceKeys.map((key) => (
               <label key={key} className="filter-check-label">
@@ -582,7 +606,7 @@ export function JobsFiltersPanel({
 
       <div className="filter-group">
         <label htmlFor={`${idPrefix}-posted`} className="filter-group-title">
-          Publicado em
+          {t("jobs.filters.postedAtTitle")}
         </label>
         <select
           id={`${idPrefix}-posted`}
@@ -595,11 +619,11 @@ export function JobsFiltersPanel({
             })
           }
         >
-          <option value="">Qualquer data</option>
-          <option value="24h">Últimas 24h</option>
-          <option value="3d">Últimos 3 dias</option>
-          <option value="7d">Últimos 7 dias</option>
-          <option value="30d">Últimos 30 dias</option>
+          <option value="">{t("jobs.filters.anyDate")}</option>
+          <option value="24h">{t("jobs.filters.posted24h")}</option>
+          <option value="3d">{t("jobs.filters.posted3d")}</option>
+          <option value="7d">{t("jobs.filters.posted7d")}</option>
+          <option value="30d">{t("jobs.filters.posted30d")}</option>
         </select>
       </div>
 
@@ -609,7 +633,7 @@ export function JobsFiltersPanel({
           className="portal-btn portal-btn--secondary"
           onClick={onClearAll}
         >
-          Limpar filtros
+          {t("jobs.filters.clearFilters")}
         </button>
       </div>
     </div>

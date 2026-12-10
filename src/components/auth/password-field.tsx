@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { Eye, EyeOff } from "lucide-react";
+import { useT } from "@/i18n/client";
 
 interface PasswordFieldProps {
   id: string;
@@ -34,6 +35,7 @@ export function PasswordField({
   disabled,
   inputRef,
 }: PasswordFieldProps) {
+  const t = useT();
   const [visible, setVisible] = useState(false);
   const boxRef = useRef<HTMLDivElement | null>(null);
 
@@ -102,7 +104,11 @@ export function PasswordField({
           className="auth-password-toggle"
           onClick={() => setVisible((prev) => !prev)}
           aria-pressed={visible}
-          aria-label={visible ? "Ocultar senha" : "Mostrar senha"}
+          aria-label={
+            visible
+              ? t("auth.fields.hidePasswordAria")
+              : t("auth.fields.showPasswordAria")
+          }
           disabled={disabled}
         >
           {visible ? (
@@ -110,7 +116,11 @@ export function PasswordField({
           ) : (
             <Eye size={16} strokeWidth={1.75} aria-hidden="true" />
           )}
-          <span>{visible ? "Ocultar" : "Mostrar"}</span>
+          <span>
+            {visible
+              ? t("auth.fields.hidePassword")
+              : t("auth.fields.showPassword")}
+          </span>
         </button>
       </div>
 

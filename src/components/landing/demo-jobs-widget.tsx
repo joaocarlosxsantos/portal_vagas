@@ -6,6 +6,7 @@ import { Bookmark, BookmarkCheck, Check, Search, X } from "lucide-react";
 import type { DemoJobItemDto } from "@/services/jobs/dto";
 import { jobsApiClient } from "@/lib/client/jobs-api";
 import { JobCard } from "@/components/jobs/job-card";
+import { useT } from "@/i18n/client";
 
 const DEMO_REFERENCE_MS = Date.parse("2026-12-01T18:00:00.000Z");
 const DEMO_SAVED_STORAGE_KEY = "radardev_demo_saved_ids";
@@ -50,12 +51,12 @@ function subscribeDemoSaved(callback: () => void): () => void {
 
 type DemoChipKey = "pj" | "clt" | "remote" | "junior" | "usd";
 
-const DEMO_CHIPS: ReadonlyArray<{ key: DemoChipKey; label: string }> = [
-  { key: "pj", label: "PJ" },
-  { key: "clt", label: "CLT" },
-  { key: "remote", label: "Remoto" },
-  { key: "junior", label: "Júnior" },
-  { key: "usd", label: "Exterior (USD)" },
+const DEMO_CHIP_KEYS: readonly DemoChipKey[] = [
+  "pj",
+  "clt",
+  "remote",
+  "junior",
+  "usd",
 ];
 
 interface DemoJobsWidgetProps {
@@ -63,6 +64,7 @@ interface DemoJobsWidgetProps {
 }
 
 export function DemoJobsWidget({ initialItems }: DemoJobsWidgetProps) {
+  const t = useT();
   const [query, setQuery] = useState("");
   const [selectedChips, setSelectedChips] = useState<DemoChipKey[]>([]);
   const [fetchedResult, setFetchedResult] = useState<{
@@ -200,11 +202,9 @@ export function DemoJobsWidget({ initialItems }: DemoJobsWidgetProps) {
     >
       <div className="demo-panel-header">
         <h2 id="demo-widget-title" className="demo-panel-title">
-          Busca interativa
+          {t("landing.demo.title")}
         </h2>
-        <span className="demo-data-note">
-          Demonstração interativa · Dados de exemplo
-        </span>
+        <span className="demo-data-note">{t("landing.demo.dataNote")}</span>
       </div>
 
       <div className="demo-controls">
@@ -216,13 +216,13 @@ export function DemoJobsWidget({ initialItems }: DemoJobsWidgetProps) {
             aria-hidden="true"
           />
           <label htmlFor="demo-search-input" className="visually-hidden">
-            Filtrar vagas da demonstração
+            {t("landing.demo.searchLabel")}
           </label>
           <input
             id="demo-search-input"
             type="search"
             className="portal-input search-input-with-icon"
-            placeholder="Buscar nos exemplos por cargo, stack ou empresa"
+            placeholder={t("landing.demo.searchPlaceholder")}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             maxLength={100}
@@ -233,7 +233,7 @@ export function DemoJobsWidget({ initialItems }: DemoJobsWidgetProps) {
               type="button"
               className="search-clear-btn"
               onClick={() => setQuery("")}
-              aria-label="Limpar busca da demonstração"
+              aria-label={t("landing.demo.clearSearchAriaLabel")}
             >
               <X size={15} strokeWidth={2} aria-hidden="true" />
             </button>
@@ -243,19 +243,19 @@ export function DemoJobsWidget({ initialItems }: DemoJobsWidgetProps) {
         <div
           className="demo-chips-row"
           role="group"
-          aria-label="Filtros rápidos da demonstração"
+          aria-label={t("landing.demo.chipsGroupAriaLabel")}
         >
-          {DEMO_CHIPS.map((chip) => {
-            const active = selectedChips.includes(chip.key);
+          {DEMO_CHIP_KEYS.map((chipKey) => {
+            const active = selectedChips.includes(chipKey);
             return (
               <button
-                key={chip.key}
+                key={chipKey}
                 type="button"
                 className="filter-chip"
                 aria-pressed={active}
-                onClick={() => toggleChip(chip.key)}
+                onClick={() => toggleChip(chipKey)}
               >
-                {chip.label}
+                {t(`landing.demo.chips.${chipKey}`)}
               </button>
             );
           })}
@@ -264,9 +264,7 @@ export function DemoJobsWidget({ initialItems }: DemoJobsWidgetProps) {
 
       {filteredItems.length === 0 ? (
         <div className="empty-state-panel">
-          <p className="empty-state-title">
-            Nenhuma vaga de exemplo corresponde a este filtro.
-          </p>
+          <p className="empty-state-title">{t("landing.demo.emptyTitle")}</p>
           <button
             type="button"
             className="portal-btn portal-btn--secondary"
@@ -275,7 +273,7 @@ export function DemoJobsWidget({ initialItems }: DemoJobsWidgetProps) {
               setSelectedChips([]);
             }}
           >
-            Limpar filtros da demo
+            {t("landing.demo.clearFilters")}
           </button>
         </div>
       ) : (
@@ -330,7 +328,11 @@ export function DemoJobsWidget({ initialItems }: DemoJobsWidgetProps) {
                           aria-hidden="true"
                         />
                       )}
-                      <span>{isSaved ? "Salva" : "Salvar"}</span>
+                      <span>
+                        {isSaved
+                          ? t("landing.demo.saved")
+                          : t("landing.demo.save")}
+                      </span>
                     </button>
 
                     <button
@@ -351,8 +353,8 @@ export function DemoJobsWidget({ initialItems }: DemoJobsWidgetProps) {
                       ) : null}
                       <span>
                         {isSimulatedApplied
-                          ? "Simulação: Candidatada"
-                          : "Candidatar-se"}
+                          ? t("landing.demo.simulatedApplied")
+                          : t("landing.demo.apply")}
                       </span>
                     </button>
                   </>
@@ -365,16 +367,15 @@ export function DemoJobsWidget({ initialItems }: DemoJobsWidgetProps) {
                       aria-live="polite"
                     >
                       <span>
-                        Modo demonstração: você marcou{" "}
-                        <strong>{job.title}</strong> como candidatada. Crie sua
-                        conta gratuita para buscar vagas reais e salvar seu
-                        histórico no perfil.
+                        {t("landing.demo.bannerPrefix")}{" "}
+                        <strong>{job.title}</strong>{" "}
+                        {t("landing.demo.bannerMiddle")}
                       </span>
                       <Link
                         href="/cadastro"
                         className="portal-btn portal-btn--primary"
                       >
-                        Criar conta para salvar de verdade
+                        {t("landing.demo.bannerCta")}
                       </Link>
                     </div>
                   ) : null

@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { getLocale } from "@/i18n/server";
+import { getT } from "@/i18n/translator";
 import type { AllowedNextPath } from "@/services/auth/next-path";
 import "../../../app/auth.css";
 
@@ -11,34 +13,33 @@ interface AuthShellProps {
   children: ReactNode;
 }
 
-export function AuthShell({
+export async function AuthShell({
   activeTab,
   nextPath,
   title,
   subtitle,
   children,
 }: AuthShellProps) {
+  const locale = await getLocale();
+  const t = getT(locale);
   const nextQuery = nextPath !== "/vagas" ? `?next=${nextPath}` : "";
 
   return (
     <main className="auth-main">
       <div className="container auth-wrap">
-        <aside className="auth-context" aria-label="Sobre a conta RadarDev">
-          <h2>Volte à sua busca.</h2>
-          <p>
-            As vagas salvas e o histórico de links ficam na sua conta. A
-            candidatura continua no site de origem.
-          </p>
+        <aside className="auth-context" aria-label={t("auth.asideAriaLabel")}>
+          <h2>{t("auth.asideTitle")}</h2>
+          <p>{t("auth.asideBody")}</p>
           <ul className="auth-context-list">
-            <li>Salve vagas e acompanhe cada etapa da candidatura.</li>
-            <li>Filtre por stack, senioridade, contrato e faixa salarial.</li>
-            <li>Acesse links oficiais verificados em HTTPS.</li>
+            <li>{t("auth.asideBullets.one")}</li>
+            <li>{t("auth.asideBullets.two")}</li>
+            <li>{t("auth.asideBullets.three")}</li>
           </ul>
         </aside>
 
         <section className="auth-card" aria-labelledby="conteudo-principal">
           <nav
-            aria-label="Alternar entre entrar e criar conta"
+            aria-label={t("auth.tabsAriaLabel")}
             className="t-tabs"
             data-active={activeTab}
           >
@@ -48,14 +49,14 @@ export function AuthShell({
               className="t-tab"
               aria-current={activeTab === "entrar" ? "page" : undefined}
             >
-              Entrar
+              {t("auth.tabLogin")}
             </Link>
             <Link
               href={`/cadastro${nextQuery}`}
               className="t-tab"
               aria-current={activeTab === "cadastro" ? "page" : undefined}
             >
-              Criar conta
+              {t("auth.tabRegister")}
             </Link>
           </nav>
 
@@ -73,8 +74,7 @@ export function AuthShell({
           {children}
 
           <div className="auth-phase1-notice" role="note">
-            Nesta fase não há recuperação de senha por e-mail. Guarde sua senha
-            com segurança.
+            {t("auth.phase1Notice")}
           </div>
         </section>
       </div>

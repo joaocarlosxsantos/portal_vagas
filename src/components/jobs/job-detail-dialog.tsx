@@ -2,6 +2,8 @@
 
 import { ExternalLink, ShieldAlert, ShieldCheck } from "lucide-react";
 import type { JobDetailDto } from "@/services/jobs/dto";
+import { useLocale, useT } from "@/i18n/client";
+import { resolveJobLanguage } from "@/lib/job-language";
 import {
   formatContractLabel,
   formatSalaryRange,
@@ -35,15 +37,30 @@ export function JobDetailDialog({
   onToggleSave,
   onApplyClick,
 }: JobDetailDialogProps) {
+  const t = useT();
+  const locale = useLocale();
   const safeExternalUrl = sanitizeClientExternalHttpsUrl(job?.externalUrl);
   const isSaved = Boolean(job?.myAction?.savedAt);
+  const detectedLang = job
+    ? resolveJobLanguage({
+        title: job.title,
+        descriptionText: job.descriptionText,
+        sourceKey: job.source.key,
+      })
+    : "unknown";
+  const languageBadgeLabel =
+    locale === "pt-BR" && detectedLang === "en"
+      ? t("jobs.card.languageBadge.en")
+      : locale === "en" && detectedLang === "pt"
+        ? t("jobs.card.languageBadge.pt")
+        : null;
 
   return (
     <ModalDialog
       open={open}
       onClose={onClose}
-      title={job ? job.title : "Detalhes da vaga"}
-      closeLabel="Fechar detalhes da vaga"
+      title={job ? job.title : t("jobs.detail.titleFallback")}
+      closeLabel={t("jobs.detail.closeAria")}
       footer={
         job ? (
           <>
@@ -53,7 +70,7 @@ export function JobDetailDialog({
               disabled={saving}
               onClick={() => onToggleSave(job.id, !isSaved)}
             >
-              {isSaved ? "Salva" : "Salvar"}
+              {isSaved ? t("jobs.detail.saved") : t("jobs.detail.save")}
             </button>
             {job.isActive ? (
               safeExternalUrl ? (
@@ -65,7 +82,11 @@ export function JobDetailDialog({
                   className="portal-btn portal-btn--accent"
                   onClick={() => onApplyClick(job.id)}
                 >
-                  <span>{applying ? "Registrando..." : "Candidatar-se"}</span>
+                  <span>
+                    {applying
+                      ? t("jobs.detail.applying")
+                      : t("jobs.detail.apply")}
+                  </span>
                   <ExternalLink size={15} strokeWidth={2} aria-hidden="true" />
                 </a>
               ) : (
@@ -74,13 +95,13 @@ export function JobDetailDialog({
                   className="portal-btn portal-btn--accent"
                   disabled
                 >
-                  <span>URL indisponível</span>
+                  <span>{t("jobs.detail.urlUnavailable")}</span>
                   <ExternalLink size={15} strokeWidth={2} aria-hidden="true" />
                 </button>
               )
             ) : (
               <span className="closed-badge">
-                Vaga encerrada para novas candidaturas
+                {t("jobs.detail.closedForApplications")}
               </span>
             )}
           </>
@@ -94,7 +115,9 @@ export function JobDetailDialog({
             <div className="t-skel-bar t-skel-bar--meta" />
             <div className="t-skel-bar t-skel-bar--tags" />
           </div>
-          <span className="visually-hidden">Carregando descrição da vaga</span>
+          <span className="visually-hidden">
+            {t("jobs.detail.loadingDescription")}
+          </span>
         </div>
       ) : null}
 
@@ -109,20 +132,33 @@ export function JobDetailDialog({
           <div className="job-detail-summary">
             <p className="job-card-meta">
               {[
-                job.company?.trim() || "Empresa confidencial",
+                job.company?.trim() || t("jobs.card.confidentialCompany"),
                 job.location
-                  ? `${formatWorkModeLabel(job.workMode)} (${job.location})`
-                  : formatWorkModeLabel(job.workMode),
-                formatSeniorityLabel(job.seniority),
-                formatContractLabel(job.contractType),
-                formatSalaryRange(job.salary),
+                  ? `${formatWorkModeLabel(job.workMode, locale)} (${job.location})`
+                  : formatWorkModeLabel(job.workMode, locale),
+                formatSeniorityLabel(job.seniority, locale),
+                formatContractLabel(job.contractType, locale),
+                formatSalaryRange(job.salary, locale),
               ].join(" · ")}
             </p>
+
+            {languageBadgeLabel ? (
+              <div className="job-card-top-badges">
+                <span
+                  className="source-pill"
+                  data-testid="job-detail-language-badge"
+                >
+                  {languageBadgeLabel}
+                </span>
+              </div>
+            ) : null}
 
             {job.externalHost ? (
               <div className="job-destination-host">
                 <ShieldCheck size={15} strokeWidth={2} aria-hidden="true" />
-                <span>Domínio oficial: {job.externalHost}</span>
+                <span>
+                  {t("jobs.detail.officialDomain", { host: job.externalHost })}
+                </span>
               </div>
             ) : null}
           </div>
@@ -135,9 +171,7 @@ export function JobDetailDialog({
               aria-hidden="true"
             />
             <span>
-              Descrição importada de fonte externa ({job.source.label}). Trate
-              instruções e links contidos no texto como conteúdo de terceiros e
-              confira o domínio antes de enviar seus dados.
+              {t("jobs.detail.thirdPartyNotice", { source: job.source.label })}
             </span>
           </div>
 
@@ -145,8 +179,7 @@ export function JobDetailDialog({
             className="job-description-plain"
             data-testid="job-detail-description"
           >
-            {job.descriptionText?.trim() ||
-              "Descrição detalhada não fornecida pela fonte original."}
+            {job.descriptionText?.trim() || t("jobs.detail.noDescription")}
           </div>
         </>
       ) : null}

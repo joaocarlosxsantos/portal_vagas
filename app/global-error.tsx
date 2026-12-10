@@ -24,7 +24,7 @@ export default function GlobalError({ error, reset }: GlobalErrorProps) {
   return (
     <html lang="pt-BR">
       <head>
-        <title>Erro inesperado — RadarDev</title>
+        <title>Erro inesperado / Unexpected error — RadarDev</title>
       </head>
       <body
         style={{
@@ -51,11 +51,12 @@ export default function GlobalError({ error, reset }: GlobalErrorProps) {
           }}
         >
           <h1 style={{ margin: "0 0 12px", fontSize: "1.5rem" }}>
-            Erro inesperado
+            Erro inesperado / Unexpected error
           </h1>
           <p style={{ margin: "0 0 16px", color: "#52544e", lineHeight: 1.5 }}>
             Ocorreu uma falha ao carregar o aplicativo. Tente novamente em
-            instantes.
+            instantes. / Something went wrong loading the app. Please try again
+            shortly.
           </p>
           {digest ? (
             <p
@@ -65,7 +66,7 @@ export default function GlobalError({ error, reset }: GlobalErrorProps) {
                 fontSize: "0.875rem",
               }}
             >
-              Código de referência: {digest}
+              Código / Reference code: {digest}
             </p>
           ) : null}
           <div
@@ -89,7 +90,7 @@ export default function GlobalError({ error, reset }: GlobalErrorProps) {
                 cursor: "pointer",
               }}
             >
-              Tentar novamente
+              Tentar novamente / Try again
             </button>
             <Link
               href="/"
@@ -102,7 +103,7 @@ export default function GlobalError({ error, reset }: GlobalErrorProps) {
                 fontWeight: 500,
               }}
             >
-              Voltar ao início
+              Voltar ao início / Back to home
             </Link>
           </div>
         </main>

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useLocale, useT } from "@/i18n/client";
 import { authApiClient } from "@/lib/client/auth-api";
 import {
   validateEmailField,
@@ -17,6 +18,8 @@ interface RegisterFormProps {
 }
 
 export function RegisterForm({ nextPath }: RegisterFormProps) {
+  const locale = useLocale();
+  const t = useT();
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -79,13 +82,13 @@ export function RegisterForm({ nextPath }: RegisterFormProps) {
 
     return (
       <div className="auth-register-done" role="status" aria-live="polite">
-        <p className="auth-register-done-title">Cadastro recebido</p>
+        <p className="auth-register-done-title">{t("auth.register.doneTitle")}</p>
         <p className="auth-register-done-body">{acceptedMessage}</p>
         <Link
           href={`/entrar${nextQuery}`}
           className="nav-link nav-link--primary"
         >
-          Ir para Entrar
+          {t("auth.register.doneCta")}
         </Link>
       </div>
     );
@@ -99,9 +102,9 @@ export function RegisterForm({ nextPath }: RegisterFormProps) {
 
     setFormError(null);
 
-    const nextNameError = validateNameField(fullName);
-    const nextEmailError = validateEmailField(email);
-    const nextPasswordError = validatePasswordField(password);
+    const nextNameError = validateNameField(fullName, locale);
+    const nextEmailError = validateEmailField(email, locale);
+    const nextPasswordError = validatePasswordField(password, locale);
 
     setNameError(nextNameError);
     setEmailError(nextEmailError);
@@ -172,7 +175,7 @@ export function RegisterForm({ nextPath }: RegisterFormProps) {
 
       <div className={`t-input-wrap${nameError ? " is-error" : ""}`}>
         <label htmlFor="full-name" className="auth-label">
-          <span>Nome completo</span>
+          <span>{t("auth.fields.fullName")}</span>
           <span className="auth-required-mark" aria-hidden="true">
             *
           </span>
@@ -194,7 +197,7 @@ export function RegisterForm({ nextPath }: RegisterFormProps) {
             }}
             onBlur={() => {
               if (fullName.length > 0) {
-                setNameError(validateNameField(fullName));
+                setNameError(validateNameField(fullName, locale));
               }
             }}
             disabled={phase !== "idle"}
@@ -210,7 +213,7 @@ export function RegisterForm({ nextPath }: RegisterFormProps) {
 
       <div className={`t-input-wrap${emailError ? " is-error" : ""}`}>
         <label htmlFor="email" className="auth-label">
-          <span>E-mail</span>
+          <span>{t("auth.fields.email")}</span>
           <span className="auth-required-mark" aria-hidden="true">
             *
           </span>
@@ -234,7 +237,7 @@ export function RegisterForm({ nextPath }: RegisterFormProps) {
             }}
             onBlur={() => {
               if (email.length > 0) {
-                setEmailError(validateEmailField(email));
+                setEmailError(validateEmailField(email, locale));
               }
             }}
             disabled={phase !== "idle"}
@@ -251,7 +254,7 @@ export function RegisterForm({ nextPath }: RegisterFormProps) {
       <PasswordField
         id="new-password"
         name="password"
-        label="Senha"
+        label={t("auth.fields.password")}
         value={password}
         onChange={(value) => {
           setPassword(value);
@@ -260,23 +263,23 @@ export function RegisterForm({ nextPath }: RegisterFormProps) {
         }}
         onBlur={() => {
           if (password.length > 0) {
-            setPasswordError(validatePasswordField(password));
+            setPasswordError(validatePasswordField(password, locale));
           }
         }}
         error={passwordError}
         shakeCount={passwordShake}
         autoComplete="new-password"
         minLength={15}
-        hint="Mínimo de 15 caracteres (máx. 128 caracteres / 512 bytes UTF-8). Espaços e gerenciadores de senha são aceitos."
+        hint={t("auth.register.passwordHint")}
         disabled={phase !== "idle"}
         inputRef={passwordRef}
       />
 
       <SubmitStatus
         phase={phase}
-        idleLabel="Criar conta"
-        loadingLabel="Criando conta..."
-        extendedLabel="Registrando sua conta com segurança..."
+        idleLabel={t("auth.register.submitIdle")}
+        loadingLabel={t("auth.register.submitLoading")}
+        extendedLabel={t("auth.register.submitExtended")}
       />
     </form>
   );

@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { JobSummaryDto, SourceFreshnessDto } from "@/services/jobs/dto";
 import type { StackFacet } from "@/services/jobs/stack-tags";
+import { useLocale, useT } from "@/i18n/client";
+import type { Locale } from "@/i18n/types";
 import { jobsApiClient } from "@/lib/client/jobs-api";
 import { formatFreshnessStateLabel } from "@/lib/client/jobs-format";
 import { JobDetailDialog } from "@/components/jobs/job-detail-dialog";
@@ -30,11 +32,14 @@ import { JobsList } from "@/components/jobs/jobs-list";
 import { JobsPagination } from "@/components/jobs/jobs-pagination";
 import { useJobActions } from "@/components/jobs/use-job-actions";
 
-function formatSearchTimeLabel(asOfIso: string | null): string | null {
+function formatSearchTimeLabel(
+  asOfIso: string | null,
+  locale: Locale
+): string | null {
   if (!asOfIso) return null;
   const parsed = new Date(asOfIso);
   if (Number.isNaN(parsed.getTime())) return null;
-  return new Intl.DateTimeFormat("pt-BR", {
+  return new Intl.DateTimeFormat(locale, {
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit",
@@ -58,6 +63,8 @@ interface JobsExplorerProps {
 }
 
 export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
+  const t = useT();
+  const locale = useLocale();
   const [queryInput, setQueryInput] = useState("");
   const [appliedQuery, setAppliedQuery] = useState("");
   const [sort, setSort] = useState<JobsSortOption>("newest");
@@ -272,8 +279,8 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
   }, [sourceFreshness]);
 
   const activeChips = useMemo(
-    () => buildActiveChips(appliedQuery, filters),
-    [appliedQuery, filters]
+    () => buildActiveChips(appliedQuery, filters, t, locale),
+    [appliedQuery, filters, t, locale]
   );
 
   function removeChip(chip: ActiveChipDescriptor) {
@@ -317,24 +324,36 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
       sourceFreshness.every((s) => s.lastSuccessAt === null),
     [sourceFreshness]
   );
-  const lastUpdatedTime = useMemo(() => formatSearchTimeLabel(asOf), [asOf]);
+  const lastUpdatedTime = useMemo(
+    () => formatSearchTimeLabel(asOf, locale),
+    [asOf, locale]
+  );
 
   const freshnessSummaryText = useMemo(() => {
     if (sourceFreshness.length === 0) {
-      return "Status das fontes carregado pelo catálogo";
+      return t("jobs.freshness.catalog");
     }
     if (allSourcesNeverSynced) {
-      return `${sourceFreshness.length} fontes configuradas · aguardando primeira sincronização.`;
+      return t("jobs.freshness.neverSynced", {
+        count: sourceFreshness.length,
+      });
     }
     const freshCount = sourceFreshness.filter((s) => s.state === "fresh").length;
     const staleCount = sourceFreshness.filter((s) => s.state === "stale").length;
     const statesSample = Array.from(
-      new Set(sourceFreshness.map((s) => formatFreshnessStateLabel(s.state)))
+      new Set(
+        sourceFreshness.map((s) => formatFreshnessStateLabel(s.state, locale))
+      )
     )
       .slice(0, 2)
       .join(", ");
-    return `${sourceFreshness.length} fontes (${freshCount} atualizadas, ${staleCount} pendentes · ${statesSample}).`;
-  }, [sourceFreshness, allSourcesNeverSynced]);
+    return t("jobs.freshness.summary", {
+      total: sourceFreshness.length,
+      fresh: freshCount,
+      stale: staleCount,
+      states: statesSample,
+    });
+  }, [sourceFreshness, allSourcesNeverSynced, locale, t]);
 
   const referenceNowMs = useMemo(
     () => (asOf ? Date.parse(asOf) : undefined),
@@ -351,22 +370,22 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
               tabIndex={-1}
               className="portal-page-title"
             >
-              Explorar vagas
+              {t("jobs.title")}
             </h1>
             <p className="portal-page-subtitle">
-              Sessão ativa para {userName} ({userEmail}).
+              {t("jobs.subtitle", { userName, userEmail })}
             </p>
           </div>
           <Link
             href="/candidaturas"
             className="portal-btn portal-btn--secondary"
           >
-            Minhas Candidaturas
+            {t("jobs.myApplicationsCta")}
           </Link>
         </div>
 
         <div className="vagas-layout">
-          <aside className="vagas-sidebar" aria-label="Filtros de busca">
+          <aside className="vagas-sidebar" aria-label={t("jobs.sidebarAria")}>
             <JobsFiltersPanel
               idPrefix="desktop"
               filters={filters}
@@ -386,7 +405,7 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
 
           <section
             className="vagas-results-col"
-            aria-label="Pesquisa e resultados de vagas"
+            aria-label={t("jobs.resultsAria")}
             aria-busy={isSearching}
           >
             <JobsSearchToolbar
@@ -441,11 +460,7 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
               }
               onApplyClick={(id) => void handleApplyClick(id)}
               onMarkApplied={(id) => void handleMarkApplied(id)}
-              onBlockedUrl={() =>
-                showToast(
-                  "URL externa da vaga inválida ou bloqueada por segurança."
-                )
-              }
+              onBlockedUrl={() => showToast(t("jobs.blockedUrlToast"))}
             />
 
             <JobsPagination

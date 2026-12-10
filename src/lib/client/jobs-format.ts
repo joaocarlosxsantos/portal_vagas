@@ -6,6 +6,7 @@ import type {
   Tier1JobSourceKey,
   WorkMode,
 } from "@/db/contracts";
+import type { Locale } from "@/i18n/types";
 import type { JobSalaryDto, SourceFreshnessState } from "@/services/jobs/dto";
 
 export const SOURCE_LABELS: Record<Tier1JobSourceKey | string, string> = {
@@ -28,36 +29,72 @@ export function formatJobSourceLabel(key: string): string {
   return SOURCE_LABELS[key] ?? key;
 }
 
-const CONTRACT_LABELS: Record<ContractType, string> = {
-  pj: "PJ",
-  clt: "CLT",
-  freelance: "Freelance",
-  other: "Outro",
-  unknown: "Não especificado",
+const CONTRACT_LABELS: Record<Locale, Record<ContractType, string>> = {
+  "pt-BR": {
+    pj: "PJ",
+    clt: "CLT",
+    freelance: "Freelance",
+    other: "Outro",
+    unknown: "Não especificado",
+  },
+  en: {
+    pj: "PJ (Contractor)",
+    clt: "CLT",
+    freelance: "Freelance",
+    other: "Other",
+    unknown: "Not specified",
+  },
 };
 
-const WORK_MODE_LABELS: Record<WorkMode, string> = {
-  remote: "Remoto",
-  hybrid: "Híbrido",
-  onsite: "Presencial",
-  unknown: "Modalidade não informada",
+const WORK_MODE_LABELS: Record<Locale, Record<WorkMode, string>> = {
+  "pt-BR": {
+    remote: "Remoto",
+    hybrid: "Híbrido",
+    onsite: "Presencial",
+    unknown: "Modalidade não informada",
+  },
+  en: {
+    remote: "Remote",
+    hybrid: "Hybrid",
+    onsite: "On-site",
+    unknown: "Work mode not specified",
+  },
 };
 
-const SENIORITY_LABELS: Record<SeniorityLevel, string> = {
-  intern: "Estágio",
-  trainee: "Trainee",
-  junior: "Júnior",
-  mid: "Pleno",
-  senior: "Sênior",
-  lead: "Lead / Staff",
-  unknown: "Não especificado",
+const SENIORITY_LABELS: Record<Locale, Record<SeniorityLevel, string>> = {
+  "pt-BR": {
+    intern: "Estágio",
+    trainee: "Trainee",
+    junior: "Júnior",
+    mid: "Pleno",
+    senior: "Sênior",
+    lead: "Lead / Staff",
+    unknown: "Não especificado",
+  },
+  en: {
+    intern: "Intern",
+    trainee: "Trainee",
+    junior: "Junior",
+    mid: "Mid-level",
+    senior: "Senior",
+    lead: "Lead / Staff",
+    unknown: "Not specified",
+  },
 };
 
-const SALARY_PERIOD_LABELS: Record<SalaryPeriod, string> = {
-  hour: "/hora",
-  month: "/mês",
-  year: "/ano",
-  unknown: "",
+const SALARY_PERIOD_LABELS: Record<Locale, Record<SalaryPeriod, string>> = {
+  "pt-BR": {
+    hour: "/hora",
+    month: "/mês",
+    year: "/ano",
+    unknown: "",
+  },
+  en: {
+    hour: "/hr",
+    month: "/mo",
+    year: "/yr",
+    unknown: "",
+  },
 };
 
 export const APPLICATION_STATUS_LABELS: Record<ApplicationStatus, string> = {
@@ -71,12 +108,41 @@ export const APPLICATION_STATUS_LABELS: Record<ApplicationStatus, string> = {
   archived: "Arquivada",
 };
 
-const SOURCE_FRESHNESS_LABELS: Record<SourceFreshnessState, string> = {
-  fresh: "Atualizada",
-  stale: "Desatualizada",
-  refreshing: "Atualizando",
-  unavailable: "Aguardando coleta",
-  disabled: "Desabilitada",
+const APPLICATION_STATUS_LABELS_BY_LOCALE: Record<
+  Locale,
+  Record<ApplicationStatus, string>
+> = {
+  "pt-BR": APPLICATION_STATUS_LABELS,
+  en: {
+    none: "Saved",
+    opened: "Link opened",
+    applied: "Applied",
+    interview: "Interviewing",
+    offer: "Offer",
+    rejected: "Rejected",
+    withdrawn: "Withdrawn",
+    archived: "Archived",
+  },
+};
+
+const SOURCE_FRESHNESS_LABELS: Record<
+  Locale,
+  Record<SourceFreshnessState, string>
+> = {
+  "pt-BR": {
+    fresh: "Atualizada",
+    stale: "Desatualizada",
+    refreshing: "Atualizando",
+    unavailable: "Aguardando coleta",
+    disabled: "Desabilitada",
+  },
+  en: {
+    fresh: "Fresh",
+    stale: "Stale",
+    refreshing: "Refreshing",
+    unavailable: "Awaiting sync",
+    disabled: "Disabled",
+  },
 };
 
 const SAFE_CLIENT_BLOCKED_HOSTS = new Set([
@@ -158,32 +224,52 @@ export function sanitizeLinkRel(): string {
   return "noopener noreferrer";
 }
 
-export function formatContractLabel(value: ContractType): string {
-  return CONTRACT_LABELS[value] ?? value;
+export function formatContractLabel(
+  value: ContractType,
+  locale: Locale = "pt-BR"
+): string {
+  return CONTRACT_LABELS[locale][value] ?? value;
 }
 
-export function formatWorkModeLabel(value: WorkMode): string {
-  return WORK_MODE_LABELS[value] ?? value;
+export function formatWorkModeLabel(
+  value: WorkMode,
+  locale: Locale = "pt-BR"
+): string {
+  return WORK_MODE_LABELS[locale][value] ?? value;
 }
 
-export function formatSeniorityLabel(value: SeniorityLevel): string {
-  return SENIORITY_LABELS[value] ?? value;
+export function formatSeniorityLabel(
+  value: SeniorityLevel,
+  locale: Locale = "pt-BR"
+): string {
+  return SENIORITY_LABELS[locale][value] ?? value;
 }
 
-export function formatStatusLabel(value: ApplicationStatus): string {
-  return APPLICATION_STATUS_LABELS[value] ?? value;
+export function formatStatusLabel(
+  value: ApplicationStatus,
+  locale: Locale = "pt-BR"
+): string {
+  return APPLICATION_STATUS_LABELS_BY_LOCALE[locale][value] ?? value;
 }
 
-export function formatFreshnessStateLabel(value: SourceFreshnessState): string {
-  return SOURCE_FRESHNESS_LABELS[value] ?? value;
+export function formatFreshnessStateLabel(
+  value: SourceFreshnessState,
+  locale: Locale = "pt-BR"
+): string {
+  return SOURCE_FRESHNESS_LABELS[locale][value] ?? value;
 }
 
-export function formatSalaryRange(salary: JobSalaryDto | null): string {
+export function formatSalaryRange(
+  salary: JobSalaryDto | null,
+  locale: Locale = "pt-BR"
+): string {
+  const notSpecified =
+    locale === "en" ? "Salary not specified" : "Salário não informado";
   if (!salary || (salary.min === null && salary.max === null)) {
-    return "Salário não informado";
+    return notSpecified;
   }
 
-  const fmt = new Intl.NumberFormat("pt-BR", {
+  const fmt = new Intl.NumberFormat(locale, {
     style: "currency",
     currency: salary.currency,
     maximumFractionDigits: 0,
@@ -191,7 +277,7 @@ export function formatSalaryRange(salary: JobSalaryDto | null): string {
 
   const minVal = salary.min !== null ? Number(salary.min) : null;
   const maxVal = salary.max !== null ? Number(salary.max) : null;
-  const period = SALARY_PERIOD_LABELS[salary.period] ?? "";
+  const period = SALARY_PERIOD_LABELS[locale][salary.period] ?? "";
 
   if (minVal !== null && maxVal !== null) {
     if (minVal === maxVal) {
@@ -200,44 +286,49 @@ export function formatSalaryRange(salary: JobSalaryDto | null): string {
     return `${fmt.format(minVal)} – ${fmt.format(maxVal)}${period}`;
   }
   if (minVal !== null) {
-    return `A partir de ${fmt.format(minVal)}${period}`;
+    return locale === "en"
+      ? `From ${fmt.format(minVal)}${period}`
+      : `A partir de ${fmt.format(minVal)}${period}`;
   }
   if (maxVal !== null) {
-    return `Até ${fmt.format(maxVal)}${period}`;
+    return locale === "en"
+      ? `Up to ${fmt.format(maxVal)}${period}`
+      : `Até ${fmt.format(maxVal)}${period}`;
   }
-  return "Salário não informado";
+  return notSpecified;
 }
 
 export function formatRelativeUtcDate(
   isoString: string | null,
-  referenceNowMs: number = Date.now()
+  referenceNowMs: number = Date.now(),
+  locale: Locale = "pt-BR"
 ): string {
   if (!isoString) {
-    return "Data não informada";
+    return locale === "en" ? "Date not specified" : "Data não informada";
   }
   const time = Date.parse(isoString);
   if (Number.isNaN(time)) {
-    return "Data inválida";
+    return locale === "en" ? "Invalid date" : "Data inválida";
   }
 
   const diffMs = referenceNowMs - time;
   const diffMin = Math.floor(diffMs / 60_000);
   if (diffMin < 1) {
-    return "agora";
+    return locale === "en" ? "now" : "agora";
   }
   if (diffMin < 60) {
-    return `há ${diffMin} min`;
+    return locale === "en" ? `${diffMin} min ago` : `há ${diffMin} min`;
   }
   const diffHours = Math.floor(diffMin / 60);
   if (diffHours < 24) {
-    return `há ${diffHours}h`;
+    return locale === "en" ? `${diffHours}h ago` : `há ${diffHours}h`;
   }
   const diffDays = Math.floor(diffHours / 24);
   if (diffDays <= 30) {
-    return `há ${diffDays}d`;
+    return locale === "en" ? `${diffDays}d ago` : `há ${diffDays}d`;
   }
 
-  return new Intl.DateTimeFormat("pt-BR", {
+  return new Intl.DateTimeFormat(locale, {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
@@ -245,7 +336,10 @@ export function formatRelativeUtcDate(
   }).format(new Date(time));
 }
 
-export function formatFullDateTimePtBr(isoString: string | null): string {
+export function formatFullDateTimePtBr(
+  isoString: string | null,
+  locale: Locale = "pt-BR"
+): string {
   if (!isoString) {
     return "";
   }
@@ -253,7 +347,7 @@ export function formatFullDateTimePtBr(isoString: string | null): string {
   if (Number.isNaN(date.getTime())) {
     return "";
   }
-  return new Intl.DateTimeFormat("pt-BR", {
+  return new Intl.DateTimeFormat(locale, {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
