@@ -6,6 +6,9 @@ import type {
   SeniorityLevel,
   WorkMode,
 } from "@/db/contracts";
+import { useT } from "@/i18n/client";
+import { getT, type TranslatorFn } from "@/i18n/translator";
+import { DEFAULT_LOCALE, type Locale } from "@/i18n/types";
 import {
   formatContractLabel,
   formatSeniorityLabel,
@@ -27,21 +30,23 @@ export type ActiveChipDescriptor =
 
 export function buildActiveChips(
   appliedQuery: string,
-  filters: JobsFilterUiState
+  filters: JobsFilterUiState,
+  t: TranslatorFn = getT(DEFAULT_LOCALE),
+  locale: Locale = DEFAULT_LOCALE
 ): ActiveChipDescriptor[] {
   const chips: ActiveChipDescriptor[] = [];
 
   if (appliedQuery.trim()) {
     chips.push({
       id: "q",
-      label: `Busca: ${appliedQuery.trim()}`,
+      label: t("jobs.chips.query", { q: appliedQuery.trim() }),
       kind: "q",
     });
   }
   for (const tag of filters.stack) {
     chips.push({
       id: `stack-${tag}`,
-      label: `Stack: ${tag}`,
+      label: t("jobs.chips.stack", { tag }),
       kind: "stack",
       value: tag,
     });
@@ -49,7 +54,7 @@ export function buildActiveChips(
   for (const wm of filters.workMode) {
     chips.push({
       id: `wm-${wm}`,
-      label: formatWorkModeLabel(wm),
+      label: formatWorkModeLabel(wm, locale),
       kind: "workMode",
       value: wm,
     });
@@ -57,7 +62,7 @@ export function buildActiveChips(
   for (const sen of filters.seniority) {
     chips.push({
       id: `sen-${sen}`,
-      label: formatSeniorityLabel(sen),
+      label: formatSeniorityLabel(sen, locale),
       kind: "seniority",
       value: sen,
     });
@@ -65,7 +70,7 @@ export function buildActiveChips(
   for (const c of filters.contract) {
     chips.push({
       id: `contract-${c}`,
-      label: formatContractLabel(c),
+      label: formatContractLabel(c, locale),
       kind: "contract",
       value: c,
     });
@@ -73,28 +78,30 @@ export function buildActiveChips(
   if (filters.country) {
     chips.push({
       id: "country",
-      label: `País: ${filters.country}`,
+      label: t("jobs.chips.country", { country: filters.country }),
       kind: "country",
     });
   }
   if (filters.location.trim()) {
     chips.push({
       id: "location",
-      label: `Local: ${filters.location.trim()}`,
+      label: t("jobs.chips.location", { location: filters.location.trim() }),
       kind: "location",
     });
   }
   if (filters.salaryMin || filters.salaryMax || filters.hasSalary) {
     chips.push({
       id: "salary",
-      label: filters.hasSalary ? "Com salário" : "Faixa salarial",
+      label: filters.hasSalary
+        ? t("jobs.chips.withSalary")
+        : t("jobs.chips.salaryRange"),
       kind: "salary",
     });
   }
   for (const src of filters.source) {
     chips.push({
       id: `src-${src}`,
-      label: `Portal: ${src}`,
+      label: t("jobs.chips.source", { source: src }),
       kind: "source",
       value: src,
     });
@@ -102,7 +109,7 @@ export function buildActiveChips(
   if (filters.postedRange) {
     chips.push({
       id: "posted",
-      label: `Período: ${filters.postedRange}`,
+      label: t("jobs.chips.postedRange", { range: filters.postedRange }),
       kind: "postedRange",
     });
   }
@@ -168,6 +175,8 @@ export function JobsActiveChipsBar({
   onRemoveChip,
   onClearAll,
 }: JobsActiveChipsBarProps) {
+  const t = useT();
+
   if (chips.length === 0) {
     return null;
   }
@@ -175,7 +184,7 @@ export function JobsActiveChipsBar({
   return (
     <div
       className="active-chips-bar"
-      aria-label="Filtros ativos selecionados"
+      aria-label={t("jobs.chips.barAria")}
     >
       {chips.map((chip) => (
         <button
@@ -183,7 +192,7 @@ export function JobsActiveChipsBar({
           type="button"
           className="active-chip-btn"
           onClick={() => onRemoveChip(chip)}
-          aria-label={`Remover filtro ${chip.label}`}
+          aria-label={t("jobs.chips.removeAria", { label: chip.label })}
         >
           <span>{chip.label}</span>
           <X size={13} strokeWidth={2} aria-hidden="true" />
@@ -194,7 +203,7 @@ export function JobsActiveChipsBar({
         className="portal-btn portal-btn--secondary"
         onClick={onClearAll}
       >
-        Limpar filtros
+        {t("jobs.chips.clearFilters")}
       </button>
     </div>
   );

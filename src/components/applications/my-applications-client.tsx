@@ -5,6 +5,7 @@ import Link from "next/link";
 import { BookmarkMinus, ExternalLink, Search, X } from "lucide-react";
 import { APPLICATION_STATUSES, type ApplicationStatus } from "@/db/contracts";
 import type { JobDetailDto, JobSummaryDto } from "@/services/jobs/dto";
+import { useLocale, useT } from "@/i18n/client";
 import { jobsApiClient } from "@/lib/client/jobs-api";
 import {
   formatFullDateTimePtBr,
@@ -49,18 +50,17 @@ type TabKey =
 
 const APPLICATION_TABS: ReadonlyArray<{
   key: TabKey;
-  label: string;
   kind: "all" | "saved" | "opened";
   status: ApplicationStatus | "";
 }> = [
-  { key: "all", label: "Todas", kind: "all", status: "" },
-  { key: "saved", label: "Salvas", kind: "saved", status: "" },
-  { key: "opened", label: "Link aberto", kind: "opened", status: "opened" },
-  { key: "applied", label: "Candidatadas", kind: "all", status: "applied" },
-  { key: "interview", label: "Em entrevista", kind: "all", status: "interview" },
-  { key: "offer", label: "Proposta", kind: "all", status: "offer" },
-  { key: "rejected", label: "Recusadas", kind: "all", status: "rejected" },
-  { key: "archived", label: "Arquivadas", kind: "all", status: "archived" },
+  { key: "all", kind: "all", status: "" },
+  { key: "saved", kind: "saved", status: "" },
+  { key: "opened", kind: "opened", status: "opened" },
+  { key: "applied", kind: "all", status: "applied" },
+  { key: "interview", kind: "all", status: "interview" },
+  { key: "offer", kind: "all", status: "offer" },
+  { key: "rejected", kind: "all", status: "rejected" },
+  { key: "archived", kind: "all", status: "archived" },
 ];
 
 interface MyApplicationsClientProps {
@@ -72,6 +72,8 @@ export function MyApplicationsClient({
   userName,
   userEmail,
 }: MyApplicationsClientProps) {
+  const t = useT();
+  const locale = useLocale();
   const [activeTab, setActiveTab] = useState<TabKey>("all");
   const [queryInput, setQueryInput] = useState("");
   const [appliedQuery, setAppliedQuery] = useState("");
@@ -251,7 +253,11 @@ export function MyApplicationsClient({
     setDetailJob((prev) =>
       prev && prev.id === jobId ? { ...prev, myAction: updatedAction } : prev
     );
-    showToast(`Status atualizado para ${formatStatusLabel(nextStatus)}.`);
+    showToast(
+      t("applications.toastStatusUpdated", {
+        status: formatStatusLabel(nextStatus, locale),
+      })
+    );
   }
 
   async function handleRemoveSaved(jobId: string) {
@@ -289,7 +295,7 @@ export function MyApplicationsClient({
     setDetailJob((prev) =>
       prev && prev.id === jobId ? { ...prev, myAction: updatedAction } : prev
     );
-    showToast("Removida das vagas salvas.");
+    showToast(t("applications.toastRemovedSaved"));
   }
 
   async function handleOpenJobExternal(jobId: string) {
@@ -306,7 +312,7 @@ export function MyApplicationsClient({
 
       const safeUrl = sanitizeClientExternalHttpsUrl(result.data.externalUrl);
       if (!safeUrl) {
-        showToast("URL externa inválida ou bloqueada por segurança.");
+        showToast(t("jobs.blockedUrlToast"));
         return;
       }
 
@@ -353,14 +359,14 @@ export function MyApplicationsClient({
               tabIndex={-1}
               className="portal-page-title"
             >
-              Minhas Candidaturas
+              {t("applications.title")}
             </h1>
             <p className="portal-page-subtitle">
-              Histórico pessoal isolado para {userName} ({userEmail}).
+              {t("applications.subtitle", { userName, userEmail })}
             </p>
           </div>
           <Link href="/vagas" className="portal-btn portal-btn--secondary">
-            Explorar vagas
+            {t("applications.exploreJobsCta")}
           </Link>
         </div>
 
@@ -368,7 +374,7 @@ export function MyApplicationsClient({
           <div
             className="candidaturas-tabs"
             role="tablist"
-            aria-label="Filtrar candidaturas por estado"
+            aria-label={t("applications.tabsAria")}
           >
             {APPLICATION_TABS.map((tab) => {
               const selected = activeTab === tab.key;
@@ -383,7 +389,7 @@ export function MyApplicationsClient({
                   className="candidaturas-tab-btn"
                   onClick={() => setActiveTab(tab.key)}
                 >
-                  {tab.label}
+                  {t(`applications.tabs.${tab.key}`)}
                 </button>
               );
             })}
@@ -407,13 +413,13 @@ export function MyApplicationsClient({
                 htmlFor="applications-search-input"
                 className="visually-hidden"
               >
-                Buscar no meu histórico
+                {t("applications.searchLabel")}
               </label>
               <input
                 id="applications-search-input"
                 type="search"
                 className="portal-input search-input-with-icon"
-                placeholder="Filtrar histórico por cargo, empresa ou stack..."
+                placeholder={t("applications.searchPlaceholder")}
                 value={queryInput}
                 onChange={(e) => setQueryInput(e.target.value)}
                 maxLength={200}
@@ -427,14 +433,14 @@ export function MyApplicationsClient({
                     setQueryInput("");
                     setAppliedQuery("");
                   }}
-                  aria-label="Limpar busca do histórico"
+                  aria-label={t("applications.clearSearchAria")}
                 >
                   <X size={15} strokeWidth={2} aria-hidden="true" />
                 </button>
               ) : null}
             </div>
             <button type="submit" className="portal-btn portal-btn--primary">
-              Filtrar
+              {t("applications.filterSubmit")}
             </button>
           </form>
 
@@ -453,7 +459,7 @@ export function MyApplicationsClient({
                   href="/entrar?next=/candidaturas"
                   className="portal-btn portal-btn--primary"
                 >
-                  Entrar novamente
+                  {t("jobs.list.loginAgain")}
                 </Link>
               ) : (
                 <button
@@ -461,7 +467,7 @@ export function MyApplicationsClient({
                   className="portal-btn portal-btn--secondary"
                   onClick={() => void loadActions("replace")}
                 >
-                  Tentar novamente
+                  {t("jobs.list.retry")}
                 </button>
               )}
             </div>
@@ -470,7 +476,7 @@ export function MyApplicationsClient({
           {initialLoading ? (
             <div
               className="jobs-cards-list"
-              aria-label="Carregando suas candidaturas"
+              aria-label={t("applications.loadingAria")}
             >
               {SKELETON_IDS.map((cardId) => (
                 <div key={cardId} className="t-skel" data-state="loading">
@@ -494,16 +500,16 @@ export function MyApplicationsClient({
             <div className="empty-state-panel">
               <h2 className="empty-state-title">
                 {activeTab === "all" && !appliedQuery
-                  ? "Seu histórico ainda está vazio"
-                  : "Nenhuma vaga encontrada nesta aba"}
+                  ? t("applications.emptyAllTitle")
+                  : t("applications.emptyTabTitle")}
               </h2>
               <p className="empty-state-text">
                 {activeTab === "all" && !appliedQuery
-                  ? "Salve vagas interessantes ou clique em Candidatar-se para acompanhar datas e evolução do processo."
-                  : "Altere a aba selecionada ou explore o catálogo para registrar novas candidaturas."}
+                  ? t("applications.emptyAllText")
+                  : t("applications.emptyTabText")}
               </p>
               <Link href="/vagas" className="portal-btn portal-btn--primary">
-                Explorar vagas
+                {t("applications.exploreJobsCta")}
               </Link>
             </div>
           ) : items.length > 0 ? (
@@ -539,6 +545,7 @@ export function MyApplicationsClient({
                       salary: job.salary,
                       publishedAt: job.publishedAt,
                       isActive: job.isActive,
+                      sourceKey: job.source.key,
                       sourceLabel: job.source.label,
                       externalHost: job.externalHost,
                       attribution: job.attribution,
@@ -548,7 +555,7 @@ export function MyApplicationsClient({
                     testId="application-card"
                     badgesSlot={
                       <span className="status-pill">
-                        {formatStatusLabel(currentStatus)}
+                        {formatStatusLabel(currentStatus, locale)}
                       </span>
                     }
                     timelineSlot={
@@ -556,18 +563,31 @@ export function MyApplicationsClient({
                         <div className="application-timeline">
                           {action.savedAt ? (
                             <span>
-                              Salva em {formatFullDateTimePtBr(action.savedAt)}
+                              {t("applications.savedAt", {
+                                date: formatFullDateTimePtBr(
+                                  action.savedAt,
+                                  locale
+                                ),
+                              })}
                             </span>
                           ) : null}
                           {action.applyClickedAt ? (
                             <span>
-                              Link aberto em{" "}
-                              {formatFullDateTimePtBr(action.applyClickedAt)}
+                              {t("applications.openedAt", {
+                                date: formatFullDateTimePtBr(
+                                  action.applyClickedAt,
+                                  locale
+                                ),
+                              })}
                             </span>
                           ) : null}
                           <span>
-                            Status atualizado em{" "}
-                            {formatFullDateTimePtBr(action.statusUpdatedAt)}
+                            {t("applications.statusUpdatedAt", {
+                              date: formatFullDateTimePtBr(
+                                action.statusUpdatedAt,
+                                locale
+                              ),
+                            })}
                           </span>
                         </div>
                       ) : null
@@ -579,7 +599,7 @@ export function MyApplicationsClient({
                             htmlFor={selectId}
                             className="status-select-label"
                           >
-                            Status:
+                            {t("applications.statusLabel")}
                           </label>
                           <select
                             id={selectId}
@@ -595,7 +615,7 @@ export function MyApplicationsClient({
                           >
                             {APPLICATION_STATUSES.map((statusOpt) => (
                               <option key={statusOpt} value={statusOpt}>
-                                {formatStatusLabel(statusOpt)}
+                                {formatStatusLabel(statusOpt, locale)}
                               </option>
                             ))}
                           </select>
@@ -613,7 +633,7 @@ export function MyApplicationsClient({
                               strokeWidth={1.75}
                               aria-hidden="true"
                             />
-                            <span>Remover salva</span>
+                            <span>{t("applications.removeSaved")}</span>
                           </button>
                         ) : null}
 
@@ -627,7 +647,7 @@ export function MyApplicationsClient({
                               className="portal-btn portal-btn--secondary"
                               onClick={() => void handleOpenJobExternal(job.id)}
                             >
-                              <span>Abrir vaga</span>
+                              <span>{t("applications.openJob")}</span>
                               <ExternalLink
                                 size={15}
                                 strokeWidth={2}
@@ -639,12 +659,10 @@ export function MyApplicationsClient({
                               type="button"
                               className="portal-btn portal-btn--secondary"
                               onClick={() =>
-                                showToast(
-                                  "URL externa inválida ou bloqueada por segurança."
-                                )
+                                showToast(t("jobs.blockedUrlToast"))
                               }
                             >
-                              <span>Abrir vaga</span>
+                              <span>{t("applications.openJob")}</span>
                               <ExternalLink
                                 size={15}
                                 strokeWidth={2}
@@ -669,7 +687,9 @@ export function MyApplicationsClient({
                   disabled={loadingMore}
                   onClick={() => void loadActions("append", nextCursor)}
                 >
-                  {loadingMore ? "Carregando mais..." : "Carregar mais"}
+                  {loadingMore
+                    ? t("jobs.pagination.loadingMore")
+                    : t("jobs.pagination.loadMore")}
                 </button>
               </div>
             ) : null}
@@ -708,7 +728,7 @@ export function MyApplicationsClient({
             setDetailJob((prev) =>
               prev && prev.id === id ? { ...prev, myAction: res.data.action } : prev
             );
-            showToast("Vaga salva no seu perfil.");
+            showToast(t("jobs.actions.toastSaved"));
           })();
         }}
         onApplyClick={(id) => void handleOpenJobExternal(id)}

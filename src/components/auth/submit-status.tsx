@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useT } from "@/i18n/client";
 
 export type SubmitButtonPhase = "idle" | "submitting" | "succeeded";
 
@@ -22,8 +23,10 @@ export function SubmitStatus({
   idleLabel,
   loadingLabel,
   extendedLabel,
-  successLabel = "Acesso confirmado",
+  successLabel,
 }: SubmitStatusProps) {
+  const t = useT();
+  const resolvedSuccessLabel = successLabel ?? t("auth.fields.defaultSuccess");
   const [prevPhase, setPrevPhase] = useState<SubmitButtonPhase>(phase);
   const [extendedVisible, setExtendedVisible] = useState(false);
   const pathRef = useRef<SVGPathElement | null>(null);
@@ -104,7 +107,7 @@ export function SubmitStatus({
                 />
               </svg>
             </span>
-            <span>{successLabel}</span>
+            <span>{resolvedSuccessLabel}</span>
           </>
         ) : (
           <span>{idleLabel}</span>

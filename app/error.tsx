@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect } from "react";
+import { useT } from "@/i18n/client";
 
 interface ErrorPageProps {
   error: Error & { digest?: string };
@@ -9,6 +10,8 @@ interface ErrorPageProps {
 }
 
 export default function ErrorPage({ error, reset }: ErrorPageProps) {
+  const t = useT();
+
   useEffect(() => {
     console.error(error);
   }, [error]);
@@ -34,14 +37,15 @@ export default function ErrorPage({ error, reset }: ErrorPageProps) {
             tabIndex={-1}
             className="portal-page-title"
           >
-            Algo deu errado
+            {t("errors.pageError.title")}
           </h1>
           <p className="empty-state-text">
-            Não foi possível carregar esta página no momento. Tente novamente
-            ou volte para a página inicial.
+            {t("errors.pageError.description")}
           </p>
           {digest ? (
-            <p className="empty-state-text">Código de referência: {digest}</p>
+            <p className="empty-state-text">
+              {t("errors.pageError.referenceCode", { digest })}
+            </p>
           ) : null}
           <div className="landing-ctas">
             <button
@@ -49,10 +53,10 @@ export default function ErrorPage({ error, reset }: ErrorPageProps) {
               className="portal-btn portal-btn--primary"
               onClick={() => reset()}
             >
-              Tentar novamente
+              {t("errors.pageError.tryAgain")}
             </button>
             <Link href="/" className="portal-btn portal-btn--secondary">
-              Voltar ao início
+              {t("errors.pageError.backHome")}
             </Link>
           </div>
         </section>

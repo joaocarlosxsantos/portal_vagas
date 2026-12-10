@@ -2,6 +2,7 @@
 
 import type { FormEvent, RefObject } from "react";
 import { Search, SlidersHorizontal, X } from "lucide-react";
+import { useT } from "@/i18n/client";
 
 export type JobsSortOption = "newest" | "relevance" | "salary_desc";
 
@@ -48,6 +49,16 @@ export function JobsSearchToolbar({
   sort,
   onSortChange,
 }: JobsSearchToolbarProps) {
+  const t = useT();
+  const jobWord =
+    itemsCount === 1
+      ? t("jobs.toolbar.jobSingular")
+      : t("jobs.toolbar.jobPlural");
+  const jobDisplayedWord =
+    itemsCount === 1
+      ? t("jobs.toolbar.jobDisplayedSingular")
+      : t("jobs.toolbar.jobDisplayedPlural");
+
   return (
     <>
       <form className="search-form-row" onSubmit={onSubmitSearch}>
@@ -59,14 +70,14 @@ export function JobsSearchToolbar({
             aria-hidden="true"
           />
           <label htmlFor="jobs-search-input" className="visually-hidden">
-            Buscar por cargo, tecnologia ou empresa
+            {t("jobs.toolbar.searchLabel")}
           </label>
           <input
             ref={searchInputRef}
             id="jobs-search-input"
             type="search"
             className="portal-input search-input-with-icon"
-            placeholder="Buscar por cargo, tecnologia ou empresa (ex: .NET C#, Backend Júnior)..."
+            placeholder={t("jobs.toolbar.searchPlaceholder")}
             value={queryInput}
             onChange={(e) => onQueryInputChange(e.target.value)}
             maxLength={200}
@@ -77,7 +88,7 @@ export function JobsSearchToolbar({
               type="button"
               className="search-clear-btn"
               onClick={onClearQuery}
-              aria-label="Limpar busca"
+              aria-label={t("jobs.toolbar.clearSearchAria")}
             >
               <X size={15} strokeWidth={2} aria-hidden="true" />
             </button>
@@ -89,7 +100,9 @@ export function JobsSearchToolbar({
           className="portal-btn portal-btn--primary"
           data-testid="jobs-search-submit"
         >
-          {isSearching ? "Buscando..." : "Buscar"}
+          {isSearching
+            ? t("jobs.toolbar.searching")
+            : t("jobs.toolbar.searchSubmit")}
         </button>
       </form>
 
@@ -106,14 +119,16 @@ export function JobsSearchToolbar({
             strokeWidth={1.75}
             aria-hidden="true"
           />
-          <span>Filtros ({activeChipsCount})</span>
+          <span>
+            {t("jobs.toolbar.filtersButton", { count: activeChipsCount })}
+          </span>
         </button>
         {refreshing ? (
           <span
             className="vagas-mobile-busy"
             data-testid="mobile-bar-searching"
           >
-            Buscando...
+            {t("jobs.toolbar.searching")}
           </span>
         ) : null}
       </div>
@@ -122,26 +137,26 @@ export function JobsSearchToolbar({
         <div className="results-meta">
           <span className="results-count">
             {initialLoading ? (
-              "Carregando catálogo..."
+              t("jobs.toolbar.loadingCatalog")
             ) : refreshing ? (
               <span
                 className="results-searching-inline"
                 data-testid="results-searching"
               >
                 <progress
-                  aria-label="Buscando vagas"
+                  aria-label={t("jobs.toolbar.searchingJobsAria")}
                   className="portal-progress-inline"
                 />
-                <span>Buscando...</span>
+                <span>{t("jobs.toolbar.searching")}</span>
               </span>
             ) : errorState ? (
               itemsCount > 0 ? (
-                `${itemsCount} ${itemsCount === 1 ? "vaga exibida" : "vagas exibidas"} (atualização falhou)`
+                `${itemsCount} ${jobDisplayedWord} ${t("jobs.toolbar.refreshFailedSuffix")}`
               ) : (
-                "Não foi possível atualizar o catálogo"
+                t("jobs.toolbar.catalogRefreshError")
               )
             ) : (
-              `${itemsCount} ${itemsCount === 1 ? "vaga exibida" : "vagas exibidas"}${hasMore ? "+" : ""}`
+              `${itemsCount} ${jobDisplayedWord}${hasMore ? "+" : ""}`
             )}
           </span>
           <span
@@ -156,7 +171,7 @@ export function JobsSearchToolbar({
             data-search-seq={completedSearchCount}
           >
             {!isSearching && !errorState && completedSearchCount > 0
-              ? `Busca concluída${lastUpdatedTime ? ` às ${lastUpdatedTime}` : ""} · ${itemsCount} ${itemsCount === 1 ? "vaga" : "vagas"}${hasMore ? "+" : ""}`
+              ? `${t("jobs.toolbar.searchDonePrefix")}${lastUpdatedTime ? t("jobs.toolbar.searchDoneAt", { time: lastUpdatedTime }) : ""} · ${itemsCount} ${jobWord}${hasMore ? "+" : ""}`
               : ""}
           </span>
           <span className="results-freshness">{freshnessSummaryText}</span>
@@ -164,7 +179,7 @@ export function JobsSearchToolbar({
 
         <div className="sort-control">
           <label htmlFor="jobs-sort-select" className="sort-label">
-            Ordenar:
+            {t("jobs.toolbar.sortLabel")}
           </label>
           <select
             id="jobs-sort-select"
@@ -172,9 +187,11 @@ export function JobsSearchToolbar({
             value={sort}
             onChange={(e) => onSortChange(e.target.value as JobsSortOption)}
           >
-            <option value="newest">Mais recentes</option>
-            <option value="relevance">Maior aderência</option>
-            <option value="salary_desc">Maior salário</option>
+            <option value="newest">{t("jobs.toolbar.sortNewest")}</option>
+            <option value="relevance">{t("jobs.toolbar.sortRelevance")}</option>
+            <option value="salary_desc">
+              {t("jobs.toolbar.sortSalaryDesc")}
+            </option>
           </select>
         </div>
       </div>

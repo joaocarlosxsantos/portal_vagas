@@ -1,3 +1,6 @@
+import { getT } from "@/i18n/translator";
+import { DEFAULT_LOCALE, type Locale } from "@/i18n/types";
+
 export const MIN_PASSWORD_CODE_POINTS = 15;
 export const MAX_PASSWORD_CODE_POINTS = 128;
 export const MAX_PASSWORD_UTF8_BYTES = 512;
@@ -21,46 +24,58 @@ export function getUtf8ByteLength(value: string): number {
   return textEncoder.encode(value).byteLength;
 }
 
-export function validateNameField(raw: string): string | null {
+export function validateNameField(
+  raw: string,
+  locale: Locale = DEFAULT_LOCALE
+): string | null {
+  const t = getT(locale);
   const trimmed = raw.trim();
   const len = countCodePoints(trimmed);
   if (len === 0) {
-    return "Informe seu nome completo.";
+    return t("auth.validation.nameRequired");
   }
   if (len > MAX_NAME_CODE_POINTS || trimmed.includes("\u0000")) {
-    return "O nome deve ter no máximo 100 caracteres.";
+    return t("auth.validation.nameMaxLength");
   }
   return null;
 }
 
-export function validateEmailField(raw: string): string | null {
+export function validateEmailField(
+  raw: string,
+  locale: Locale = DEFAULT_LOCALE
+): string | null {
+  const t = getT(locale);
   const normalized = raw.trim().toLowerCase();
   if (normalized.length === 0) {
-    return "Informe seu endereço de e-mail.";
+    return t("auth.validation.emailRequired");
   }
   if (
     normalized.length > MAX_EMAIL_LENGTH ||
     !SIMPLE_EMAIL_REGEX.test(normalized)
   ) {
-    return "Formato de e-mail inválido. Verifique se há '@' e domínio (ex: nome@dominio.com).";
+    return t("auth.validation.emailInvalid");
   }
   return null;
 }
 
-export function validatePasswordField(raw: string): string | null {
+export function validatePasswordField(
+  raw: string,
+  locale: Locale = DEFAULT_LOCALE
+): string | null {
   // Nunca aplicar trim ou normalização na senha.
+  const t = getT(locale);
   const codePoints = countCodePoints(raw);
   if (codePoints === 0) {
-    return "Informe sua senha (mínimo de 15 caracteres).";
+    return t("auth.validation.passwordRequired");
   }
   if (codePoints < MIN_PASSWORD_CODE_POINTS) {
-    return "A senha precisa ter pelo menos 15 caracteres.";
+    return t("auth.validation.passwordMinLength");
   }
   if (codePoints > MAX_PASSWORD_CODE_POINTS) {
-    return "A senha deve ter no máximo 128 caracteres.";
+    return t("auth.validation.passwordMaxLength");
   }
   if (getUtf8ByteLength(raw) > MAX_PASSWORD_UTF8_BYTES) {
-    return "A senha excede o limite de 512 bytes UTF-8.";
+    return t("auth.validation.passwordMaxBytes");
   }
   return null;
 }

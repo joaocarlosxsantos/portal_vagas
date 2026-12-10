@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Moon, Sun } from "lucide-react";
+import { useT } from "@/i18n/client";
 
 export type ThemePreference = "light" | "dark";
 
@@ -50,6 +51,7 @@ function applyThemeToDocument(override: ThemePreference | null): void {
 }
 
 export function ThemeToggle({ initialTheme }: ThemeToggleProps) {
+  const t = useT();
   const [override, setOverride] = useState<ThemePreference | null>(initialTheme);
 
   useEffect(() => {
@@ -78,11 +80,11 @@ export function ThemeToggle({ initialTheme }: ThemeToggleProps) {
     >
       <span className="theme-option theme-option--to-dark">
         <Moon size={16} strokeWidth={1.75} aria-hidden="true" />
-        <span>Tema escuro</span>
+        <span>{t("shell.theme.toDark")}</span>
       </span>
       <span className="theme-option theme-option--to-light">
         <Sun size={16} strokeWidth={1.75} aria-hidden="true" />
-        <span>Tema claro</span>
+        <span>{t("shell.theme.toLight")}</span>
       </span>
     </button>
   );

@@ -1,8 +1,13 @@
+import { getLocale } from "@/i18n/server";
+import { getT } from "@/i18n/translator";
 import "../../auth.css";
 
 const SKELETON_IDS = [1, 2, 3, 4, 5] as const;
 
-export default function CandidaturasLoading() {
+export default async function CandidaturasLoading() {
+  const locale = await getLocale();
+  const t = getT(locale);
+
   return (
     <main className="portal-page-main">
       <div className="container">
@@ -10,10 +15,10 @@ export default function CandidaturasLoading() {
           className="jobs-cards-list"
           role="status"
           aria-busy="true"
-          aria-label="Carregando suas candidaturas"
+          aria-label={t("applications.loadingAria")}
         >
           <span className="visually-hidden">
-            Carregando suas candidaturas...
+            {t("applications.loadingText")}
           </span>
           {SKELETON_IDS.map((cardId) => (
             <div key={cardId} className="t-skel" data-state="loading">

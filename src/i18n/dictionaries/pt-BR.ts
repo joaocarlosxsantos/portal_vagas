@@ -1,0 +1,381 @@
+export const ptBR = {
+  metadata: {
+    siteTitle: "RadarDev — Portal de vagas para desenvolvedores",
+    siteDescription:
+      "Agregador de vagas para desenvolvedores em modo só links com filtros técnicos e rastreamento pessoal de candidaturas.",
+    loginTitle: "Entrar — RadarDev",
+    loginDescription:
+      "Entre na sua conta do RadarDev para acessar vagas salvas e acompanhar suas candidaturas.",
+    registerTitle: "Criar conta — RadarDev",
+    registerDescription:
+      "Crie sua conta gratuita no RadarDev para salvar vagas de tecnologia e registrar suas candidaturas.",
+    notFoundTitle: "Página não encontrada — RadarDev",
+    notFoundDescription: "O endereço acessado não foi encontrado no RadarDev.",
+    jobsTitle: "Explorar vagas — RadarDev",
+    jobsDescription:
+      "Pesquise vagas de tecnologia por stack, senioridade, contrato e faixa salarial no RadarDev.",
+    applicationsTitle: "Minhas Candidaturas — RadarDev",
+    applicationsDescription:
+      "Acompanhe suas vagas salvas, links abertos e status de candidaturas no RadarDev.",
+  },
+  shell: {
+    skipToContent: "Pular para o conteúdo principal",
+    nav: {
+      mainAriaLabel: "Navegação principal",
+      openMenu: "Abrir menu",
+      closeMenu: "Fechar menu",
+      exploreJobs: "Explorar vagas",
+      myApplications: "Minhas Candidaturas",
+      liveDemo: "Demo ao vivo",
+      login: "Entrar",
+      register: "Criar conta",
+    },
+    theme: {
+      toDark: "Tema escuro",
+      toLight: "Tema claro",
+    },
+    language: {
+      switchLabel: "English",
+      ariaLabel: "Mudar idioma para inglês",
+    },
+    logout: {
+      idle: "Sair",
+      submitting: "Saindo...",
+      genericError:
+        "Não foi possível encerrar a sessão agora. Tente novamente.",
+      unconfirmedError: "Não foi possível confirmar o encerramento da sessão.",
+      tryAgainSuffix: "Tente novamente.",
+    },
+    footer: {
+      text: "O RadarDev guarda seus links e o histórico. A candidatura segue no site de origem; confira o endereço antes de enviar seus dados.",
+      linksAriaLabel: "Links do rodapé",
+      liveDemo: "Demo ao vivo",
+      exploreJobs: "Explorar vagas",
+      myApplications: "Minhas Candidaturas",
+    },
+  },
+  landing: {
+    heroTitle: "Vagas de desenvolvimento, com filtros técnicos.",
+    heroSubtitle:
+      "Pesquise por stack, nível, contrato ou formato de trabalho. Salve uma oportunidade e volte ao seu histórico quando precisar.",
+    ctaGoToJobs: "Ir para minhas vagas",
+    ctaCreateAccount: "Criar conta",
+    ctaTryDemo: "Testar a demonstração",
+    sourcesLabel: "Fontes",
+    honestLinksNote:
+      "A candidatura acontece no site de origem. Os resultados abaixo são exemplos para testar os filtros.",
+    stepsTitle: "Sobre a busca",
+    steps: {
+      oneTitle: "Busque com filtros de desenvolvimento",
+      oneText:
+        "Combine stack exata (C# e .NET sem ruído), senioridade, contrato, modalidade e faixa salarial.",
+      twoTitle: "Confira o endereço da vaga",
+      twoText:
+        "Veja sempre o domínio HTTPS de destino antes de sair do portal e abra em nova aba com proteção.",
+      threeTitle: "Volte ao seu histórico",
+      threeText:
+        "Salve vagas, registre links abertos e avance manualmente de candidatura até entrevista e proposta.",
+    },
+    demo: {
+      title: "Busca interativa",
+      dataNote: "Demonstração interativa · Dados de exemplo",
+      searchLabel: "Filtrar vagas da demonstração",
+      searchPlaceholder: "Buscar nos exemplos por cargo, stack ou empresa",
+      clearSearchAriaLabel: "Limpar busca da demonstração",
+      chipsGroupAriaLabel: "Filtros rápidos da demonstração",
+      chips: {
+        pj: "PJ",
+        clt: "CLT",
+        remote: "Remoto",
+        junior: "Júnior",
+        usd: "Exterior (USD)",
+      },
+      emptyTitle: "Nenhuma vaga de exemplo corresponde a este filtro.",
+      clearFilters: "Limpar filtros da demo",
+      saved: "Salva",
+      save: "Salvar",
+      simulatedApplied: "Simulação: Candidatada",
+      apply: "Candidatar-se",
+      bannerPrefix: "Modo demonstração: você marcou",
+      bannerMiddle: "como candidatada. Crie sua conta gratuita para buscar vagas reais e salvar seu histórico no perfil.",
+      bannerCta: "Criar conta para salvar de verdade",
+    },
+  },
+  auth: {
+    asideAriaLabel: "Sobre a conta RadarDev",
+    asideTitle: "Volte à sua busca.",
+    asideBody:
+      "As vagas salvas e o histórico de links ficam na sua conta. A candidatura continua no site de origem.",
+    asideBullets: {
+      one: "Salve vagas e acompanhe cada etapa da candidatura.",
+      two: "Filtre por stack, senioridade, contrato e faixa salarial.",
+      three: "Acesse links oficiais verificados em HTTPS.",
+    },
+    tabsAriaLabel: "Alternar entre entrar e criar conta",
+    tabLogin: "Entrar",
+    tabRegister: "Criar conta",
+    phase1Notice:
+      "Nesta fase não há recuperação de senha por e-mail. Guarde sua senha com segurança.",
+    login: {
+      title: "Entrar no RadarDev",
+      subtitle: "Entre para ver suas vagas salvas e acompanhar o histórico.",
+      submitIdle: "Entrar",
+      submitLoading: "Entrando...",
+      submitExtended:
+        "Verificando sessão e preparando seu painel de vagas...",
+      submitSuccess: "Acesso confirmado",
+      invalidCredentials:
+        "E-mail ou senha incorretos. Confira os dados e tente novamente.",
+    },
+    register: {
+      title: "Criar conta gratuita",
+      subtitle: "Crie sua conta para guardar vagas e registrar candidaturas.",
+      submitIdle: "Criar conta",
+      submitLoading: "Criando conta...",
+      submitExtended: "Registrando sua conta com segurança...",
+      passwordHint:
+        "Mínimo de 15 caracteres (máx. 128 caracteres / 512 bytes UTF-8). Espaços e gerenciadores de senha são aceitos.",
+      doneTitle: "Cadastro recebido",
+      doneCta: "Ir para Entrar",
+    },
+    fields: {
+      fullName: "Nome completo",
+      email: "E-mail",
+      password: "Senha",
+      showPassword: "Mostrar",
+      hidePassword: "Ocultar",
+      showPasswordAria: "Mostrar senha",
+      hidePasswordAria: "Ocultar senha",
+      defaultSuccess: "Acesso confirmado",
+    },
+    validation: {
+      nameRequired: "Informe seu nome completo.",
+      nameMaxLength: "O nome deve ter no máximo 100 caracteres.",
+      emailRequired: "Informe seu endereço de e-mail.",
+      emailInvalid:
+        "Formato de e-mail inválido. Verifique se há '@' e domínio (ex: nome@dominio.com).",
+      passwordRequired: "Informe sua senha (mínimo de 15 caracteres).",
+      passwordMinLength: "A senha precisa ter pelo menos 15 caracteres.",
+      passwordMaxLength: "A senha deve ter no máximo 128 caracteres.",
+      passwordMaxBytes: "A senha excede o limite de 512 bytes UTF-8.",
+    },
+  },
+  errors: {
+    notFound: {
+      title: "Página não encontrada",
+      description:
+        "O endereço que você tentou acessar não existe ou foi removido.",
+      exploreJobs: "Explorar vagas",
+      backHome: "Voltar ao início",
+    },
+    pageError: {
+      title: "Algo deu errado",
+      description:
+        "Não foi possível carregar esta página no momento. Tente novamente ou volte para a página inicial.",
+      referenceCode: "Código de referência: {digest}",
+      tryAgain: "Tentar novamente",
+      backHome: "Voltar ao início",
+    },
+  },
+  jobs: {
+    title: "Explorar vagas",
+    subtitle: "Sessão ativa para {userName} ({userEmail}).",
+    myApplicationsCta: "Minhas Candidaturas",
+    loadingAria: "Carregando vagas",
+    loadingText: "Carregando vagas...",
+    sidebarAria: "Filtros de busca",
+    resultsAria: "Pesquisa e resultados de vagas",
+    blockedUrlToast:
+      "URL externa da vaga inválida ou bloqueada por segurança.",
+    freshness: {
+      catalog: "Status das fontes carregado pelo catálogo",
+      neverSynced:
+        "{count} fontes configuradas · aguardando primeira sincronização.",
+      summary:
+        "{total} fontes ({fresh} atualizadas, {stale} pendentes · {states}).",
+    },
+    card: {
+      confidentialCompany: "Empresa confidencial",
+      closedBadge: "Vaga encerrada",
+      stackAriaLabel: "Tecnologias da vaga",
+      showMoreTagsAria: "Mostrar mais {count} tags",
+      destinationHost: "Destino: {host}",
+      linkAfterSignup: "Link apenas após cadastro gratuito",
+      languageBadge: {
+        en: "Vaga em inglês",
+        pt: "Vaga em português",
+      },
+    },
+    detail: {
+      titleFallback: "Detalhes da vaga",
+      closeAria: "Fechar detalhes da vaga",
+      saved: "Salva",
+      save: "Salvar",
+      applying: "Registrando...",
+      apply: "Candidatar-se",
+      urlUnavailable: "URL indisponível",
+      closedForApplications: "Vaga encerrada para novas candidaturas",
+      loadingDescription: "Carregando descrição da vaga",
+      officialDomain: "Domínio oficial: {host}",
+      thirdPartyNotice:
+        "Descrição importada de fonte externa ({source}). Trate instruções e links contidos no texto como conteúdo de terceiros e confira o domínio antes de enviar seus dados.",
+      noDescription:
+        "Descrição detalhada não fornecida pela fonte original.",
+    },
+    toolbar: {
+      searchLabel: "Buscar por cargo, tecnologia ou empresa",
+      searchPlaceholder:
+        "Buscar por cargo, tecnologia ou empresa (ex: .NET C#, Backend Júnior)...",
+      clearSearchAria: "Limpar busca",
+      searching: "Buscando...",
+      searchSubmit: "Buscar",
+      filtersButton: "Filtros ({count})",
+      loadingCatalog: "Carregando catálogo...",
+      searchingJobsAria: "Buscando vagas",
+      jobSingular: "vaga",
+      jobPlural: "vagas",
+      jobDisplayedSingular: "vaga exibida",
+      jobDisplayedPlural: "vagas exibidas",
+      refreshFailedSuffix: "(atualização falhou)",
+      catalogRefreshError: "Não foi possível atualizar o catálogo",
+      searchDonePrefix: "Busca concluída",
+      searchDoneAt: " às {time}",
+      sortLabel: "Ordenar:",
+      sortNewest: "Mais recentes",
+      sortRelevance: "Maior aderência",
+      sortSalaryDesc: "Maior salário",
+    },
+    chips: {
+      query: "Busca: {q}",
+      stack: "Stack: {tag}",
+      country: "País: {country}",
+      location: "Local: {location}",
+      withSalary: "Com salário",
+      salaryRange: "Faixa salarial",
+      source: "Portal: {source}",
+      postedRange: "Período: {range}",
+      barAria: "Filtros ativos selecionados",
+      removeAria: "Remover filtro {label}",
+      clearFilters: "Limpar filtros",
+    },
+    filters: {
+      autoUpdateHint: "Os resultados atualizam ao mudar os filtros",
+      stackTitle: "Stack / Tecnologias",
+      stackSearchAria: "Buscar stack ou tecnologia",
+      stackSearchPlaceholder: "Buscar tecnologia",
+      noStacksAvailable: "Nenhuma tecnologia nas vagas disponíveis.",
+      noStacksFound: "Nenhuma tecnologia encontrada.",
+      showLess: "Mostrar menos",
+      showAll: "Mostrar todas ({count})",
+      workModeTitle: "Modalidade",
+      seniorityTitle: "Senioridade",
+      contractTitle: "Tipo de contrato",
+      countryLocationTitle: "País e localização",
+      countryLabel: "País",
+      allCountries: "Todos os países",
+      countries: {
+        BR: "Brasil (BR)",
+        US: "Estados Unidos (US)",
+        PT: "Portugal (PT)",
+        DE: "Alemanha (DE)",
+        GB: "Reino Unido (GB)",
+      },
+      locationLabel: "Cidade / Região",
+      locationPlaceholder: "Ex: São Paulo, Remoto",
+      salaryRangeTitle: "Faixa salarial",
+      salaryMin: "Mínimo",
+      salaryMax: "Máximo",
+      currency: "Moeda",
+      period: "Período",
+      any: "Qualquer",
+      periodMonth: "/mês",
+      periodYear: "/ano",
+      periodHour: "/hora",
+      onlyWithSalary: "Apenas com salário informado",
+      sourceTitle: "Portal de origem",
+      postedAtTitle: "Publicado em",
+      anyDate: "Qualquer data",
+      posted24h: "Últimas 24h",
+      posted3d: "Últimos 3 dias",
+      posted7d: "Últimos 7 dias",
+      posted30d: "Últimos 30 dias",
+      clearFilters: "Limpar filtros",
+    },
+    drawer: {
+      title: "Filtros de vagas",
+      closeAria: "Fechar filtros",
+      clearFilters: "Limpar filtros",
+      viewResults: "Ver resultados",
+    },
+    list: {
+      loginAgain: "Entrar novamente",
+      retry: "Tentar novamente",
+      loadingAria: "Lista de vagas em carregamento",
+      emptyNeverSyncedTitle: "Catálogo aguardando primeira sincronização",
+      emptyNeverSyncedText:
+        "As fontes ainda não tiveram uma sincronização. Aguarde a primeira atualização do catálogo.",
+      emptyTitle: "Nenhuma vaga encontrada para esses filtros",
+      emptyText:
+        "Ajuste os critérios de tecnologia, modalidade ou período para ver mais oportunidades.",
+      clearAllFilters: "Limpar todos os filtros",
+      openAgain: "Abrir novamente",
+      apply: "Candidatar-se",
+      markApplied: "Marcar como candidatada",
+    },
+    pagination: {
+      loadingMore: "Carregando mais...",
+      loadMore: "Carregar mais",
+    },
+    actions: {
+      toastSaved: "Vaga salva no seu perfil.",
+      toastUnsaved: "Vaga removida das salvas.",
+      toastApplyOpened:
+        "Link oficial aberto e registrado no seu histórico. Ao concluir, marque como candidatada.",
+      toastMarkedApplied: "Status atualizado para Candidatada.",
+    },
+  },
+  applications: {
+    title: "Minhas Candidaturas",
+    subtitle: "Histórico pessoal isolado para {userName} ({userEmail}).",
+    exploreJobsCta: "Explorar vagas",
+    loadingAria: "Carregando suas candidaturas",
+    loadingText: "Carregando suas candidaturas...",
+    tabsAria: "Filtrar candidaturas por estado",
+    tabs: {
+      all: "Todas",
+      saved: "Salvas",
+      opened: "Link aberto",
+      applied: "Candidatadas",
+      interview: "Em entrevista",
+      offer: "Proposta",
+      rejected: "Recusadas",
+      archived: "Arquivadas",
+    },
+    searchLabel: "Buscar no meu histórico",
+    searchPlaceholder: "Filtrar histórico por cargo, empresa ou stack...",
+    clearSearchAria: "Limpar busca do histórico",
+    filterSubmit: "Filtrar",
+    emptyAllTitle: "Seu histórico ainda está vazio",
+    emptyAllText:
+      "Salve vagas interessantes ou clique em Candidatar-se para acompanhar datas e evolução do processo.",
+    emptyTabTitle: "Nenhuma vaga encontrada nesta aba",
+    emptyTabText:
+      "Altere a aba selecionada ou explore o catálogo para registrar novas candidaturas.",
+    savedAt: "Salva em {date}",
+    openedAt: "Link aberto em {date}",
+    statusUpdatedAt: "Status atualizado em {date}",
+    statusLabel: "Status:",
+    removeSaved: "Remover salva",
+    openJob: "Abrir vaga",
+    toastStatusUpdated: "Status atualizado para {status}.",
+    toastRemovedSaved: "Removida das vagas salvas.",
+  },
+} as const;
+
+type DeepWiden<T> = T extends string
+  ? string
+  : {
+      readonly [K in keyof T]: DeepWiden<T[K]>;
+    };
+
+export type Dictionary = DeepWiden<typeof ptBR>;

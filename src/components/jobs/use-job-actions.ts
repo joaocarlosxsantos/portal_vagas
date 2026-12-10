@@ -2,6 +2,7 @@
 
 import { useState, type Dispatch, type SetStateAction } from "react";
 import type { JobDetailDto, JobSummaryDto } from "@/services/jobs/dto";
+import { useT } from "@/i18n/client";
 import { jobsApiClient } from "@/lib/client/jobs-api";
 import { sanitizeClientExternalHttpsUrl } from "@/lib/client/jobs-format";
 
@@ -18,6 +19,7 @@ export function useJobActions({
   setErrorState,
   showToast,
 }: UseJobActionsParams) {
+  const t = useT();
   const [savingMap, setSavingMap] = useState<Record<string, boolean>>({});
   const [applyingMap, setApplyingMap] = useState<Record<string, boolean>>({});
   const [detailJobId, setDetailJobId] = useState<string | null>(null);
@@ -62,7 +64,7 @@ export function useJobActions({
 
     updateItemMyAction(jobId, result.data.action);
     showToast(
-      nextSaved ? "Vaga salva no seu perfil." : "Vaga removida das salvas."
+      nextSaved ? t("jobs.actions.toastSaved") : t("jobs.actions.toastUnsaved")
     );
   }
 
@@ -85,13 +87,11 @@ export function useJobActions({
 
       const safeUrl = sanitizeClientExternalHttpsUrl(result.data.externalUrl);
       if (!safeUrl) {
-        showToast("URL externa da vaga inválida ou bloqueada por segurança.");
+        showToast(t("jobs.blockedUrlToast"));
         return;
       }
 
-      showToast(
-        "Link oficial aberto e registrado no seu histórico. Ao concluir, marque como candidatada."
-      );
+      showToast(t("jobs.actions.toastApplyOpened"));
     } finally {
       setApplyingMap((prev) => ({ ...prev, [jobId]: false }));
     }
@@ -118,7 +118,7 @@ export function useJobActions({
           }
         : prev
     );
-    showToast("Status atualizado para Candidatada.");
+    showToast(t("jobs.actions.toastMarkedApplied"));
   }
 
   async function handleOpenDetail(jobId: string) {

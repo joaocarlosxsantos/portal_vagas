@@ -9,6 +9,8 @@ import type {
 } from "@/db/contracts";
 import type { JobAttributionDto, JobSalaryDto } from "@/services/jobs/dto";
 import { technologyTagLabel } from "@/services/jobs/stack-tags";
+import { useLocale, useT } from "@/i18n/client";
+import { resolveJobLanguage } from "@/lib/job-language";
 import {
   formatContractLabel,
   formatFullDateTimePtBr,
@@ -23,6 +25,7 @@ import {
 export interface JobCardModel {
   id: string;
   title: string;
+  descriptionText?: string | null;
   company: string | null;
   stackTags: string[];
   contractType: ContractType;
@@ -32,6 +35,7 @@ export interface JobCardModel {
   salary: JobSalaryDto | null;
   publishedAt: string | null;
   isActive: boolean;
+  sourceKey?: string | null;
   sourceLabel: string;
   externalHost: string | null;
   attribution: JobAttributionDto[];
@@ -58,6 +62,8 @@ export function JobCard({
   extraFooterSlot,
   testId,
 }: JobCardProps) {
+  const t = useT();
+  const locale = useLocale();
   const [tagsExpanded, setTagsExpanded] = useState(false);
 
   const visibleTags = tagsExpanded
@@ -66,23 +72,36 @@ export function JobCard({
   const hiddenCount = Math.max(0, job.stackTags.length - 5);
 
   const metaParts = [
-    job.company?.trim() || "Empresa confidencial",
+    job.company?.trim() || t("jobs.card.confidentialCompany"),
     job.location
-      ? `${formatWorkModeLabel(job.workMode)} (${job.location})`
-      : formatWorkModeLabel(job.workMode),
-    formatSeniorityLabel(job.seniority),
-    formatContractLabel(job.contractType),
+      ? `${formatWorkModeLabel(job.workMode, locale)} (${job.location})`
+      : formatWorkModeLabel(job.workMode, locale),
+    formatSeniorityLabel(job.seniority, locale),
+    formatContractLabel(job.contractType, locale),
   ];
 
   const publishedRelative = formatRelativeUtcDate(
     job.publishedAt,
-    referenceNowMs
+    referenceNowMs,
+    locale
   );
-  const publishedFullTitle = formatFullDateTimePtBr(job.publishedAt);
-  const salaryLabel = formatSalaryRange(job.salary);
+  const publishedFullTitle = formatFullDateTimePtBr(job.publishedAt, locale);
+  const salaryLabel = formatSalaryRange(job.salary, locale);
   const hasSalary =
     job.salary !== null &&
     (job.salary.min !== null || job.salary.max !== null);
+
+  const detectedLang = resolveJobLanguage({
+    title: job.title,
+    descriptionText: job.descriptionText,
+    sourceKey: job.sourceKey,
+  });
+  const languageBadgeLabel =
+    locale === "pt-BR" && detectedLang === "en"
+      ? t("jobs.card.languageBadge.en")
+      : locale === "en" && detectedLang === "pt"
+        ? t("jobs.card.languageBadge.pt")
+        : null;
 
   return (
     <article className="job-card" data-testid={testId ?? "job-card"}>
@@ -102,7 +121,12 @@ export function JobCard({
         <div className="job-card-top-badges">
           <span className="source-pill">{job.sourceLabel}</span>
           {!job.isActive ? (
-            <span className="closed-badge">Vaga encerrada</span>
+            <span className="closed-badge">{t("jobs.card.closedBadge")}</span>
+          ) : null}
+          {languageBadgeLabel ? (
+            <span className="source-pill" data-testid="job-language-badge">
+              {languageBadgeLabel}
+            </span>
           ) : null}
           {badgesSlot}
           <span
@@ -126,7 +150,10 @@ export function JobCard({
         </span>
 
         {job.stackTags.length > 0 ? (
-          <div className="job-tags-list" aria-label="Tecnologias da vaga">
+          <div
+            className="job-tags-list"
+            aria-label={t("jobs.card.stackAriaLabel")}
+          >
             {visibleTags.map((tag, idx) => (
               <span
                 key={`${job.id}-${tag}`}
@@ -144,7 +171,9 @@ export function JobCard({
                 type="button"
                 className="stack-tag-more-btn"
                 onClick={() => setTagsExpanded(true)}
-                aria-label={`Mostrar mais ${hiddenCount} tags`}
+                aria-label={t("jobs.card.showMoreTagsAria", {
+                  count: hiddenCount,
+                })}
               >
                 +{hiddenCount}
               </button>
@@ -160,10 +189,12 @@ export function JobCard({
           {job.externalHost ? (
             <span className="job-destination-host">
               <ShieldCheck size={14} strokeWidth={2} aria-hidden="true" />
-              <span>Destino: {job.externalHost}</span>
+              <span>
+                {t("jobs.card.destinationHost", { host: job.externalHost })}
+              </span>
             </span>
           ) : (
-            <span>Link apenas após cadastro gratuito</span>
+            <span>{t("jobs.card.linkAfterSignup")}</span>
           )}
 
           {job.attribution.map((attr, index) => {

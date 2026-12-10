@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Bookmark, BookmarkCheck, Check, ExternalLink } from "lucide-react";
 import type { JobSummaryDto } from "@/services/jobs/dto";
+import { useLocale, useT } from "@/i18n/client";
 import {
   formatStatusLabel,
   sanitizeClientExternalHttpsUrl,
@@ -47,6 +48,9 @@ export function JobsList({
   onMarkApplied,
   onBlockedUrl,
 }: JobsListProps) {
+  const t = useT();
+  const locale = useLocale();
+
   return (
     <>
       {errorState ? (
@@ -57,7 +61,7 @@ export function JobsList({
               href="/entrar?next=/vagas"
               className="portal-btn portal-btn--primary"
             >
-              Entrar novamente
+              {t("jobs.list.loginAgain")}
             </Link>
           ) : (
             <button
@@ -65,7 +69,7 @@ export function JobsList({
               className="portal-btn portal-btn--secondary"
               onClick={onRetry}
             >
-              Tentar novamente
+              {t("jobs.list.retry")}
             </button>
           )}
         </div>
@@ -74,7 +78,7 @@ export function JobsList({
       {initialLoading ? (
         <div
           className="jobs-cards-list"
-          aria-label="Lista de vagas em carregamento"
+          aria-label={t("jobs.list.loadingAria")}
         >
           {SKELETON_IDS.map((cardId) => (
             <div
@@ -99,22 +103,16 @@ export function JobsList({
           {allSourcesNeverSynced ? (
             <>
               <h2 className="empty-state-title">
-                Catálogo aguardando primeira sincronização
+                {t("jobs.list.emptyNeverSyncedTitle")}
               </h2>
               <p className="empty-state-text">
-                As fontes ainda não tiveram uma sincronização. Aguarde a
-                primeira atualização do catálogo.
+                {t("jobs.list.emptyNeverSyncedText")}
               </p>
             </>
           ) : (
             <>
-              <h2 className="empty-state-title">
-                Nenhuma vaga encontrada para esses filtros
-              </h2>
-              <p className="empty-state-text">
-                Ajuste os critérios de tecnologia, modalidade ou período
-                para ver mais oportunidades.
-              </p>
+              <h2 className="empty-state-title">{t("jobs.list.emptyTitle")}</h2>
+              <p className="empty-state-text">{t("jobs.list.emptyText")}</p>
             </>
           )}
           {activeChipsCount > 0 ? (
@@ -123,7 +121,7 @@ export function JobsList({
               className="portal-btn portal-btn--primary"
               onClick={onClearAllFilters}
             >
-              Limpar todos os filtros
+              {t("jobs.list.clearAllFilters")}
             </button>
           ) : null}
         </div>
@@ -156,6 +154,7 @@ export function JobsList({
                   salary: job.salary,
                   publishedAt: job.publishedAt,
                   isActive: job.isActive,
+                  sourceKey: job.source.key,
                   sourceLabel: job.source.label,
                   externalHost: job.externalHost,
                   attribution: job.attribution,
@@ -165,7 +164,7 @@ export function JobsList({
                 badgesSlot={
                   status !== "none" ? (
                     <span className="status-pill">
-                      {formatStatusLabel(status)}
+                      {formatStatusLabel(status, locale)}
                     </span>
                   ) : null
                 }
@@ -195,7 +194,9 @@ export function JobsList({
                           aria-hidden="true"
                         />
                       )}
-                      <span>{isSaved ? "Salva" : "Salvar"}</span>
+                      <span>
+                        {isSaved ? t("jobs.detail.saved") : t("jobs.detail.save")}
+                      </span>
                     </button>
 
                     {job.isActive ? (
@@ -210,8 +211,8 @@ export function JobsList({
                         >
                           <span>
                             {status === "opened"
-                              ? "Abrir novamente"
-                              : "Candidatar-se"}
+                              ? t("jobs.list.openAgain")
+                              : t("jobs.list.apply")}
                           </span>
                           <ExternalLink
                             size={15}
@@ -227,8 +228,8 @@ export function JobsList({
                         >
                           <span>
                             {status === "opened"
-                              ? "Abrir novamente"
-                              : "Candidatar-se"}
+                              ? t("jobs.list.openAgain")
+                              : t("jobs.list.apply")}
                           </span>
                           <ExternalLink
                             size={15}
@@ -250,7 +251,7 @@ export function JobsList({
                           strokeWidth={2}
                           aria-hidden="true"
                         />
-                        <span>Marcar como candidatada</span>
+                        <span>{t("jobs.list.markApplied")}</span>
                       </button>
                     ) : null}
                   </>

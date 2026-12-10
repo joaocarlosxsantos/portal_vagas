@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { useLocale, useT } from "@/i18n/client";
 import { authApiClient } from "@/lib/client/auth-api";
 import {
   validateEmailField,
@@ -17,6 +18,8 @@ interface LoginFormProps {
 
 export function LoginForm({ nextPath }: LoginFormProps) {
   const router = useRouter();
+  const locale = useLocale();
+  const t = useT();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -81,13 +84,13 @@ export function LoginForm({ nextPath }: LoginFormProps) {
 
   function handleEmailBlur() {
     if (email.length > 0) {
-      setEmailError(validateEmailField(email));
+      setEmailError(validateEmailField(email, locale));
     }
   }
 
   function handlePasswordBlur() {
     if (password.length > 0) {
-      setPasswordError(validatePasswordField(password));
+      setPasswordError(validatePasswordField(password, locale));
     }
   }
 
@@ -99,8 +102,8 @@ export function LoginForm({ nextPath }: LoginFormProps) {
 
     setFormError(null);
 
-    const nextEmailError = validateEmailField(email);
-    const nextPasswordError = validatePasswordField(password);
+    const nextEmailError = validateEmailField(email, locale);
+    const nextPasswordError = validatePasswordField(password, locale);
 
     setEmailError(nextEmailError);
     setPasswordError(nextPasswordError);
@@ -138,9 +141,7 @@ export function LoginForm({ nextPath }: LoginFormProps) {
       }
 
       if (result.status === 401) {
-        setFormError(
-          "E-mail ou senha incorretos. Confira os dados e tente novamente."
-        );
+        setFormError(t("auth.login.invalidCredentials"));
         setEmailShake((n) => n + 1);
         setPasswordShake((n) => n + 1);
         passwordRef.current?.focus();
@@ -185,7 +186,7 @@ export function LoginForm({ nextPath }: LoginFormProps) {
 
       <div className={`t-input-wrap${emailError ? " is-error" : ""}`}>
         <label htmlFor="email" className="auth-label">
-          <span>E-mail</span>
+          <span>{t("auth.fields.email")}</span>
           <span className="auth-required-mark" aria-hidden="true">
             *
           </span>
@@ -218,7 +219,7 @@ export function LoginForm({ nextPath }: LoginFormProps) {
       <PasswordField
         id="current-password"
         name="password"
-        label="Senha"
+        label={t("auth.fields.password")}
         value={password}
         onChange={handlePasswordChange}
         onBlur={handlePasswordBlur}
@@ -231,10 +232,10 @@ export function LoginForm({ nextPath }: LoginFormProps) {
 
       <SubmitStatus
         phase={phase}
-        idleLabel="Entrar"
-        loadingLabel="Entrando..."
-        extendedLabel="Verificando sessão e preparando seu painel de vagas..."
-        successLabel="Acesso confirmado"
+        idleLabel={t("auth.login.submitIdle")}
+        loadingLabel={t("auth.login.submitLoading")}
+        extendedLabel={t("auth.login.submitExtended")}
+        successLabel={t("auth.login.submitSuccess")}
       />
     </form>
   );

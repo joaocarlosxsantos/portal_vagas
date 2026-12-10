@@ -2,14 +2,20 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { RegisterForm } from "@/components/auth/register-form";
+import { getLocale } from "@/i18n/server";
+import { getT } from "@/i18n/translator";
 import { sanitizeNextPath } from "@/services/auth/next-path";
 import { getServerOptionalSession } from "@/services/auth/server-session";
 
-export const metadata: Metadata = {
-  title: "Criar conta — RadarDev",
-  description:
-    "Crie sua conta gratuita no RadarDev para salvar vagas de tecnologia e registrar suas candidaturas.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getLocale();
+  const t = getT(locale);
+
+  return {
+    title: t("metadata.registerTitle"),
+    description: t("metadata.registerDescription"),
+  };
+}
 
 interface CadastroPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -27,12 +33,15 @@ export default async function CadastroPage({
     redirect(safeNext);
   }
 
+  const locale = await getLocale();
+  const t = getT(locale);
+
   return (
     <AuthShell
       activeTab="cadastro"
       nextPath={safeNext}
-      title="Criar conta gratuita"
-      subtitle="Crie sua conta para guardar vagas e registrar candidaturas."
+      title={t("auth.register.title")}
+      subtitle={t("auth.register.subtitle")}
     >
       <RegisterForm nextPath={safeNext} />
     </AuthShell>

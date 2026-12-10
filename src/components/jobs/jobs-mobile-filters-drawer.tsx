@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/client";
 import type { StackFacet } from "@/services/jobs/stack-tags";
 import {
   JobsFiltersPanel,
@@ -38,13 +39,15 @@ export function JobsMobileFiltersDrawer({
   lastUpdatedTime,
   errorMessage,
 }: JobsMobileFiltersDrawerProps) {
+  const t = useT();
+
   return (
     <ModalDialog
       open={open}
       onClose={onClose}
-      title="Filtros de vagas"
+      title={t("jobs.drawer.title")}
       variant="drawer"
-      closeLabel="Fechar filtros"
+      closeLabel={t("jobs.drawer.closeAria")}
       footer={
         <>
           <button
@@ -52,14 +55,14 @@ export function JobsMobileFiltersDrawer({
             className="portal-btn portal-btn--secondary"
             onClick={onClearAll}
           >
-            Limpar filtros
+            {t("jobs.drawer.clearFilters")}
           </button>
           <button
             type="button"
             className="portal-btn portal-btn--primary"
             onClick={onClose}
           >
-            Ver resultados
+            {t("jobs.drawer.viewResults")}
           </button>
         </>
       }
