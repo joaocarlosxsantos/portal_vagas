@@ -1,8 +1,15 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { LoginForm } from "@/components/auth/login-form";
 import { sanitizeNextPath } from "@/services/auth/next-path";
 import { getServerOptionalSession } from "@/services/auth/server-session";
+
+export const metadata: Metadata = {
+  title: "Entrar — RadarDev",
+  description:
+    "Entre na sua conta do RadarDev para acessar vagas salvas e acompanhar suas candidaturas.",
+};
 
 interface EntrarPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;

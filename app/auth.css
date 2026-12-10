@@ -154,6 +154,10 @@
     max-width: 480px;
   }
 
+  .auth-card {
+    order: -1;
+  }
+
   .auth-context {
     padding-top: 0;
   }

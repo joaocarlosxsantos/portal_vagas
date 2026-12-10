@@ -1,8 +1,15 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { RegisterForm } from "@/components/auth/register-form";
 import { sanitizeNextPath } from "@/services/auth/next-path";
 import { getServerOptionalSession } from "@/services/auth/server-session";
+
+export const metadata: Metadata = {
+  title: "Criar conta — RadarDev",
+  description:
+    "Crie sua conta gratuita no RadarDev para salvar vagas de tecnologia e registrar suas candidaturas.",
+};
 
 interface CadastroPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;

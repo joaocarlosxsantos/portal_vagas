@@ -175,6 +175,7 @@ export function JobCard({
                   href={safeAttrUrl}
                   target="_blank"
                   rel={sanitizeLinkRel()}
+                  referrerPolicy="no-referrer"
                   className="job-attribution-link"
                 >
                   {attr.label}
