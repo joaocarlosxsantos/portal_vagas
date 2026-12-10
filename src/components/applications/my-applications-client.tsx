@@ -17,6 +17,26 @@ import { JobDetailDialog } from "@/components/jobs/job-detail-dialog";
 
 const SKELETON_IDS = [1, 2, 3] as const;
 
+export function shouldClearItemsOnLoadError(
+  mode: "replace" | "append"
+): boolean {
+  return mode === "replace";
+}
+
+export function shouldShowApplicationsEmptyState(params: {
+  initialLoading: boolean;
+  refreshing: boolean;
+  hasError: boolean;
+  itemCount: number;
+}): boolean {
+  return (
+    !params.initialLoading &&
+    !params.refreshing &&
+    !params.hasError &&
+    params.itemCount === 0
+  );
+}
+
 type TabKey =
   | "all"
   | "saved"
@@ -119,6 +139,11 @@ export function MyApplicationsClient({
       setLoadingMore(false);
 
       if (!result.ok) {
+        if (shouldClearItemsOnLoadError(mode)) {
+          setItems([]);
+          setNextCursor(null);
+          setHasMore(false);
+        }
         setErrorState({ status: result.status, message: result.message });
         return;
       }
@@ -460,7 +485,12 @@ export function MyApplicationsClient({
                 </div>
               ))}
             </div>
-          ) : items.length === 0 ? (
+          ) : shouldShowApplicationsEmptyState({
+              initialLoading,
+              refreshing,
+              hasError: Boolean(errorState),
+              itemCount: items.length,
+            }) ? (
             <div className="empty-state-panel">
               <h2 className="empty-state-title">
                 {activeTab === "all" && !appliedQuery
@@ -476,7 +506,7 @@ export function MyApplicationsClient({
                 Explorar vagas
               </Link>
             </div>
-          ) : (
+          ) : items.length > 0 ? (
             <div
               className={
                 refreshing
@@ -629,7 +659,7 @@ export function MyApplicationsClient({
                 );
               })}
             </div>
-          )}
+          ) : null}
 
             {hasMore && nextCursor ? (
               <div className="load-more-wrap">
