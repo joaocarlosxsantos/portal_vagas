@@ -19,6 +19,9 @@ export const en: Dictionary = {
     applicationsTitle: "My Applications — RadarDev",
     applicationsDescription:
       "Track your saved jobs, opened links, and application statuses on RadarDev.",
+    integrationTitle: "Bot integration — RadarDev",
+    integrationDescription:
+      "Generate a personal token to connect your bot or MCP client to RadarDev.",
   },
   shell: {
     skipToContent: "Skip to main content",
@@ -28,6 +31,7 @@ export const en: Dictionary = {
       closeMenu: "Close menu",
       exploreJobs: "Explore jobs",
       myApplications: "My Applications",
+      botIntegration: "Bot integration",
       liveDemo: "Live demo",
       login: "Sign in",
       register: "Create account",
@@ -366,5 +370,37 @@ export const en: Dictionary = {
     openJob: "Open job",
     toastStatusUpdated: "Status updated to {status}.",
     toastRemovedSaved: "Removed from saved jobs.",
+  },
+  integration: {
+    title: "Bot integration",
+    subtitle:
+      "Generate a personal MCP access token for {userName} ({userEmail}).",
+    loadingAria: "Loading bot integration",
+    loadingText: "Loading bot integration...",
+    tokenCardTitle: "Generate access token",
+    tokenCardDescription:
+      "Choose the Bearer token lifetime to authenticate your bot with the MCP server.",
+    expirationLabel: "Token lifetime",
+    daysOption: "{days} days",
+    generateButton: "Generate token",
+    generatingButton: "Generating...",
+    onceWarningTitle: "Shown once and revocation",
+    onceWarningBody:
+      "The token is shown only once and is never stored in your browser. To revoke a token early, wait for expiration or rotate the server secret (EXTERNAL_API_SECRET).",
+    generatedLabel: "Generated token",
+    expiresAtLabel: "Expires on {date}",
+    copyTokenAria: "Copy generated token",
+    copyButton: "Copy",
+    copiedStatus: "Copied",
+    copyFailedStatus: "Copy failed",
+    clearTokenButton: "Clear from screen",
+    mcpCardTitle: "MCP client configuration",
+    mcpCardDescription:
+      "Point your MCP client (Streamable HTTP) to the URL below and pass the token in the Authorization header.",
+    mcpUrlLabel: "MCP URL",
+    copyMcpUrlAria: "Copy MCP URL",
+    configExampleLabel: "JSON configuration example",
+    copyConfigAria: "Copy JSON configuration example",
+    loginAgain: "Sign in again",
   },
 };

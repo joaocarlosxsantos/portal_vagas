@@ -17,6 +17,12 @@ export interface RegisterSuccessDto {
   recoveryAvailable: false;
 }
 
+export interface CreateApiTokenSuccessDto {
+  token: string;
+  tokenType: "Bearer";
+  expiresAt: string;
+}
+
 export interface AuthApiError {
   ok: false;
   status: number;
@@ -330,6 +336,15 @@ export function createAuthApiClient(
         "/api/v1/auth/logout",
         {},
         { clearCsrfOnSuccess: true }
+      );
+    },
+    createApiToken(input: {
+      expiresInDays: number;
+    }): Promise<AuthApiResult<CreateApiTokenSuccessDto>> {
+      return mutateWithCsrf<CreateApiTokenSuccessDto>(
+        "POST",
+        "/api/v1/me/api-token",
+        input
       );
     },
   };

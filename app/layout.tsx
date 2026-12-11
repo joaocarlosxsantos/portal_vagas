@@ -119,6 +119,12 @@ export default async function RootLayout({
                       >
                         {t("shell.nav.myApplications")}
                       </Link>
+                      <Link
+                        href="/integracao"
+                        className="nav-link nav-link--secondary"
+                      >
+                        {t("shell.nav.botIntegration")}
+                      </Link>
                       <LogoutButton />
                     </>
                   ) : (
