@@ -7,6 +7,8 @@ import {
   WORK_MODES,
 } from "@/db/contracts";
 import { AppError } from "@/lib/errors";
+import { resolveJobLanguage } from "@/lib/job-language";
+import type { JobSummaryDto } from "@/services/jobs/dto";
 import {
   getJobDetailForUser,
   type JobDetailRouteOptions,
@@ -132,6 +134,51 @@ function defineTool<TSchema extends z.ZodTypeAny>(def: {
   };
 }
 
+const MCP_SEARCH_JOBS_DEFAULT_LIMIT = 10;
+const MAX_DESCRIPTION_SNIPPET_LENGTH = 200;
+
+function buildDescriptionSnippet(
+  descriptionText: string | null | undefined,
+  maxLength = MAX_DESCRIPTION_SNIPPET_LENGTH
+): string {
+  if (!descriptionText) return "";
+  const plain = descriptionText
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (plain.length <= maxLength) return plain;
+  return `${plain.slice(0, maxLength - 3).trimEnd()}...`;
+}
+
+function toMcpJobSearchSummary(item: JobSummaryDto) {
+  return {
+    id: item.id,
+    title: item.title,
+    company: item.company ?? null,
+    descriptionSnippet: buildDescriptionSnippet(item.descriptionText),
+    stackTags: item.stackTags ?? [],
+    contractType: item.contractType,
+    workMode: item.workMode,
+    seniority: item.seniority,
+    location: item.location ?? null,
+    country: item.country ?? null,
+    eligibleCountries: item.eligibleCountries ?? [],
+    salary: item.salary ?? null,
+    publishedAt: item.publishedAt ?? null,
+    expiresAt: item.expiresAt ?? null,
+    isActive: item.isActive,
+    source: item.source,
+    externalHost: item.externalHost ?? null,
+    externalUrl: item.externalUrl ?? null,
+    language: resolveJobLanguage({
+      title: item.title,
+      descriptionText: item.descriptionText,
+      sourceKey: item.source?.key,
+    }),
+    myAction: item.myAction ?? null,
+  };
+}
+
 const searchJobsArgsSchema = z
   .object({
     q: z.string().max(200).optional(),
@@ -159,7 +206,12 @@ const searchJobsArgsSchema = z
     postedAfter: z.string().max(40).optional(),
     hideApplied: z.boolean().optional(),
     sort: z.enum(JOB_SORT_OPTIONS).optional(),
-    limit: z.number().int().min(1).max(MAX_JOBS_LIMIT).optional(),
+    limit: z
+      .number()
+      .int()
+      .min(1)
+      .max(MAX_JOBS_LIMIT)
+      .default(MCP_SEARCH_JOBS_DEFAULT_LIMIT),
     cursor: z.string().max(MAX_CURSOR_LENGTH).optional(),
   })
   .strict();
@@ -239,7 +291,7 @@ const MCP_TOOLS: McpToolDefinition[] = [
   defineTool({
     name: "search_jobs",
     description:
-      "Busca vagas ativas no catálogo com filtros (q, stack, seniority, workMode, contractType, country, sort, limit, cursor). Retorna todos os dados da vaga, incluindo descrição completa, link de candidatura, fonte, salário, empresa, localização, datas e estado do usuário.",
+      "Busca vagas ativas no catálogo com filtros (q, stack, seniority, workMode, contractType, country, sort, limit, cursor; padrão limit=10). Retorna resumo enxuto de cada vaga (metadados, salário, fonte, link de candidatura, idioma, estado do usuário, stack e descriptionSnippet de até 200 caracteres), sem a descrição completa. Use get_job(id) para obter a descrição completa.",
     inputSchema: {
       type: "object",
       properties: {
@@ -283,16 +335,20 @@ const MCP_TOOLS: McpToolDefinition[] = [
           type: "integer",
           minimum: 1,
           maximum: MAX_JOBS_LIMIT,
-          default: 20,
+          default: MCP_SEARCH_JOBS_DEFAULT_LIMIT,
         },
         cursor: { type: "string", maxLength: MAX_CURSOR_LENGTH },
       },
       additionalProperties: false,
     },
     argsSchema: searchJobsArgsSchema,
-    execute: (userId, args, options) => {
+    execute: async (userId, args, options) => {
       const filters = parseJobsSearchQuery(buildSearchJobsParams(args));
-      return searchJobsForUser(userId, filters, options);
+      const result = await searchJobsForUser(userId, filters, options);
+      return {
+        ...result,
+        items: result.items.map(toMcpJobSearchSummary),
+      };
     },
   }),
   defineTool({
@@ -346,7 +402,7 @@ const MCP_TOOLS: McpToolDefinition[] = [
           type: "integer",
           minimum: 1,
           maximum: MAX_JOBS_LIMIT,
-          default: 20,
+          default: MCP_SEARCH_JOBS_DEFAULT_LIMIT,
         },
         cursor: { type: "string", maxLength: MAX_CURSOR_LENGTH },
       },

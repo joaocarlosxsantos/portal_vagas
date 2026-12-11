@@ -83,7 +83,7 @@ Resposta (`200 OK`, exibida apenas uma vez):
 
 | Tool | Parâmetros principais | Descrição |
 |---|---|---|
-| `search_jobs` | `q`, `stack`, `seniority`, `workMode`, `contractType`, `country`, `sort`, `limit`, `cursor` | Busca vagas ativas com descrição completa (`descriptionText`), link externo, fonte, salário, localização, datas e `myAction`. |
+| `search_jobs` | `q`, `stack`, `seniority`, `workMode`, `contractType`, `country`, `sort`, `limit` (padrão `10`), `cursor` | Busca vagas ativas em formato resumido (`descriptionSnippet` de até 200 caracteres, metadados, salário, fonte, link externo, `language`, `stackTags` e `myAction`), sem `descriptionText`. Use `get_job` para a descrição completa. |
 | `get_job` | `id` (UUID) | Detalhe completo da vaga. |
 | `mark_applied` | `id` (UUID), `status` (opcional, padrão `"applied"`) | Atualiza status da candidatura (idempotente). |
 | `list_my_applications` | `status`, `kind`, `q`, `limit`, `cursor` | Lista vagas marcadas/salvas/candidatadas pelo usuário. |

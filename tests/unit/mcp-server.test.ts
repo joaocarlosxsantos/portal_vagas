@@ -101,13 +101,43 @@ describe("MCP Server (handleMcpJsonRpcRequest)", () => {
     for (const tool of tools) {
       expect(tool.inputSchema.type).toBe("object");
     }
+    const searchTool = tools.find((t) => t.name === "search_jobs");
+    expect(searchTool).toBeDefined();
+    expect(
+      (searchTool?.inputSchema as { properties?: { limit?: { default?: number } } })
+        ?.properties?.limit?.default
+    ).toBe(10);
   });
 
-  it("executes search_jobs scoped to userId", async () => {
+  it("executes search_jobs scoped to userId returning summary without descriptionText", async () => {
+    const longHtmlDescription = `<p>${"Senior TypeScript developer building APIs and distributed systems. ".repeat(6)}</p>`;
     const payload = {
-      items: [{ id: JOB_UUID, title: "Senior TS", descriptionText: "Full desc" }],
-      nextCursor: null,
-      hasMore: false,
+      items: [
+        {
+          id: JOB_UUID,
+          title: "Senior TS",
+          company: "Acme",
+          descriptionText: longHtmlDescription,
+          stackTags: ["typescript", "nodejs"],
+          contractType: "clt",
+          workMode: "remote",
+          seniority: "senior",
+          location: "São Paulo",
+          country: "BR",
+          eligibleCountries: ["BR"],
+          salary: { min: "15000", max: "20000", currency: "BRL", period: "month" },
+          publishedAt: "2026-12-10T12:00:00.000Z",
+          expiresAt: null,
+          isActive: true,
+          source: { id: "src-1", key: "gupy", label: "Gupy" },
+          externalHost: "acme.gupy.io",
+          externalUrl: "https://acme.gupy.io/jobs/1",
+          attribution: [{ label: "Gupy", url: "https://gupy.io", rel: "nofollow" }],
+          myAction: null,
+        },
+      ],
+      nextCursor: "cursor-next-1",
+      hasMore: true,
       asOf: "2026-12-11T15:00:00.000Z",
       sourceFreshness: [],
     };
@@ -124,7 +154,6 @@ describe("MCP Server (handleMcpJsonRpcRequest)", () => {
             q: "typescript",
             workMode: ["remote"],
             seniority: ["senior"],
-            limit: 10,
           },
         },
       },
@@ -143,10 +172,49 @@ describe("MCP Server (handleMcpJsonRpcRequest)", () => {
     );
     expect(res.kind).toBe("response");
     if (res.kind !== "response" || !("result" in res.body)) return;
-    expect((res.body.result as { isError: boolean }).isError).toBe(false);
-    expect(
-      (res.body.result as { structuredContent: unknown }).structuredContent
-    ).toEqual(payload);
+    const result = res.body.result as {
+      isError: boolean;
+      structuredContent: {
+        items: Array<Record<string, unknown>>;
+        nextCursor: string | null;
+        hasMore: boolean;
+        asOf: string;
+        sourceFreshness: unknown[];
+      };
+    };
+    expect(result.isError).toBe(false);
+    expect(result.structuredContent.nextCursor).toBe("cursor-next-1");
+    expect(result.structuredContent.hasMore).toBe(true);
+    expect(result.structuredContent.items).toHaveLength(1);
+
+    const item = result.structuredContent.items[0];
+    expect("descriptionText" in item).toBe(false);
+    expect(typeof item.descriptionSnippet).toBe("string");
+    const snippet = item.descriptionSnippet as string;
+    expect(snippet.length).toBeGreaterThan(0);
+    expect(snippet.length).toBeLessThanOrEqual(200);
+    expect(snippet).not.toContain("<p>");
+    expect(item).toMatchObject({
+      id: JOB_UUID,
+      title: "Senior TS",
+      company: "Acme",
+      stackTags: ["typescript", "nodejs"],
+      contractType: "clt",
+      workMode: "remote",
+      seniority: "senior",
+      location: "São Paulo",
+      country: "BR",
+      eligibleCountries: ["BR"],
+      salary: { min: "15000", max: "20000", currency: "BRL", period: "month" },
+      publishedAt: "2026-12-10T12:00:00.000Z",
+      expiresAt: null,
+      isActive: true,
+      source: { id: "src-1", key: "gupy", label: "Gupy" },
+      externalHost: "acme.gupy.io",
+      externalUrl: "https://acme.gupy.io/jobs/1",
+      language: "en",
+      myAction: null,
+    });
   });
 
   it("executes get_job, mark_applied, and list_my_applications", async () => {
@@ -216,6 +284,15 @@ describe("MCP Server (handleMcpJsonRpcRequest)", () => {
       if (r.kind === "response" && "result" in r.body) {
         expect((r.body.result as { isError: boolean }).isError).toBe(false);
       }
+    }
+    if (rDetail.kind === "response" && "result" in rDetail.body) {
+      expect(
+        (
+          rDetail.body.result as {
+            structuredContent: { job: { descriptionText: string } };
+          }
+        ).structuredContent.job.descriptionText
+      ).toBe("Full");
     }
   });
 
