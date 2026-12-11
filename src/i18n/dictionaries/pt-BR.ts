@@ -17,6 +17,9 @@ export const ptBR = {
     applicationsTitle: "Minhas Candidaturas — RadarDev",
     applicationsDescription:
       "Acompanhe suas vagas salvas, links abertos e status de candidaturas no RadarDev.",
+    integrationTitle: "Integração com bot — RadarDev",
+    integrationDescription:
+      "Gere um token pessoal para conectar seu bot ou cliente MCP ao RadarDev.",
   },
   shell: {
     skipToContent: "Pular para o conteúdo principal",
@@ -26,6 +29,7 @@ export const ptBR = {
       closeMenu: "Fechar menu",
       exploreJobs: "Explorar vagas",
       myApplications: "Minhas Candidaturas",
+      botIntegration: "Integração com bot",
       liveDemo: "Demo ao vivo",
       login: "Entrar",
       register: "Criar conta",
@@ -369,6 +373,38 @@ export const ptBR = {
     openJob: "Abrir vaga",
     toastStatusUpdated: "Status atualizado para {status}.",
     toastRemovedSaved: "Removida das vagas salvas.",
+  },
+  integration: {
+    title: "Integração com bot",
+    subtitle:
+      "Gere um token pessoal de acesso MCP para {userName} ({userEmail}).",
+    loadingAria: "Carregando integração com bot",
+    loadingText: "Carregando integração com bot...",
+    tokenCardTitle: "Gerar token de acesso",
+    tokenCardDescription:
+      "Escolha a validade do token Bearer para autenticar seu bot no servidor MCP.",
+    expirationLabel: "Validade do token",
+    daysOption: "{days} dias",
+    generateButton: "Gerar token",
+    generatingButton: "Gerando...",
+    onceWarningTitle: "Exibição única e revogação",
+    onceWarningBody:
+      "O token é exibido apenas uma vez e não é salvo no navegador. Para revogar um token antes do prazo, aguarde a expiração ou troque o segredo do servidor (EXTERNAL_API_SECRET).",
+    generatedLabel: "Token gerado",
+    expiresAtLabel: "Expira em {date}",
+    copyTokenAria: "Copiar token gerado",
+    copyButton: "Copiar",
+    copiedStatus: "Copiado",
+    copyFailedStatus: "Falha ao copiar",
+    clearTokenButton: "Limpar da tela",
+    mcpCardTitle: "Configuração do cliente MCP",
+    mcpCardDescription:
+      "Aponte seu cliente MCP (Streamable HTTP) para a URL abaixo e informe o token no cabeçalho Authorization.",
+    mcpUrlLabel: "URL do MCP",
+    copyMcpUrlAria: "Copiar URL do MCP",
+    configExampleLabel: "Exemplo de configuração JSON",
+    copyConfigAria: "Copiar exemplo de configuração JSON",
+    loginAgain: "Entrar novamente",
   },
 } as const;
 

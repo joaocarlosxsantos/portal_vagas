@@ -7,7 +7,7 @@ export default function robots(): MetadataRoute.Robots {
       userAgent: "*",
       allow: "/",
       // Rotas privadas (grupo (private)) e a API.
-      disallow: ["/api/", "/vagas", "/candidaturas"],
+      disallow: ["/api/", "/vagas", "/candidaturas", "/integracao"],
     },
     sitemap: new URL("/sitemap.xml", getAppEnv().APP_ORIGIN).toString(),
   };

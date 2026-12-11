@@ -1,4 +1,8 @@
-export const ALLOWED_NEXT_PATHS = ["/vagas", "/candidaturas"] as const;
+export const ALLOWED_NEXT_PATHS = [
+  "/vagas",
+  "/candidaturas",
+  "/integracao",
+] as const;
 export type AllowedNextPath = (typeof ALLOWED_NEXT_PATHS)[number];
 export const DEFAULT_NEXT_PATH: AllowedNextPath = "/vagas";
 
