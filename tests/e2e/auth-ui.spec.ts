@@ -57,12 +57,7 @@ test.describe("RadarDev PR-05 Auth UI, CSP e acessibilidade (sem DB)", () => {
     expect(headers["x-content-type-options"]).toBe("nosniff");
     expect(headers["referrer-policy"]).toBe("strict-origin-when-cross-origin");
 
-    // Aviso obrigatório da Fase 1 visível e zero link fictício de reset
-    await expect(
-      page.getByText(
-        "Nesta fase não há recuperação de senha por e-mail. Guarde sua senha com segurança."
-      )
-    ).toBeVisible();
+    // Zero link fictício de reset
     await expect(page.getByRole("link", { name: /esqueci/i })).toHaveCount(0);
 
     // Atributos de acessibilidade e autofill no login

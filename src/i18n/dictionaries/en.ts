@@ -19,7 +19,7 @@ export const en: Dictionary = {
     applicationsTitle: "My Applications — RadarDev",
     applicationsDescription:
       "Track your saved jobs, opened links, and application statuses on RadarDev.",
-    integrationTitle: "Bot integration — RadarDev",
+    integrationTitle: "Integration — RadarDev",
     integrationDescription:
       "Generate a personal token to connect your bot or MCP client to RadarDev.",
   },
@@ -31,7 +31,7 @@ export const en: Dictionary = {
       closeMenu: "Close menu",
       exploreJobs: "Explore jobs",
       myApplications: "My Applications",
-      botIntegration: "Bot integration",
+      botIntegration: "Integration",
       liveDemo: "Live demo",
       login: "Sign in",
       register: "Create account",
@@ -120,8 +120,6 @@ export const en: Dictionary = {
     tabsAriaLabel: "Switch between sign in and create account",
     tabLogin: "Sign in",
     tabRegister: "Create account",
-    phase1Notice:
-      "Email password recovery is not available in this phase. Keep your password somewhere safe.",
     login: {
       title: "Sign in to RadarDev",
       subtitle: "Sign in to view your saved jobs and track your history.",
@@ -372,7 +370,7 @@ export const en: Dictionary = {
     toastRemovedSaved: "Removed from saved jobs.",
   },
   integration: {
-    title: "Bot integration",
+    title: "Integration",
     subtitle:
       "Generate a personal MCP access token for {userName} ({userEmail}).",
     loadingAria: "Loading bot integration",
