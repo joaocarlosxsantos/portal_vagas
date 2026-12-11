@@ -107,6 +107,12 @@ describe("MCP Server (handleMcpJsonRpcRequest)", () => {
       (searchTool?.inputSchema as { properties?: { limit?: { default?: number } } })
         ?.properties?.limit?.default
     ).toBe(10);
+    const listAppsTool = tools.find((t) => t.name === "list_my_applications");
+    expect(listAppsTool).toBeDefined();
+    expect(
+      (listAppsTool?.inputSchema as { properties?: { limit?: { default?: number } } })
+        ?.properties?.limit?.default
+    ).toBe(20);
   });
 
   it("executes search_jobs scoped to userId returning summary without descriptionText", async () => {

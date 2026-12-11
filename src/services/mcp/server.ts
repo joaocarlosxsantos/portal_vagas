@@ -402,7 +402,7 @@ const MCP_TOOLS: McpToolDefinition[] = [
           type: "integer",
           minimum: 1,
           maximum: MAX_JOBS_LIMIT,
-          default: MCP_SEARCH_JOBS_DEFAULT_LIMIT,
+          default: 20,
         },
         cursor: { type: "string", maxLength: MAX_CURSOR_LENGTH },
       },
