@@ -48,6 +48,7 @@ export interface JobSummaryDto {
   id: string;
   title: string;
   company: string | null;
+  descriptionText: string;
   stackTags: string[];
   contractType: ContractType;
   workMode: WorkMode;
@@ -122,7 +123,7 @@ export interface StatusMutationResponseDto {
   action: UserJobActionStateDto;
 }
 
-export interface DemoJobItemDto extends Omit<JobSummaryDto, "source" | "myAction" | "externalUrl"> {
+export interface DemoJobItemDto extends Omit<JobSummaryDto, "source" | "myAction" | "externalUrl" | "descriptionText"> {
   demo: true;
   source: {
     id: string;

@@ -81,3 +81,37 @@ export async function withAuthenticatedTransaction<T>(
     { pool }
   );
 }
+
+export async function withExternalUserTransaction<T>(
+  userId: string,
+  callback: (tx: UserTransactionDb) => Promise<T>,
+  options?: Pick<DalOptions, "pool" | "env">
+): Promise<T> {
+  const env = options?.env ?? process.env;
+  const pool = options?.pool ?? getAppPool(env);
+  await ensureVerifiedAppPool(pool);
+
+  return withUserTransaction(
+    {
+      userId,
+      sessionId: userId,
+      expiresAt: new Date(Date.now() + 60_000),
+    },
+    async (tx) => {
+      const recheck = await tx.execute(sql`
+        SELECT id
+        FROM app.users
+        WHERE id = ${userId}::uuid
+          AND active = true
+        FOR SHARE
+      `);
+
+      if ((recheck.rowCount ?? 0) !== 1) {
+        throw new UnauthorizedError("Usuário inválido ou inativo.");
+      }
+
+      return callback(tx);
+    },
+    { pool }
+  );
+}

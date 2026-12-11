@@ -8,14 +8,44 @@ import {
   ValidationError,
 } from "@/lib/errors";
 import { jsonNoStore } from "@/lib/http/json";
-import { withAuthenticatedTransaction } from "@/services/auth/dal";
+import {
+  withAuthenticatedTransaction,
+  withExternalUserTransaction,
+} from "@/services/auth/dal";
 import { inspectSessionCookie } from "@/services/auth/session";
 import type { JobDetailResponseDto } from "@/services/jobs/dto";
 import { assertUuidParam } from "@/services/jobs/schemas";
+import { enforceAuthenticatedUserRateLimit } from "@/services/security/rate-limit";
 
 export interface JobDetailRouteOptions {
   pool?: Pool;
   env?: NodeJS.ProcessEnv;
+}
+
+export async function getJobDetailForUser(
+  userId: string,
+  rawJobId: string,
+  options: JobDetailRouteOptions = {}
+): Promise<JobDetailResponseDto> {
+  await enforceAuthenticatedUserRateLimit({ userId }, options);
+  const jobId = assertUuidParam(rawJobId, "id");
+
+  return withExternalUserTransaction<JobDetailResponseDto>(
+    userId,
+    async (tx) => {
+      const job = await findCatalogJobDetailById(tx, {
+        userId,
+        jobId,
+      });
+
+      if (!job) {
+        throw new NotFoundError("Vaga não encontrada.");
+      }
+
+      return { job };
+    },
+    options
+  );
 }
 
 export async function handleGetJobDetailRequest(

@@ -11,9 +11,15 @@ import {
 import { UnauthorizedError } from "@/lib/errors";
 import { jsonNoStore, parseJsonBody } from "@/lib/http/json";
 import { assertRequestCsrf } from "@/services/auth/csrf";
-import { requireSession, withAuthenticatedTransaction } from "@/services/auth/dal";
+import {
+  requireSession,
+  withAuthenticatedTransaction,
+  withExternalUserTransaction,
+} from "@/services/auth/dal";
 import { assertAllowedMutationOrigin } from "@/services/auth/origin";
 import { inspectSessionCookie } from "@/services/auth/session";
+import type { ApplicationStatus } from "@/db/contracts";
+import type { UserTransactionDb } from "@/db/with-user-transaction";
 import {
   assertCursorBinding,
   computeCanonicalFilterHash,
@@ -33,12 +39,120 @@ import {
   patchJobStatusBodySchema,
   postApplyClickBodySchema,
   putSavedJobBodySchema,
+  type NormalizedUserJobActionsFilters,
 } from "@/services/jobs/schemas";
 import { enforceAuthenticatedUserRateLimit } from "@/services/security/rate-limit";
 
 export interface JobActionsRouteOptions {
   pool?: Pool;
   env?: NodeJS.ProcessEnv;
+}
+
+async function runListUserJobActionsInTx(
+  tx: UserTransactionDb,
+  input: {
+    userId: string;
+    filters: NormalizedUserJobActionsFilters;
+    filterHash: string;
+    decodedCursor: CursorPayload | null;
+    env: NodeJS.ProcessEnv;
+  }
+): Promise<UserJobActionsResponseDto> {
+  const { userId, filters, filterHash, decodedCursor, env } = input;
+  const cursorAsOfExact = decodedCursor ? decodedCursor.asOf : null;
+
+  if (decodedCursor) {
+    assertCursorBinding(decodedCursor, {
+      endpoint: "me_job_actions",
+      userId,
+      filterHash,
+      sort: "actions_default",
+    });
+  }
+
+  const result = await listUserJobActions(tx, {
+    userId,
+    filters,
+    cursorAsOfExact,
+    cursorLast: decodedCursor ? decodedCursor.last : null,
+  });
+
+  const nextCursor =
+    result.hasMore && result.lastCursorTuple
+      ? signCursorToken(
+          {
+            endpoint: "me_job_actions",
+            userId,
+            filterHash,
+            sort: "actions_default",
+            asOf: result.asOfExact,
+            last: result.lastCursorTuple,
+          },
+          { env }
+        )
+      : null;
+
+  return {
+    items: result.items,
+    nextCursor,
+    hasMore: result.hasMore,
+    asOf: result.asOfExact,
+  };
+}
+
+export async function listUserJobActionsForUser(
+  userId: string,
+  filters: NormalizedUserJobActionsFilters,
+  options: JobActionsRouteOptions = {}
+): Promise<UserJobActionsResponseDto> {
+  const env = options.env ?? process.env;
+  await enforceAuthenticatedUserRateLimit({ userId }, options);
+
+  const filterHash = computeCanonicalFilterHash({
+    kind: filters.kind,
+    status: filters.status,
+    q: filters.q,
+  });
+
+  const decodedCursor: CursorPayload | null = filters.cursor
+    ? preVerifyCursorToken(filters.cursor, { env })
+    : null;
+
+  return withExternalUserTransaction<UserJobActionsResponseDto>(
+    userId,
+    (tx) =>
+      runListUserJobActionsInTx(tx, {
+        userId,
+        filters,
+        filterHash,
+        decodedCursor,
+        env,
+      }),
+    options
+  );
+}
+
+export async function updateUserJobStatusForUser(
+  userId: string,
+  rawJobId: string,
+  status: ApplicationStatus,
+  options: JobActionsRouteOptions = {}
+): Promise<StatusMutationResponseDto> {
+  await enforceAuthenticatedUserRateLimit({ userId }, options);
+  const jobId = assertUuidParam(rawJobId, "id");
+
+  return withExternalUserTransaction<StatusMutationResponseDto>(
+    userId,
+    async (tx) => {
+      const action = await updateUserJobStatus(tx, {
+        userId,
+        jobId,
+        status,
+      });
+      return { action };
+    },
+    options
+  );
 }
 
 export async function handleListUserJobActionsRequest(
@@ -62,49 +176,17 @@ export async function handleListUserJobActionsRequest(
   const decodedCursor: CursorPayload | null = filters.cursor
     ? preVerifyCursorToken(filters.cursor, { env })
     : null;
-  const cursorAsOfExact = decodedCursor ? decodedCursor.asOf : null;
 
   const payload = await withAuthenticatedTransaction<UserJobActionsResponseDto>(
     request,
-    async (tx, context) => {
-      if (decodedCursor) {
-        assertCursorBinding(decodedCursor, {
-          endpoint: "me_job_actions",
-          userId: context.userId,
-          filterHash,
-          sort: "actions_default",
-        });
-      }
-
-      const result = await listUserJobActions(tx, {
+    (tx, context) =>
+      runListUserJobActionsInTx(tx, {
         userId: context.userId,
         filters,
-        cursorAsOfExact,
-        cursorLast: decodedCursor ? decodedCursor.last : null,
-      });
-
-      const nextCursor =
-        result.hasMore && result.lastCursorTuple
-          ? signCursorToken(
-              {
-                endpoint: "me_job_actions",
-                userId: context.userId,
-                filterHash,
-                sort: "actions_default",
-                asOf: result.asOfExact,
-                last: result.lastCursorTuple,
-              },
-              { env }
-            )
-          : null;
-
-      return {
-        items: result.items,
-        nextCursor,
-        hasMore: result.hasMore,
-        asOf: result.asOfExact,
-      };
-    },
+        filterHash,
+        decodedCursor,
+        env,
+      }),
     options
   );
 

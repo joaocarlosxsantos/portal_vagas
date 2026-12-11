@@ -183,6 +183,7 @@ export function mapJobRowToSummaryDto(
     id: row.id,
     title: row.title,
     company: row.company,
+    descriptionText: row.description_text ?? "",
     stackTags: normalizeHistoricalStackTags(row.stack_tags),
     contractType: row.contract_type,
     workMode: row.work_mode,
