@@ -123,6 +123,7 @@ export async function listUserJobActions(
         j.id,
         j.title,
         j.company,
+        j.description_text,
         j.stack_tags,
         j.contract_type,
         j.work_mode,
