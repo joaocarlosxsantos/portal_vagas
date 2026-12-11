@@ -21,6 +21,10 @@ vi.mock("../../src/db/role-check.ts", () => ({
   ensureVerifiedAppPool: mocks.ensureVerifiedAppPool,
 }));
 
+vi.mock("../../src/services/security/rate-limit.ts", () => ({
+  enforceAuthenticatedUserRateLimit: vi.fn(async () => ({})),
+}));
+
 vi.mock("drizzle-orm/node-postgres", () => ({
   drizzle: () => ({
     select: mocks.select,

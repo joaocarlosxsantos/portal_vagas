@@ -5,6 +5,7 @@ import type { Pool } from "pg";
 import { getAppPool } from "../../db/client.ts";
 import { ensureVerifiedAppPool } from "../../db/role-check.ts";
 import { users } from "../../db/schema.ts";
+import { enforceAuthenticatedUserRateLimit } from "../security/rate-limit.ts";
 
 export const EXTERNAL_API_HEADERS: Record<string, string> = {
   "Cache-Control": "private, no-store, max-age=0",
@@ -211,6 +212,9 @@ export async function authenticateExternalRequest(
   if (!(await isActiveUser(userId, options))) {
     return null;
   }
+
+  // Limite por usuário (60/min); lança RateLimitError, tratado pelas rotas.
+  await enforceAuthenticatedUserRateLimit({ userId });
 
   return { userId };
 }

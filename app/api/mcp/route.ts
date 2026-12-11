@@ -1,3 +1,4 @@
+import { RateLimitError } from "@/lib/errors";
 import {
   EXTERNAL_API_HEADERS,
   authenticateExternalRequest,
@@ -32,6 +33,15 @@ function mcpUnauthorized(): Response {
   return mcpJson(jsonRpcError(null, -32001, "Unauthorized"), 401);
 }
 
+function mcpFailure(error: unknown): Response {
+  if (error instanceof RateLimitError) {
+    return mcpJson(jsonRpcError(null, -32029, "Too many requests"), 429, {
+      "Retry-After": String(error.retryAfterSeconds),
+    });
+  }
+  return mcpInternalError();
+}
+
 function mcpInternalError(): Response {
   return mcpJson(jsonRpcError(null, -32603, "Internal error"), 500);
 }
@@ -54,8 +64,8 @@ export async function POST(request: Request) {
     }
 
     return mcpJson(result.body, result.status);
-  } catch {
-    return mcpInternalError();
+  } catch (error) {
+    return mcpFailure(error);
   }
 }
 
@@ -74,8 +84,8 @@ export async function GET(request: Request) {
     }
 
     return mcpJson(getMcpServerMetadata(), 200);
-  } catch {
-    return mcpInternalError();
+  } catch (error) {
+    return mcpFailure(error);
   }
 }
 
@@ -85,7 +95,7 @@ export async function DELETE(request: Request) {
     if (!identity) return mcpUnauthorized();
 
     return mcpJson({ ok: true }, 200);
-  } catch {
-    return mcpInternalError();
+  } catch (error) {
+    return mcpFailure(error);
   }
 }
