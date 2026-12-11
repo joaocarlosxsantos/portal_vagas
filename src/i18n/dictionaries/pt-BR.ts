@@ -17,7 +17,7 @@ export const ptBR = {
     applicationsTitle: "Minhas Candidaturas — RadarDev",
     applicationsDescription:
       "Acompanhe suas vagas salvas, links abertos e status de candidaturas no RadarDev.",
-    integrationTitle: "Integração com bot — RadarDev",
+    integrationTitle: "Integração — RadarDev",
     integrationDescription:
       "Gere um token pessoal para conectar seu bot ou cliente MCP ao RadarDev.",
   },
@@ -29,7 +29,7 @@ export const ptBR = {
       closeMenu: "Fechar menu",
       exploreJobs: "Explorar vagas",
       myApplications: "Minhas Candidaturas",
-      botIntegration: "Integração com bot",
+      botIntegration: "Integração",
       liveDemo: "Demo ao vivo",
       login: "Entrar",
       register: "Criar conta",
@@ -118,8 +118,6 @@ export const ptBR = {
     tabsAriaLabel: "Alternar entre entrar e criar conta",
     tabLogin: "Entrar",
     tabRegister: "Criar conta",
-    phase1Notice:
-      "Nesta fase não há recuperação de senha por e-mail. Guarde sua senha com segurança.",
     login: {
       title: "Entrar no RadarDev",
       subtitle: "Entre para ver suas vagas salvas e acompanhar o histórico.",
@@ -375,7 +373,7 @@ export const ptBR = {
     toastRemovedSaved: "Removida das vagas salvas.",
   },
   integration: {
-    title: "Integração com bot",
+    title: "Integração",
     subtitle:
       "Gere um token pessoal de acesso MCP para {userName} ({userEmail}).",
     loadingAria: "Carregando integração com bot",

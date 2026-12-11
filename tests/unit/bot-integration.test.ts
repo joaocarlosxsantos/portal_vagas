@@ -62,7 +62,7 @@ describe("bot integration page logic & client", () => {
       )
     );
 
-    expect(htmlPt).toContain("Integração com bot");
+    expect(htmlPt).toContain("Integração");
     expect(htmlPt).toContain("Gerar token");
     expect(htmlPt).toContain("30 dias");
     expect(htmlPt).toContain("90 dias");
@@ -84,7 +84,7 @@ describe("bot integration page logic & client", () => {
       )
     );
 
-    expect(htmlEn).toContain("Bot integration");
+    expect(htmlEn).toContain("Integration");
     expect(htmlEn).toContain("Generate token");
     expect(htmlEn).toContain("90 days");
   });

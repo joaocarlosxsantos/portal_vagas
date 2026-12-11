@@ -72,10 +72,6 @@ export async function AuthShell({
           </div>
 
           {children}
-
-          <div className="auth-phase1-notice" role="note">
-            {t("auth.phase1Notice")}
-          </div>
         </section>
       </div>
     </main>
