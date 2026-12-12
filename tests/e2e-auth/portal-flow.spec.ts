@@ -1254,7 +1254,7 @@ test("mobile 390x844 e 360x640: drawer exibe status da busca, Ver resultados fec
 
   await page
     .locator(".active-chips-bar")
-    .getByRole("button", { name: "Limpar filtros" })
+    .getByRole("button", { name: "Limpar tudo" })
     .click();
   const req4 = await nextPendingRoute(4);
   expect(req4.url.searchParams.getAll("work_mode")).toEqual([]);
