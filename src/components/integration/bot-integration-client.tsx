@@ -8,7 +8,7 @@ import {
   type FormEvent,
 } from "react";
 import Link from "next/link";
-import { Check, Copy, EyeOff, KeyRound, ShieldAlert } from "lucide-react";
+import { Check, Copy, EyeOff, KeyRound, ShieldAlert, Trash2 } from "lucide-react";
 import { useLocale, useT } from "@/i18n/client";
 import {
   authApiClient,
@@ -150,6 +150,9 @@ export function BotIntegrationClient({
     DEFAULT_TOKEN_EXPIRATION_DAYS
   );
   const [submitting, setSubmitting] = useState(false);
+  const [confirmingRevoke, setConfirmingRevoke] = useState(false);
+  const [revoking, setRevoking] = useState(false);
+  const [revokedAt, setRevokedAt] = useState<string | null>(null);
   const [errorState, setErrorState] = useState<{
     status: number;
     message: string;
@@ -181,6 +184,8 @@ export function BotIntegrationClient({
     setSubmitting(true);
     setErrorState(null);
     setGeneratedToken(null);
+    setRevokedAt(null);
+    setConfirmingRevoke(false);
 
     const result = await authApiClient.createApiToken({ expiresInDays });
     setSubmitting(false);
@@ -194,6 +199,31 @@ export function BotIntegrationClient({
     }
 
     setGeneratedToken(result.data);
+  }
+
+  async function handleConfirmRevoke() {
+    if (revoking || submitting) {
+      return;
+    }
+
+    setRevoking(true);
+    setErrorState(null);
+    setRevokedAt(null);
+
+    const result = await authApiClient.revokeApiTokens();
+    setRevoking(false);
+
+    if (!result.ok) {
+      setErrorState({
+        status: result.status,
+        message: result.message,
+      });
+      return;
+    }
+
+    setGeneratedToken(null);
+    setConfirmingRevoke(false);
+    setRevokedAt(result.data.revokedAt);
   }
 
   return (
@@ -284,6 +314,76 @@ export function BotIntegrationClient({
                 </p>
               </div>
             </div>
+
+            <div className="integration-revoke-section">
+              {!confirmingRevoke ? (
+                <button
+                  type="button"
+                  className="portal-btn portal-btn--danger-outline"
+                  disabled={submitting || revoking}
+                  aria-expanded="false"
+                  aria-controls="revoke-tokens-confirm"
+                  data-testid="revoke-tokens-btn"
+                  onClick={() => {
+                    setErrorState(null);
+                    setRevokedAt(null);
+                    setConfirmingRevoke(true);
+                  }}
+                >
+                  <Trash2 size={15} strokeWidth={1.8} aria-hidden="true" />
+                  <span>{t("integration.revokeButton")}</span>
+                </button>
+              ) : (
+                <div
+                  id="revoke-tokens-confirm"
+                  className="integration-revoke-confirm"
+                  role="region"
+                  aria-label={t("integration.revokeButton")}
+                  data-testid="revoke-tokens-confirm"
+                >
+                  <p className="integration-notice-body">
+                    {t("integration.revokeConfirmPrompt")}
+                  </p>
+                  <div className="integration-result-actions">
+                    <button
+                      type="button"
+                      className="portal-btn portal-btn--danger-outline"
+                      disabled={revoking || submitting}
+                      aria-busy={revoking}
+                      data-testid="confirm-revoke-tokens-btn"
+                      onClick={() => void handleConfirmRevoke()}
+                    >
+                      {revoking
+                        ? t("integration.revokingButton")
+                        : t("integration.revokeConfirmButton")}
+                    </button>
+                    <button
+                      type="button"
+                      className="portal-btn portal-btn--secondary"
+                      disabled={revoking}
+                      data-testid="cancel-revoke-tokens-btn"
+                      onClick={() => setConfirmingRevoke(false)}
+                    >
+                      {t("integration.revokeCancelButton")}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {revokedAt ? (
+              <div
+                className="integration-token-result"
+                role="status"
+                data-testid="revoke-tokens-success"
+              >
+                <span>
+                  {t("integration.revokeSuccess", {
+                    date: formatFullDateTimePtBr(revokedAt, locale),
+                  })}
+                </span>
+              </div>
+            ) : null}
 
             {errorState ? (
               <div className="portal-alert" role="alert">

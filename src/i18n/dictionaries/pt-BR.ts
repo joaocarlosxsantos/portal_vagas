@@ -397,7 +397,14 @@ export const ptBR = {
     generatingButton: "Gerando...",
     onceWarningTitle: "Exibição única e revogação",
     onceWarningBody:
-      "O token é exibido apenas uma vez e não é salvo no navegador. Para revogar um token antes do prazo, aguarde a expiração ou troque o segredo do servidor (EXTERNAL_API_SECRET).",
+      "O token é exibido apenas uma vez e não é salvo no navegador. Caso suspeite de vazamento, revogue todos os tokens ativos imediatamente abaixo.",
+    revokeButton: "Revogar tokens",
+    revokeConfirmPrompt:
+      "Isso invalidará imediatamente todos os tokens MCP/REST já emitidos para sua conta.",
+    revokeConfirmButton: "Confirmar revogação",
+    revokeCancelButton: "Cancelar",
+    revokingButton: "Revogando...",
+    revokeSuccess: "Todos os tokens anteriores foram revogados em {date}.",
     generatedLabel: "Token gerado",
     expiresAtLabel: "Expira em {date}",
     copyTokenAria: "Copiar token gerado",

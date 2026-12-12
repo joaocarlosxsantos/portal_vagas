@@ -1,5 +1,6 @@
 import "server-only";
 
+import { createHash } from "node:crypto";
 import type { Pool } from "pg";
 import { ensureVerifiedAppPool } from "../role-check.ts";
 
@@ -205,4 +206,59 @@ export async function revokeSessionByTokenHash(
   );
 
   return (result.rowCount ?? 0) > 0;
+}
+
+export function getApiTokenRevocationMarkerToken(userId: string): string {
+  return `api-token-revoked:${userId}`;
+}
+
+export function getApiTokenRevocationMarkerHash(userId: string): string {
+  return createHash("sha256")
+    .update(getApiTokenRevocationMarkerToken(userId), "utf8")
+    .digest("hex");
+}
+
+export async function revokeExternalApiTokensForUser(
+  pool: Pool,
+  userId: string
+): Promise<Date> {
+  await ensureVerifiedAppPool(pool);
+
+  const markerHash = getApiTokenRevocationMarkerHash(userId);
+  const result = await pool.query<{ revoked_at: Date }>(
+    `INSERT INTO app.sessions (user_id, token_hash, created_at, last_seen_at, expires_at, revoked_at)
+     VALUES ($1::uuid, $2, clock_timestamp(), clock_timestamp(), clock_timestamp() + interval '100 years', clock_timestamp())
+     ON CONFLICT (token_hash) DO UPDATE
+     SET revoked_at = clock_timestamp(),
+         last_seen_at = clock_timestamp(),
+         expires_at = clock_timestamp() + interval '100 years'
+     RETURNING revoked_at`,
+    [userId, markerHash]
+  );
+
+  const row = result.rows[0];
+  if (!row) {
+    throw new Error("Falha ao registrar revogação de tokens externos.");
+  }
+
+  return row.revoked_at;
+}
+
+export async function getExternalApiTokenRevokedAt(
+  pool: Pool,
+  userId: string
+): Promise<Date | null> {
+  await ensureVerifiedAppPool(pool);
+
+  const markerHash = getApiTokenRevocationMarkerHash(userId);
+  const result = await pool.query<{ revoked_at: Date | null }>(
+    `SELECT revoked_at
+     FROM app.sessions
+     WHERE user_id = $1::uuid
+       AND token_hash = $2
+     LIMIT 1`,
+    [userId, markerHash]
+  );
+
+  return result.rows[0]?.revoked_at ?? null;
 }

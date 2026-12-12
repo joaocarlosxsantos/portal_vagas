@@ -4,7 +4,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import type { Pool } from "pg";
 import { getAppPool } from "../../db/client.ts";
 import { ensureVerifiedAppPool } from "../../db/role-check.ts";
-import { users } from "../../db/schema.ts";
+import { users, sessions } from "../../db/schema.ts";
 import { enforceAuthenticatedUserRateLimit } from "../security/rate-limit.ts";
 
 export const EXTERNAL_API_HEADERS: Record<string, string> = {
@@ -116,14 +116,14 @@ export function createExternalApiToken(
 }
 
 /**
- * Valida assinatura HMAC-SHA256, formato, UUID e expiração (se `exp` presente) de um token `radardev_v1`.
- * Retorna o `userId` ou `null` sem consultar o banco.
+ * Valida assinatura HMAC-SHA256, formato, UUID, `iat` e expiração (se `exp` presente) de um token `radardev_v1`.
+ * Retorna o payload ou `null` sem consultar o banco.
  */
-export function verifySignedExternalToken(
+export function verifySignedExternalTokenPayload(
   token: string,
   secret: string,
   nowSeconds = Math.floor(Date.now() / 1000)
-): string | null {
+): ExternalTokenPayload | null {
   if (!secret || secret.length < MIN_SECRET_LENGTH) return null;
 
   const parts = token.split(".");
@@ -152,6 +152,10 @@ export function verifySignedExternalToken(
     return null;
   }
 
+  if (typeof record.iat !== "number" || !Number.isFinite(record.iat)) {
+    return null;
+  }
+
   if (record.exp !== undefined) {
     if (
       typeof record.exp !== "number" ||
@@ -162,7 +166,25 @@ export function verifySignedExternalToken(
     }
   }
 
-  return record.uid;
+  return {
+    uid: record.uid,
+    iat: record.iat,
+    ...(typeof record.exp === "number" ? { exp: record.exp } : {}),
+  };
+}
+
+/**
+ * Valida assinatura HMAC-SHA256, formato, UUID e expiração (se `exp` presente) de um token `radardev_v1`.
+ * Retorna o `userId` ou `null` sem consultar o banco.
+ */
+export function verifySignedExternalToken(
+  token: string,
+  secret: string,
+  nowSeconds = Math.floor(Date.now() / 1000)
+): string | null {
+  return (
+    verifySignedExternalTokenPayload(token, secret, nowSeconds)?.uid ?? null
+  );
 }
 
 export function extractBearerToken(request: Request): string | null {
@@ -174,26 +196,53 @@ export function extractBearerToken(request: Request): string | null {
   return token ? token : null;
 }
 
-async function isActiveUser(
+function computeRevocationMarkerHash(userId: string): string {
+  return crypto
+    .createHash("sha256")
+    .update(`api-token-revoked:${userId}`, "utf8")
+    .digest("hex");
+}
+
+async function isActiveAndNotRevoked(
   userId: string,
+  tokenIatSeconds: number,
   options?: ExternalAuthOptions
 ): Promise<boolean> {
   const env = options?.env ?? process.env;
   const pool = options?.pool ?? getAppPool(env);
   await ensureVerifiedAppPool(pool);
   const db = drizzle(pool);
-  const rows = await db
+  const userRows = await db
     .select({ id: users.id })
     .from(users)
     .where(and(eq(users.id, userId), eq(users.active, true)))
     .limit(1);
-  return rows.length === 1;
+  if (userRows.length !== 1) {
+    return false;
+  }
+
+  const markerHash = computeRevocationMarkerHash(userId);
+  const revocationRows = await db
+    .select({ revokedAt: sessions.revokedAt })
+    .from(sessions)
+    .where(and(eq(sessions.userId, userId), eq(sessions.tokenHash, markerHash)))
+    .limit(1);
+
+  const revokedAt = revocationRows[0]?.revokedAt;
+  if (revokedAt) {
+    const revokedAtSeconds = Math.floor(revokedAt.getTime() / 1000);
+    if (tokenIatSeconds <= revokedAtSeconds) {
+      return false;
+    }
+  }
+
+  return true;
 }
 
 /**
  * Autentica uma requisição externa via `Authorization: Bearer <token>`.
- * Falha fechado se `EXTERNAL_API_SECRET` estiver ausente/curto, se o token for inválido/expirado
- * ou se o usuário não existir / estiver inativo.
+ * Falha fechado se `EXTERNAL_API_SECRET` estiver ausente/curto, se o token for inválido/expirado,
+ * se o usuário não existir / estiver inativo ou se o token tiver sido revogado.
  */
 export async function authenticateExternalRequest(
   request: Request,
@@ -206,15 +255,15 @@ export async function authenticateExternalRequest(
   const token = extractBearerToken(request);
   if (!token) return null;
 
-  const userId = verifySignedExternalToken(token, secret);
-  if (!userId) return null;
+  const payload = verifySignedExternalTokenPayload(token, secret);
+  if (!payload) return null;
 
-  if (!(await isActiveUser(userId, options))) {
+  if (!(await isActiveAndNotRevoked(payload.uid, payload.iat, options))) {
     return null;
   }
 
   // Limite por usuário (60/min); lança RateLimitError, tratado pelas rotas.
-  await enforceAuthenticatedUserRateLimit({ userId }, options);
+  await enforceAuthenticatedUserRateLimit({ userId: payload.uid }, options);
 
-  return { userId };
+  return { userId: payload.uid };
 }

@@ -140,6 +140,7 @@ describe("external-api auth", () => {
   it("authenticates signed token only if user exists and is active in DB", async () => {
     const token = createExternalApiToken(USER_UUID);
     mockDbUserRows([{ id: USER_UUID }]);
+    mockDbUserRows([]); // sem marcador de revogação
 
     const ok = await authenticateExternalRequest(
       new Request("https://app.test/api/mcp", {
@@ -155,5 +156,69 @@ describe("external-api auth", () => {
       })
     );
     expect(inactiveOrMissing).toBeNull();
+  });
+
+  it("rejects tokens with iat <= revoked_at second and accepts newer tokens", async () => {
+    const baseSeconds = Math.floor(Date.now() / 1000) - 60;
+    const revokedAt = new Date(baseSeconds * 1000 + 500);
+    const revokedAtSeconds = Math.floor(revokedAt.getTime() / 1000);
+
+    const olderToken = createExternalApiToken(USER_UUID, {
+      nowSeconds: revokedAtSeconds - 10,
+      expiresInSeconds: 3600,
+    });
+    mockDbUserRows([{ id: USER_UUID }]);
+    mockDbUserRows([{ revokedAt }]);
+    expect(
+      await authenticateExternalRequest(
+        new Request("https://app.test/api/mcp", {
+          headers: { authorization: `Bearer ${olderToken}` },
+        })
+      )
+    ).toBeNull();
+
+    const sameSecondToken = createExternalApiToken(USER_UUID, {
+      nowSeconds: revokedAtSeconds,
+      expiresInSeconds: 3600,
+    });
+    mockDbUserRows([{ id: USER_UUID }]);
+    mockDbUserRows([{ revokedAt }]);
+    expect(
+      await authenticateExternalRequest(
+        new Request("https://app.test/api/mcp", {
+          headers: { authorization: `Bearer ${sameSecondToken}` },
+        })
+      )
+    ).toBeNull();
+
+    const newerToken = createExternalApiToken(USER_UUID, {
+      nowSeconds: revokedAtSeconds + 1,
+      expiresInSeconds: 3600,
+    });
+    mockDbUserRows([{ id: USER_UUID }]);
+    mockDbUserRows([{ revokedAt }]);
+    expect(
+      await authenticateExternalRequest(
+        new Request("https://app.test/api/mcp", {
+          headers: { authorization: `Bearer ${newerToken}` },
+        })
+      )
+    ).toEqual({ userId: USER_UUID });
+  });
+
+  it("fails closed when database query throws", async () => {
+    const token = createExternalApiToken(USER_UUID);
+    const limit = vi.fn().mockRejectedValue(new Error("db connection lost"));
+    const where = vi.fn().mockReturnValue({ limit });
+    const from = vi.fn().mockReturnValue({ where });
+    mocks.select.mockReturnValueOnce({ from });
+
+    await expect(
+      authenticateExternalRequest(
+        new Request("https://app.test/api/mcp", {
+          headers: { authorization: `Bearer ${token}` },
+        })
+      )
+    ).rejects.toThrow("db connection lost");
   });
 });

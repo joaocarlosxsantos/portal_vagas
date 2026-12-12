@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { getAppPool } from "@/db/client";
+import {
+  getExternalApiTokenRevokedAt,
+  revokeExternalApiTokensForUser,
+} from "@/db/repositories/sessions";
 import { ServiceUnavailableError } from "@/lib/errors";
 import {
   methodNotAllowedResponse,
@@ -42,7 +47,16 @@ export async function POST(request: Request): Promise<NextResponse> {
       );
     }
 
-    const nowSeconds = Math.floor(Date.now() / 1000);
+    const pool = getAppPool();
+    const revokedAt = await getExternalApiTokenRevokedAt(pool, session.userId);
+    const currentSeconds = Math.floor(Date.now() / 1000);
+    const revokedSeconds = revokedAt
+      ? Math.floor(revokedAt.getTime() / 1000)
+      : null;
+    const nowSeconds =
+      revokedSeconds !== null && currentSeconds <= revokedSeconds
+        ? revokedSeconds + 1
+        : currentSeconds;
     const expiresInSeconds = body.expiresInDays * 86_400;
     const token = createExternalApiToken(session.userId, {
       expiresInSeconds,
@@ -65,13 +79,37 @@ export async function POST(request: Request): Promise<NextResponse> {
   });
 }
 
+export async function DELETE(request: Request): Promise<NextResponse> {
+  return withAuthRoute(async () => {
+    assertAllowedMutationOrigin(request);
+    const session = await requireSession(request);
+    assertRequestCsrf(request, {
+      expectedSessionTokenHash: session.tokenHash,
+    });
+    await enforceAuthenticatedUserRateLimit({ userId: session.userId });
+
+    const pool = getAppPool();
+    const revokedAt = await revokeExternalApiTokensForUser(
+      pool,
+      session.userId
+    );
+
+    return jsonNoStore(
+      {
+        revokedAt: revokedAt.toISOString(),
+      },
+      200,
+      EXTERNAL_API_HEADERS
+    );
+  });
+}
+
 function methodNotAllowed(): NextResponse {
-  return methodNotAllowedResponse(["POST"]);
+  return methodNotAllowedResponse(["POST", "DELETE"]);
 }
 
 export const GET = methodNotAllowed;
 export const HEAD = methodNotAllowed;
 export const PUT = methodNotAllowed;
 export const PATCH = methodNotAllowed;
-export const DELETE = methodNotAllowed;
 export const OPTIONS = methodNotAllowed;

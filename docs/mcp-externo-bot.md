@@ -18,7 +18,7 @@ Authorization: Bearer <TOKEN>
 - Assinatura: HMAC-SHA256 usando `EXTERNAL_API_SECRET` (mínimo 32 caracteres).
 - Validação em tempo constante (`crypto.timingSafeEqual`), checagem de expiração (`exp` opcional) e verificação na tabela `app.users` (`active = true`).
 - Se `EXTERNAL_API_SECRET` estiver ausente ou curto, a autenticação falha fechado (`401`).
-- Revogação: por expiração (`exp`) ou rotação de `EXTERNAL_API_SECRET` (limitação conhecida; não há tabela de revogação por token).
+- Revogação: `DELETE /api/v1/me/api-token` (ou botão **Revogar tokens** em `/integracao`) grava um marcador de revogação por usuário em `app.sessions` (`token_hash = sha256("api-token-revoked:" + userId)`, `revoked_at` não nulo), invalidando imediatamente todos os tokens com `iat <= floor(revoked_at)`; também expira por `exp` ou rotação de `EXTERNAL_API_SECRET`.
 
 Todas as respostas incluem `Cache-Control: private, no-store, max-age=0`, `Pragma: no-cache` e `X-Content-Type-Options: nosniff`.
 
@@ -49,6 +49,17 @@ Resposta (`200 OK`, exibida apenas uma vez):
   "tokenType": "Bearer",
   "expiresAt": "2027-03-11T15:00:00.000Z"
 }
+```
+
+### Como revogar todos os tokens emitidos
+
+Via botão **Revogar tokens** na página `/integracao`, ou via API autenticada (sessão + CSRF + Origin):
+
+```bash
+curl -s -X DELETE "http://localhost:3000/api/v1/me/api-token" \
+  -H "Origin: http://localhost:3000" \
+  -H "X-CSRF-Token: <CSRF_TOKEN>" \
+  -H "Cookie: <SESSION_AND_CSRF_COOKIES>"
 ```
 
 ---

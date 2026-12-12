@@ -394,7 +394,14 @@ export const en: Dictionary = {
     generatingButton: "Generating...",
     onceWarningTitle: "Shown once and revocation",
     onceWarningBody:
-      "The token is shown only once and is never stored in your browser. To revoke a token early, wait for expiration or rotate the server secret (EXTERNAL_API_SECRET).",
+      "The token is shown only once and is never stored in your browser. If a token may have leaked, revoke all active tokens immediately below.",
+    revokeButton: "Revoke tokens",
+    revokeConfirmPrompt:
+      "This will immediately invalidate all previously issued MCP/REST tokens for your account.",
+    revokeConfirmButton: "Confirm revocation",
+    revokeCancelButton: "Cancel",
+    revokingButton: "Revoking...",
+    revokeSuccess: "All previous tokens were revoked on {date}.",
     generatedLabel: "Generated token",
     expiresAtLabel: "Expires on {date}",
     copyTokenAria: "Copy generated token",
