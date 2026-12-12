@@ -24,12 +24,18 @@ vi.mock("@/services/auth/session", () => ({
 }));
 
 vi.mock("@/services/auth/dal", () => ({
+  requireSession: vi.fn(async () => ({ userId: TEST_USER_ID, tokenHash: "hash" })),
   withAuthenticatedTransaction: vi.fn(
     async (
       _request: Request,
       callback: (tx: unknown, context: { userId: string }) => Promise<unknown>
     ) => callback({}, { userId: TEST_USER_ID })
   ),
+}));
+
+vi.mock("@/services/security/rate-limit", () => ({
+  enforceAuthenticatedUserRateLimit: vi.fn(async () => ({})),
+  enforceAuthenticatedUserReadRateLimit: vi.fn(async () => ({})),
 }));
 
 vi.mock("@/db/repositories/sources", () => ({

@@ -9,13 +9,17 @@ import {
 } from "@/lib/errors";
 import { jsonNoStore } from "@/lib/http/json";
 import {
+  requireSession,
   withAuthenticatedTransaction,
   withExternalUserTransaction,
 } from "@/services/auth/dal";
 import { inspectSessionCookie } from "@/services/auth/session";
 import type { JobDetailResponseDto } from "@/services/jobs/dto";
 import { assertUuidParam } from "@/services/jobs/schemas";
-import { enforceAuthenticatedUserRateLimit } from "@/services/security/rate-limit";
+import {
+  enforceAuthenticatedUserRateLimit,
+  enforceAuthenticatedUserReadRateLimit,
+} from "@/services/security/rate-limit";
 
 export interface JobDetailRouteOptions {
   pool?: Pool;
@@ -68,6 +72,9 @@ export async function handleGetJobDetailRequest(
 
   const jobId = assertUuidParam(rawJobId, "id");
 
+  const session = await requireSession(request, options);
+  await enforceAuthenticatedUserReadRateLimit({ userId: session.userId }, options);
+
   const payload = await withAuthenticatedTransaction<JobDetailResponseDto>(
     request,
     async (tx, context) => {
@@ -82,7 +89,7 @@ export async function handleGetJobDetailRequest(
 
       return { job };
     },
-    options
+    { ...options, session }
   );
 
   return jsonNoStore(payload, 200);

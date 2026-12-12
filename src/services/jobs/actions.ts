@@ -41,7 +41,10 @@ import {
   putSavedJobBodySchema,
   type NormalizedUserJobActionsFilters,
 } from "@/services/jobs/schemas";
-import { enforceAuthenticatedUserRateLimit } from "@/services/security/rate-limit";
+import {
+  enforceAuthenticatedUserRateLimit,
+  enforceAuthenticatedUserReadRateLimit,
+} from "@/services/security/rate-limit";
 
 export interface JobActionsRouteOptions {
   pool?: Pool;
@@ -177,6 +180,9 @@ export async function handleListUserJobActionsRequest(
     ? preVerifyCursorToken(filters.cursor, { env })
     : null;
 
+  const session = await requireSession(request, options);
+  await enforceAuthenticatedUserReadRateLimit({ userId: session.userId }, options);
+
   const payload = await withAuthenticatedTransaction<UserJobActionsResponseDto>(
     request,
     (tx, context) =>
@@ -187,7 +193,7 @@ export async function handleListUserJobActionsRequest(
         decodedCursor,
         env,
       }),
-    options
+    { ...options, session }
   );
 
   return jsonNoStore(payload, 200);

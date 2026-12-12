@@ -214,7 +214,7 @@ export async function authenticateExternalRequest(
   }
 
   // Limite por usuário (60/min); lança RateLimitError, tratado pelas rotas.
-  await enforceAuthenticatedUserRateLimit({ userId });
+  await enforceAuthenticatedUserRateLimit({ userId }, options);
 
   return { userId };
 }

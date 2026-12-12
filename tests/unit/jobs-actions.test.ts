@@ -27,6 +27,7 @@ vi.mock("@/services/auth/origin", () => ({ assertAllowedMutationOrigin: vi.fn() 
 vi.mock("@/services/auth/csrf", () => ({ assertRequestCsrf: vi.fn() }));
 vi.mock("@/services/security/rate-limit", () => ({
   enforceAuthenticatedUserRateLimit: vi.fn(),
+  enforceAuthenticatedUserReadRateLimit: vi.fn(),
 }));
 vi.mock("@/db/repositories/job-actions", () => repo);
 

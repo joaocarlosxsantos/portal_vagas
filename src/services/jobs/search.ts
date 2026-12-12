@@ -10,6 +10,7 @@ import { getAppEnv } from "@/lib/env";
 import { UnauthorizedError } from "@/lib/errors";
 import { jsonNoStore } from "@/lib/http/json";
 import {
+  requireSession,
   withAuthenticatedTransaction,
   withExternalUserTransaction,
 } from "@/services/auth/dal";
@@ -26,7 +27,10 @@ import {
   parseJobsSearchQuery,
   type NormalizedJobsSearchFilters,
 } from "@/services/jobs/schemas";
-import { enforceAuthenticatedUserRateLimit } from "@/services/security/rate-limit";
+import {
+  enforceAuthenticatedUserRateLimit,
+  enforceAuthenticatedUserReadRateLimit,
+} from "@/services/security/rate-limit";
 import { enqueueStaleSourcesFromSearchBestEffort } from "@/services/sync/enqueue";
 import { buildStackFacetsFromCounts } from "@/services/jobs/stack-tags";
 import type { UserTransactionDb } from "@/db/with-user-transaction";
@@ -195,6 +199,10 @@ export async function handleSearchJobsRequest(
   const filters = parseJobsSearchQuery(url.searchParams);
   const { filterHash, decodedCursor } = prepareSearchContext(filters, env);
   const syncEnabled = getAppEnv(env).SYNC_ENABLED;
+
+  const session = await requireSession(request, options);
+  await enforceAuthenticatedUserReadRateLimit({ userId: session.userId }, options);
+
   let staleEligibleSourceIds: string[] = [];
 
   const payload = await withAuthenticatedTransaction<JobSearchResponseDto>(
@@ -211,7 +219,7 @@ export async function handleSearchJobsRequest(
       staleEligibleSourceIds = result.staleEligibleSourceIds;
       return result.payload;
     },
-    options
+    { ...options, session }
   );
 
   if (
