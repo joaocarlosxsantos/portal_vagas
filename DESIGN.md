@@ -2,57 +2,64 @@
 name: RadarDev
 description: Developer jobs made easier to scan and compare.
 colors:
-  navy: "#12243d"
-  blue: "#1f4b87"
-  blue-hover: "#183b6c"
-  gold: "#f2c744"
-  canvas-light: "#f4f6f9"
+  primary-light: "#0a0a0a"
+  primary-hover-light: "#27272a"
+  accent-text-light: "#3f6212"
+  accent-lime: "#a3e635"
+  primary-dark: "#a3e635"
+  primary-hover-dark: "#bef264"
+  canvas-light: "#fafafa"
   surface-light: "#ffffff"
-  subtle-light: "#e8edf3"
-  ink-light: "#17263d"
-  text-light: "#4d5e75"
-  border-light: "#d1dae6"
-  canvas-dark: "#101a2a"
-  surface-dark: "#192638"
-  subtle-dark: "#24344a"
-  ink-dark: "#f3f6fa"
-  text-dark: "#c2cede"
-  border-dark: "#354961"
+  subtle-light: "#f4f4f5"
+  ink-light: "#0a0a0a"
+  text-light: "#52525b"
+  border-light: "#e4e4e7"
+  canvas-dark: "#0a0a0a"
+  surface-dark: "#141414"
+  subtle-dark: "#1c1c1e"
+  ink-dark: "#fafafa"
+  text-dark: "#a1a1aa"
+  border-dark: "#27272a"
+  success-bg-light: "#ccfbf1"
+  success-text-light: "#115e59"
+  success-bg-dark: "#134e4a"
+  success-text-dark: "#5eead4"
 typography:
   display:
-    fontFamily: 'Arial, "Helvetica Neue", sans-serif'
+    fontFamily: 'var(--font-jakarta), system-ui, -apple-system, "Segoe UI", sans-serif'
     fontSize: "clamp(1.8rem, 2.7vw, 2.5rem)"
     fontWeight: 700
     lineHeight: 1.08
     letterSpacing: "-0.04em"
   body:
-    fontFamily: 'Arial, "Helvetica Neue", sans-serif'
+    fontFamily: 'var(--font-jakarta), system-ui, -apple-system, "Segoe UI", sans-serif'
     fontSize: "1rem"
     fontWeight: 400
     lineHeight: 1.55
   label:
-    fontFamily: 'ui-monospace, "Cascadia Code", Consolas, monospace'
+    fontFamily: 'var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace'
     fontSize: "0.8125rem"
     fontWeight: 600
     lineHeight: 1.4
 rounded:
-  sm: "4px"
-  md: "6px"
+  sm: "6px"
+  md: "8px"
+  lg: "12px"
 spacing:
-  control: "8px 14px"
+  control: "9px 16px"
   section: "28px"
 components:
-  button-primary:
-    backgroundColor: "{colors.blue}"
+  button-primary-light:
+    backgroundColor: "{colors.primary-light}"
     textColor: "#ffffff"
-    rounded: "{rounded.sm}"
-    padding: "8px 14px"
+    rounded: "{rounded.md}"
+    padding: "9px 16px"
     height: "44px"
-  button-accent:
-    backgroundColor: "{colors.gold}"
+  button-primary-dark:
+    backgroundColor: "{colors.primary-dark}"
     textColor: "{colors.ink-light}"
-    rounded: "{rounded.sm}"
-    padding: "8px 14px"
+    rounded: "{rounded.md}"
+    padding: "9px 16px"
     height: "44px"
 ---
 
@@ -60,102 +67,93 @@ components:
 
 ## Overview
 
-**Creative North Star: "The Developer Job Register" (provisional)**
+**Creative North Star: "Preto e Lima — High-Contrast Developer Job Register"**
 
-RadarDev presents opportunities as a practical register: direct headings, compact source details, and rows that make roles easy to compare. The navy and gold direction and catalog-in-rows layout are provisional per coordinator guidance; owner approval is still pending. This system preserves the product's Portuguese copy, clear source attribution, synthetic-data labels, light and dark themes, keyboard access, and visible focus.
+RadarDev presents opportunities as a crisp, high-contrast register inspired by Vercel's neutral precision paired with electric lime (`#A3E635`) accents. The palette is owner-approved ("Preto e lima") with strict WCAG AA contrast across light and dark themes, preserving Portuguese/English copy, clear source attribution, synthetic-data labels, keyboard access, and visible focus.
 
 **Key Characteristics:**
-- A restrained navy, blue, and gold palette.
-- Direct sans-serif typography and data-forward content.
-- Flat surfaces separated with thin borders and spacing.
+- High-contrast neutral black/white surfaces with `#A3E635` lime emphasis.
+- Direct sans-serif typography (`Plus Jakarta Sans`) and monospace (`JetBrains Mono`) for counts, tags, and compensation.
+- Clean surfaces separated with thin borders and consistent spacing.
 
 ## Colors
 
-The palette uses navy as interface chrome, blue for light-theme primary actions, and gold for action emphasis in both themes.
+Because `#A3E635` does not meet WCAG AA contrast on white backgrounds as text or links, light and dark themes split primary action and accent-text roles deliberately:
 
-### Primary
-- **Register Navy** (#12243d): Header and strong interface chrome.
-- **Working Blue** (#1f4b87): Light-theme primary actions and links.
-- **Signal Gold** (#f2c744): Accent actions, selected emphasis, and dark-theme primary actions.
+### Primary & Accent
+- **Primary Action (Light):** `#0a0a0a` background with `#ffffff` text (`19.80:1`), hover `#27272a` (`14.89:1`).
+- **Primary Action (Dark):** `#a3e635` background with `#0a0a0a` text (`13.13:1`), hover `#bef264` (`15.15:1`).
+- **Accent Text & Links (Light):** `#3f6212` (lime-800) on `#ffffff` (`7.08:1`) and `#fafafa` (`6.78:1`).
+- **Accent Text & Links (Dark):** `#a3e635` on `#0a0a0a` (`13.13:1`) and `#141414` (`12.22:1`).
+- **Accent Tint / Chips:** `#ecfccb` with `#365314` text in light (`8.05:1`); `#1a2e05` with `#bef264` text in dark (`11.19:1`).
+- **Brand Dot:** `#a3e635` on `#0a0a0a` in light; `#0a0a0a` on `#a3e635` in dark.
+
+### Status & Semantic (Distinguishable from Lime Accent)
+- **Status / Success:** `#115e59` on `#ccfbf1` in light (`6.73:1`); `#5eead4` on `#134e4a` in dark (`6.41:1`).
+- **Warning:** `#6b4408` on `#fef6e0` in light (`7.93:1`); `#fcd34d` on `#2d2310` in dark (`10.71:1`).
+- **Danger:** `#b42318` on `#ffffff` (`6.57:1`) / `#fef2f2` (`6.01:1`) in light; `#f87171` on `#141414` (`6.66:1`) / `#331919` (`5.87:1`) in dark.
 
 ### Neutral
-- **Cool Canvas** (#f4f6f9 light, #101a2a dark): Page background.
-- **Paper Surface** (#ffffff light, #192638 dark): Demo and listing surfaces.
-- **Quiet Surface** (#e8edf3 light, #24344a dark): Controls and secondary surfaces.
-- **Ink** (#17263d light, #f3f6fa dark): Primary text.
-- **Muted Text** (#4d5e75 light, #c2cede dark): Supporting text.
-- **Fine Rule** (#d1dae6 light, #354961 dark): Dividers and row boundaries.
+- **Canvas:** `#fafafa` light, `#0a0a0a` dark.
+- **Surface:** `#ffffff` light, `#141414` dark.
+- **Subtle Surface:** `#f4f4f5` light, `#1c1c1e` dark.
+- **Elevated Surface:** `#ffffff` light, `#222225` dark.
+- **Ink (Primary Text):** `#0a0a0a` light, `#fafafa` dark.
+- **Muted Text (Secondary):** `#52525b` light, `#a1a1aa` dark.
+- **Subtle Border:** `#e4e4e7` light, `#27272a` dark.
+- **Control Border:** `#71717a` light and dark.
 
 ### Named Rules
 **The Source-Visible Rule.** Keep the source or synthetic status visible next to each opportunity; never imply the portal submits applications.
 
 ## Typography
 
-**Display Font:** Arial, with Helvetica Neue and sans-serif fallbacks<br>
-**Body Font:** Arial, with Helvetica Neue and sans-serif fallbacks<br>
-**Label/Mono Font:** ui-monospace, Cascadia Code, Consolas, monospace
+**Display & Body Font:** `Plus Jakarta Sans`, with system sans-serif fallbacks.<br>
+**Label/Mono Font:** `JetBrains Mono`, with `ui-monospace`, `SFMono-Regular`, `Menlo`, `monospace` fallbacks.
 
-**Character:** Compact, familiar sans-serif headings keep the page functional. Monospace is reserved for technical tags and salary details where it is used in the current UI.
+**Character:** Compact, crisp sans-serif headings keep the page functional. Monospace is reserved for technical tags, counts, dates, and salary details.
 
 ### Hierarchy
-- **Display** (700, clamp(1.8rem, 2.7vw, 2.5rem), 1.08): Landing headline.
-- **Headline** (700, 1.75rem–2.5rem, about 1.08): Page and section headings.
+- **Display** (700, `clamp(1.8rem, 2.7vw, 2.5rem)`, 1.08): Landing headline.
+- **Headline** (700, 1.75rem–2.5rem, ~1.08): Page and section headings.
 - **Title** (600–700, 0.9375rem–1.5rem, 1.25): Panel and opportunity titles.
 - **Body** (400, 1rem, 1.45–1.6): Descriptions and supporting content; constrain long text to readable measures.
 - **Label** (600, 0.8125rem–0.875rem): Filters, technical tags, and compact metadata.
 
 ## Layout
 
-Use a centered container with flexible gutters. The landing hero places its headline and summary side by side at wider widths; the interactive demo follows as a full-width surface. Opportunity results are one-column rows with title, source, metadata, compensation, and actions. The landing steps use three columns at wide widths and stack on narrow screens. At 767px and below, hero content and steps stack; preserve touch controls at 44px minimum height.
+Preserve the existing layout: centered container (`1280px` max, `1360px` at >=1600px) with responsive gutters, side-by-side landing hero and interactive demo at wide widths, one-column opportunity rows, and mobile stacking at `767px` and below. Preserve touch controls at `44px` minimum height.
 
 ## Elevation & Depth
 
-The interface is flat at rest. Depth comes from background tone changes and thin borders; there are no decorative shadows in the landing and auth redesign.
+Surfaces rely primarily on tonal contrast and `1px` borders, with subtle elevation shadows (`--shadow-sm`, `--shadow-md`) reserved for hover states, modals, and floating toasts.
 
 ## Shapes
 
-Use mostly square geometry. General controls use 4px corners and shared panels use 6px where present; listing rows and auth cards stay square with thin dividing rules.
+Use `6px` (`--radius-sm`) for compact badges/inputs, `8px` (`--radius-md`) for buttons and chips, and `12px`–`16px` (`--radius-lg`/`--radius-xl`) for cards and dialogs.
 
 ## Components
 
 ### Buttons
-- **Shape:** 4px corners; minimum height 44px.
-- **Primary:** Blue with white text in light theme; gold with navy text in dark theme.
-- **Accent:** Gold with navy text for opportunity actions.
-- **Secondary:** Surface background, readable text, and a control border.
-- **Hover / Focus:** Darken the action color on hover; use a visible 3px focus outline with 2px offset on auth controls.
+- **Shape:** `8px` corners; minimum height `44px`.
+- **Primary:** Black (`#0a0a0a`) with white text in light theme; lime (`#a3e635`) with black text in dark theme.
+- **Accent:** Surface fill with `--accent-text` border and text (`#3f6212` light / `#a3e635` dark).
+- **Secondary:** Surface background, `--text-primary`, and `--border-control`.
+- **Hover / Focus / Disabled:** Darken/lighten primary on hover; `3px` `--focus-ring` outline with `2px` offset (`#3f6212` light / `#a3e635` dark); `0.58` opacity when disabled.
 
-### Chips
-- **Style:** Compact, square-cornered controls with a thin border; avoid pill styling.
-- **State:** Distinguish selected filters with palette and border changes.
-
-### Cards / Containers
-- **Corner Style:** 6px panels or square listing/auth surfaces.
-- **Background:** Surface for opportunity rows; subtle tone for filter controls.
-- **Shadow Strategy:** None; use thin borders and tonal contrast.
-- **Border:** 1px subtle rule between rows and around the demo panel.
-- **Internal Padding:** 12–16px on controls and panel headers; 16px on demo results.
-
-### Inputs / Fields
-- **Style:** Surface fill, control border, 4px corner, and 44px minimum height.
-- **Focus:** Visible high-contrast outline; keep keyboard focus distinct from hover.
-
-### Navigation
-- **Style:** Navy chrome with light text, compact outlined controls, and gold or blue action emphasis; allow links to wrap on mobile.
-
-### Opportunity Rows
-Keep job title, source/status, location and work mode, compensation, tags, and actions easy to scan in that order. Mark demonstration records explicitly and keep apply actions semantically separate from save actions.
+### Chips & Badges
+- **Filter Chips:** `8px` corners, `44px` min-height; active state uses `--primary` / `--text-on-primary`.
+- **Status Pills:** Distinct teal semantic tokens (`--success-bg` / `--success-text`) so application status never blends with lime accents.
 
 ## Do's and Don'ts
 
 ### Do:
-- **Do** preserve light and dark theme contrast and visible keyboard focus.
+- **Do** preserve WCAG AA contrast in both light and dark themes and visible keyboard focus.
+- **Do** use `#3f6212` (or darker) for lime text/links on light backgrounds, never `#a3e635` directly on white.
 - **Do** label sample listings as demonstration data and keep the external application destination clear.
-- **Do** keep touch targets at least 44px high.
-- **Do** use thin rules, spacing, and surface tones to group content.
+- **Do** keep touch targets at least `44px` high.
 
 ### Don't:
+- **Don't** place `#a3e635` text, links, or thin borders directly on white/light surfaces.
 - **Don't** invent source coverage, salaries, employers, or application outcomes.
-- **Don't** style every control as a rounded pill or every listing as a floating card.
-- **Don't** use decorative title kickers, side stripes, or shadows in this system.
-- **Don't** describe the provisional palette and layout as owner-approved until confirmed.
+- **Don't** reintroduce emerald (`#0d6e4f` / `#34d399`) or provisional navy/gold tokens.

@@ -34,8 +34,8 @@ export default function GlobalError({ error, reset }: GlobalErrorProps) {
           placeItems: "center",
           padding: "24px",
           fontFamily: "system-ui, -apple-system, Segoe UI, sans-serif",
-          backgroundColor: "#f7f7f5",
-          color: "#141513",
+          backgroundColor: "#fafafa",
+          color: "#0a0a0a",
         }}
       >
         <main
@@ -45,7 +45,7 @@ export default function GlobalError({ error, reset }: GlobalErrorProps) {
             width: "100%",
             padding: "32px 24px",
             borderRadius: "12px",
-            border: "1px solid #e2e2dc",
+            border: "1px solid #e4e4e7",
             backgroundColor: "#ffffff",
             textAlign: "center",
           }}
@@ -53,7 +53,7 @@ export default function GlobalError({ error, reset }: GlobalErrorProps) {
           <h1 style={{ margin: "0 0 12px", fontSize: "1.5rem" }}>
             Erro inesperado / Unexpected error
           </h1>
-          <p style={{ margin: "0 0 16px", color: "#52544e", lineHeight: 1.5 }}>
+          <p style={{ margin: "0 0 16px", color: "#52525b", lineHeight: 1.5 }}>
             Ocorreu uma falha ao carregar o aplicativo. Tente novamente em
             instantes. / Something went wrong loading the app. Please try again
             shortly.
@@ -62,7 +62,7 @@ export default function GlobalError({ error, reset }: GlobalErrorProps) {
             <p
               style={{
                 margin: "0 0 20px",
-                color: "#52544e",
+                color: "#52525b",
                 fontSize: "0.875rem",
               }}
             >
@@ -84,7 +84,7 @@ export default function GlobalError({ error, reset }: GlobalErrorProps) {
                 padding: "10px 18px",
                 borderRadius: "8px",
                 border: "none",
-                backgroundColor: "#0d6e4f",
+                backgroundColor: "#0a0a0a",
                 color: "#ffffff",
                 fontWeight: 600,
                 cursor: "pointer",
@@ -97,8 +97,8 @@ export default function GlobalError({ error, reset }: GlobalErrorProps) {
               style={{
                 padding: "10px 18px",
                 borderRadius: "8px",
-                border: "1px solid #73756c",
-                color: "#141513",
+                border: "1px solid #71717a",
+                color: "#0a0a0a",
                 textDecoration: "none",
                 fontWeight: 500,
               }}
