@@ -15,6 +15,7 @@ const SKELETON_IDS = [1, 2, 3, 4, 5] as const;
 
 interface JobsListProps {
   items: JobSummaryDto[];
+  selectedJobId?: string | null;
   initialLoading: boolean;
   refreshing: boolean;
   errorState: { status: number; message: string } | null;
@@ -33,6 +34,7 @@ interface JobsListProps {
 
 export function JobsList({
   items,
+  selectedJobId = null,
   initialLoading,
   refreshing,
   errorState,
@@ -94,6 +96,7 @@ export function JobsList({
                 <div className="t-skel-bar t-skel-bar--title" />
                 <div className="t-skel-bar t-skel-bar--meta" />
                 <div className="t-skel-bar t-skel-bar--tags" />
+                <div className="t-skel-bar t-skel-bar--footer" />
               </div>
             </div>
           ))}
@@ -160,6 +163,7 @@ export function JobsList({
                   attribution: job.attribution,
                 }}
                 referenceNowMs={referenceNowMs}
+                isSelected={selectedJobId === job.id}
                 onOpenDetail={onOpenDetail}
                 badgesSlot={
                   status !== "none" ? (

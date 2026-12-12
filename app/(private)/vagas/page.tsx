@@ -21,10 +21,5 @@ export default async function VagasPage() {
     redirect("/entrar?next=/vagas");
   }
 
-  return (
-    <JobsExplorer
-      userName={session.user.name}
-      userEmail={session.user.email}
-    />
-  );
+  return <JobsExplorer />;
 }

@@ -1,6 +1,13 @@
 "use client";
 
-import { ExternalLink, ShieldAlert, ShieldCheck } from "lucide-react";
+import {
+  Bookmark,
+  BookmarkCheck,
+  ExternalLink,
+  ShieldAlert,
+  ShieldCheck,
+  X,
+} from "lucide-react";
 import type { JobDetailDto } from "@/services/jobs/dto";
 import { useLocale, useT } from "@/i18n/client";
 import { resolveJobLanguage } from "@/lib/job-language";
@@ -16,6 +23,7 @@ import { ModalDialog } from "@/components/ui/modal-dialog";
 
 interface JobDetailDialogProps {
   open: boolean;
+  mode?: "dialog" | "panel";
   loading: boolean;
   error: string | null;
   job: JobDetailDto | null;
@@ -28,6 +36,7 @@ interface JobDetailDialogProps {
 
 export function JobDetailDialog({
   open,
+  mode = "dialog",
   loading,
   error,
   job,
@@ -55,59 +64,72 @@ export function JobDetailDialog({
         ? t("jobs.card.languageBadge.pt")
         : null;
 
-  return (
-    <ModalDialog
-      open={open}
-      onClose={onClose}
-      title={job ? job.title : t("jobs.detail.titleFallback")}
-      closeLabel={t("jobs.detail.closeAria")}
-      footer={
-        job ? (
-          <>
-            <button
-              type="button"
-              className="portal-btn portal-btn--secondary"
-              disabled={saving}
-              onClick={() => onToggleSave(job.id, !isSaved)}
-            >
-              {isSaved ? t("jobs.detail.saved") : t("jobs.detail.save")}
-            </button>
-            {job.isActive ? (
-              safeExternalUrl ? (
-                <a
-                  href={safeExternalUrl}
-                  target="_blank"
-                  rel={sanitizeLinkRel()}
-                  referrerPolicy="no-referrer"
-                  className="portal-btn portal-btn--accent"
-                  onClick={() => onApplyClick(job.id)}
-                >
-                  <span>
-                    {applying
-                      ? t("jobs.detail.applying")
-                      : t("jobs.detail.apply")}
-                  </span>
-                  <ExternalLink size={15} strokeWidth={2} aria-hidden="true" />
-                </a>
-              ) : (
-                <button
-                  type="button"
-                  className="portal-btn portal-btn--accent"
-                  disabled
-                >
-                  <span>{t("jobs.detail.urlUnavailable")}</span>
-                  <ExternalLink size={15} strokeWidth={2} aria-hidden="true" />
-                </button>
-              )
-            ) : (
-              <span className="closed-badge">
-                {t("jobs.detail.closedForApplications")}
-              </span>
-            )}
-          </>
-        ) : null
-      }
-    >
+  const titleText = job ? job.title : t("jobs.detail.titleFallback");
+  const modeLabel = job ? formatWorkModeLabel(job.workMode, locale) : "";
+  const trimmedLocation = job?.location?.trim() || "";
+  const isDuplicateLocation =
+    job !== null &&
+    trimmedLocation.length > 0 &&
+    (trimmedLocation.toLocaleLowerCase(locale) ===
+      modeLabel.toLocaleLowerCase(locale) ||
+      trimmedLocation.toLocaleLowerCase(locale) ===
+        job.workMode.toLocaleLowerCase());
+
+  const footerContent = job ? (
+    <>
+      <button
+        type="button"
+        className={
+          isSaved
+            ? "portal-btn portal-btn--saved"
+            : "portal-btn portal-btn--secondary"
+        }
+        disabled={saving}
+        aria-pressed={isSaved}
+        onClick={() => onToggleSave(job.id, !isSaved)}
+      >
+        {isSaved ? (
+          <BookmarkCheck size={15} strokeWidth={1.75} aria-hidden="true" />
+        ) : (
+          <Bookmark size={15} strokeWidth={1.75} aria-hidden="true" />
+        )}
+        <span>{isSaved ? t("jobs.detail.saved") : t("jobs.detail.save")}</span>
+      </button>
+      {job.isActive ? (
+        safeExternalUrl ? (
+          <a
+            href={safeExternalUrl}
+            target="_blank"
+            rel={sanitizeLinkRel()}
+            referrerPolicy="no-referrer"
+            className="portal-btn portal-btn--accent"
+            onClick={() => onApplyClick(job.id)}
+          >
+            <span>
+              {applying ? t("jobs.detail.applying") : t("jobs.detail.apply")}
+            </span>
+            <ExternalLink size={15} strokeWidth={2} aria-hidden="true" />
+          </a>
+        ) : (
+          <button
+            type="button"
+            className="portal-btn portal-btn--accent"
+            disabled
+          >
+            <span>{t("jobs.detail.urlUnavailable")}</span>
+            <ExternalLink size={15} strokeWidth={2} aria-hidden="true" />
+          </button>
+        )
+      ) : (
+        <span className="closed-badge">
+          {t("jobs.detail.closedForApplications")}
+        </span>
+      )}
+    </>
+  ) : null;
+
+  const bodyContent = (
+    <>
       {loading ? (
         <div className="t-skel" data-state="loading" aria-live="polite">
           <div className="t-skel-skeleton is-pulsing" aria-hidden="true">
@@ -131,15 +153,21 @@ export function JobDetailDialog({
         <>
           <div className="job-detail-summary">
             <p className="job-card-meta">
-              {[
-                job.company?.trim() || t("jobs.card.confidentialCompany"),
-                job.location
-                  ? `${formatWorkModeLabel(job.workMode, locale)} (${job.location})`
-                  : formatWorkModeLabel(job.workMode, locale),
-                formatSeniorityLabel(job.seniority, locale),
-                formatContractLabel(job.contractType, locale),
-                formatSalaryRange(job.salary, locale),
-              ].join(" · ")}
+              <span className="job-card-company">
+                {job.company?.trim() || t("jobs.card.confidentialCompany")}
+              </span>
+              <span aria-hidden="true"> · </span>
+              <span>
+                {[
+                  modeLabel,
+                  ...(trimmedLocation && !isDuplicateLocation
+                    ? [trimmedLocation]
+                    : []),
+                  formatSeniorityLabel(job.seniority, locale),
+                  formatContractLabel(job.contractType, locale),
+                  formatSalaryRange(job.salary, locale),
+                ].join(" · ")}
+              </span>
             </p>
 
             {languageBadgeLabel ? (
@@ -183,6 +211,49 @@ export function JobDetailDialog({
           </div>
         </>
       ) : null}
+    </>
+  );
+
+  if (mode === "panel") {
+    if (!open) {
+      return null;
+    }
+
+    return (
+      <aside
+        className="job-detail-panel"
+        aria-label={t("jobs.detail.panelAria")}
+        data-testid="job-detail-panel"
+      >
+        <div className="dialog-header">
+          <h2 className="dialog-title">{titleText}</h2>
+          <button
+            type="button"
+            className="dialog-close-btn"
+            onClick={onClose}
+            aria-label={t("jobs.detail.closeAria")}
+          >
+            <X size={18} strokeWidth={2} aria-hidden="true" />
+          </button>
+        </div>
+        <div className="dialog-body">{bodyContent}</div>
+        {footerContent ? (
+          <div className="dialog-footer">{footerContent}</div>
+        ) : null}
+      </aside>
+    );
+  }
+
+  return (
+    <ModalDialog
+      open={open}
+      onClose={onClose}
+      title={titleText}
+      variant="drawer"
+      closeLabel={t("jobs.detail.closeAria")}
+      footer={footerContent}
+    >
+      {bodyContent}
     </ModalDialog>
   );
 }

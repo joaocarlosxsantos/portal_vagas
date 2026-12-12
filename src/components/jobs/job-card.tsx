@@ -44,6 +44,7 @@ export interface JobCardModel {
 interface JobCardProps {
   job: JobCardModel;
   referenceNowMs?: number;
+  isSelected?: boolean;
   onOpenDetail?: (jobId: string) => void;
   badgesSlot?: ReactNode;
   timelineSlot?: ReactNode;
@@ -52,9 +53,12 @@ interface JobCardProps {
   testId?: string;
 }
 
+const INITIAL_VISIBLE_TAGS = 4;
+
 export function JobCard({
   job,
   referenceNowMs,
+  isSelected = false,
   onOpenDetail,
   badgesSlot,
   timelineSlot,
@@ -68,14 +72,22 @@ export function JobCard({
 
   const visibleTags = tagsExpanded
     ? job.stackTags
-    : job.stackTags.slice(0, 5);
-  const hiddenCount = Math.max(0, job.stackTags.length - 5);
+    : job.stackTags.slice(0, INITIAL_VISIBLE_TAGS);
+  const hiddenCount = Math.max(0, job.stackTags.length - INITIAL_VISIBLE_TAGS);
+
+  const companyName = job.company?.trim() || t("jobs.card.confidentialCompany");
+  const modeLabel = formatWorkModeLabel(job.workMode, locale);
+  const trimmedLocation = job.location?.trim() || "";
+  const isDuplicateLocation =
+    trimmedLocation.length > 0 &&
+    (trimmedLocation.toLocaleLowerCase(locale) ===
+      modeLabel.toLocaleLowerCase(locale) ||
+      trimmedLocation.toLocaleLowerCase(locale) ===
+        job.workMode.toLocaleLowerCase());
 
   const metaParts = [
-    job.company?.trim() || t("jobs.card.confidentialCompany"),
-    job.location
-      ? `${formatWorkModeLabel(job.workMode, locale)} (${job.location})`
-      : formatWorkModeLabel(job.workMode, locale),
+    modeLabel,
+    ...(trimmedLocation && !isDuplicateLocation ? [trimmedLocation] : []),
     formatSeniorityLabel(job.seniority, locale),
     formatContractLabel(job.contractType, locale),
   ];
@@ -104,7 +116,11 @@ export function JobCard({
         : null;
 
   return (
-    <article className="job-card" data-testid={testId ?? "job-card"}>
+    <article
+      className={isSelected ? "job-card job-card--selected" : "job-card"}
+      aria-current={isSelected ? "true" : undefined}
+      data-testid={testId ?? "job-card"}
+    >
       <div className="job-card-top">
         {onOpenDetail ? (
           <button
@@ -119,7 +135,6 @@ export function JobCard({
         )}
 
         <div className="job-card-top-badges">
-          <span className="source-pill">{job.sourceLabel}</span>
           {!job.isActive ? (
             <span className="closed-badge">{t("jobs.card.closedBadge")}</span>
           ) : null}
@@ -138,7 +153,11 @@ export function JobCard({
         </div>
       </div>
 
-      <p className="job-card-meta">{metaParts.join(" · ")}</p>
+      <p className="job-card-meta">
+        <span className="job-card-company">{companyName}</span>
+        <span aria-hidden="true"> · </span>
+        <span>{metaParts.join(" · ")}</span>
+      </p>
 
       <div className="job-card-salary-tags">
         <span
@@ -154,14 +173,10 @@ export function JobCard({
             className="job-tags-list"
             aria-label={t("jobs.card.stackAriaLabel")}
           >
-            {visibleTags.map((tag, idx) => (
+            {visibleTags.map((tag) => (
               <span
                 key={`${job.id}-${tag}`}
-                className={
-                  !tagsExpanded && idx >= 3
-                    ? "stack-tag stack-tag--mobile-collapsed"
-                    : "stack-tag"
-                }
+                className="stack-tag"
               >
                 {technologyTagLabel(tag)}
               </span>

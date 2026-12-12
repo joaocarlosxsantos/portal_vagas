@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import type { JobSummaryDto, SourceFreshnessDto } from "@/services/jobs/dto";
 import type { StackFacet } from "@/services/jobs/stack-tags";
 import { useLocale, useT } from "@/i18n/client";
@@ -57,12 +56,7 @@ export function resolveNextStackFacets(
   return incomingFacets ?? [];
 }
 
-interface JobsExplorerProps {
-  userName: string;
-  userEmail: string;
-}
-
-export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
+export function JobsExplorer() {
   const t = useT();
   const locale = useLocale();
   const [queryInput, setQueryInput] = useState("");
@@ -89,6 +83,7 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
   } | null>(null);
 
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [isMasterDetailViewport, setIsMasterDetailViewport] = useState(false);
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [completedSearchCount, setCompletedSearchCount] = useState(0);
@@ -107,6 +102,14 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
     toastTimerRef.current = setTimeout(() => {
       setToastMessage(null);
     }, 4500);
+  }, []);
+
+  useEffect(() => {
+    const media = window.matchMedia("(min-width: 1180px)");
+    const syncViewport = () => setIsMasterDetailViewport(media.matches);
+    syncViewport();
+    media.addEventListener("change", syncViewport);
+    return () => media.removeEventListener("change", syncViewport);
   }, []);
 
   useEffect(() => {
@@ -360,31 +363,28 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
     [asOf]
   );
 
+  const showMasterDetailPanel = isMasterDetailViewport && detailJobId !== null;
+
   return (
-    <main className="portal-page-main">
+    <main className="portal-page-main portal-page-main--vagas">
       <div className="container">
-        <div className="portal-page-header">
-          <div>
-            <h1
-              id="conteudo-principal"
-              tabIndex={-1}
-              className="portal-page-title"
-            >
-              {t("jobs.title")}
-            </h1>
-            <p className="portal-page-subtitle">
-              {t("jobs.subtitle", { userName, userEmail })}
-            </p>
-          </div>
-          <Link
-            href="/candidaturas"
-            className="portal-btn portal-btn--secondary"
+        <div className="vagas-top-heading">
+          <h1
+            id="conteudo-principal"
+            tabIndex={-1}
+            className="portal-page-title portal-page-title--compact"
           >
-            {t("jobs.myApplicationsCta")}
-          </Link>
+            {t("jobs.title")}
+          </h1>
         </div>
 
-        <div className="vagas-layout">
+        <div
+          className={
+            showMasterDetailPanel
+              ? "vagas-layout vagas-layout--with-detail"
+              : "vagas-layout"
+          }
+        >
           <aside className="vagas-sidebar" aria-label={t("jobs.sidebarAria")}>
             <JobsFiltersPanel
               idPrefix="desktop"
@@ -445,6 +445,7 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
 
             <JobsList
               items={items}
+              selectedJobId={detailJobId}
               initialLoading={initialLoading}
               refreshing={refreshing}
               errorState={errorState}
@@ -467,9 +468,27 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
               hasMore={hasMore}
               nextCursor={nextCursor}
               loadingMore={loadingMore}
+              itemsCount={items.length}
               onLoadMore={(cursor) => void loadJobs("append", cursor)}
             />
           </section>
+
+          {showMasterDetailPanel ? (
+            <JobDetailDialog
+              open={detailJobId !== null}
+              mode="panel"
+              loading={detailLoading}
+              error={detailError}
+              job={detailJob}
+              saving={detailJob ? Boolean(savingMap[detailJob.id]) : false}
+              applying={detailJob ? Boolean(applyingMap[detailJob.id]) : false}
+              onClose={closeDetail}
+              onToggleSave={(id, nextSaved) =>
+                void handleToggleSave(id, nextSaved)
+              }
+              onApplyClick={(id) => void handleApplyClick(id)}
+            />
+          ) : null}
         </div>
       </div>
 
@@ -489,17 +508,20 @@ export function JobsExplorer({ userName, userEmail }: JobsExplorerProps) {
         errorMessage={errorState?.message ?? null}
       />
 
-      <JobDetailDialog
-        open={detailJobId !== null}
-        loading={detailLoading}
-        error={detailError}
-        job={detailJob}
-        saving={detailJob ? Boolean(savingMap[detailJob.id]) : false}
-        applying={detailJob ? Boolean(applyingMap[detailJob.id]) : false}
-        onClose={closeDetail}
-        onToggleSave={(id, nextSaved) => void handleToggleSave(id, nextSaved)}
-        onApplyClick={(id) => void handleApplyClick(id)}
-      />
+      {!isMasterDetailViewport ? (
+        <JobDetailDialog
+          open={detailJobId !== null}
+          mode="dialog"
+          loading={detailLoading}
+          error={detailError}
+          job={detailJob}
+          saving={detailJob ? Boolean(savingMap[detailJob.id]) : false}
+          applying={detailJob ? Boolean(applyingMap[detailJob.id]) : false}
+          onClose={closeDetail}
+          onToggleSave={(id, nextSaved) => void handleToggleSave(id, nextSaved)}
+          onApplyClick={(id) => void handleApplyClick(id)}
+        />
+      ) : null}
 
       {toastMessage ? (
         <div

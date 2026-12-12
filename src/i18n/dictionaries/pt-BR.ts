@@ -215,6 +215,7 @@ export const ptBR = {
       },
     },
     detail: {
+      panelAria: "Detalhes da vaga selecionada",
       titleFallback: "Detalhes da vaga",
       closeAria: "Fechar detalhes da vaga",
       saved: "Salva",
@@ -232,8 +233,8 @@ export const ptBR = {
     },
     toolbar: {
       searchLabel: "Buscar por cargo, tecnologia ou empresa",
-      searchPlaceholder:
-        "Buscar por cargo, tecnologia ou empresa (ex: .NET C#, Backend Júnior)...",
+      searchPlaceholder: "Buscar por cargo, stack ou empresa...",
+      shortcutHint: "Atalho / para buscar",
       clearSearchAria: "Limpar busca",
       searching: "Buscando...",
       searchSubmit: "Buscar",
@@ -265,6 +266,7 @@ export const ptBR = {
       barAria: "Filtros ativos selecionados",
       removeAria: "Remover filtro {label}",
       clearFilters: "Limpar filtros",
+      clearAll: "Limpar tudo",
     },
     filters: {
       autoUpdateHint: "Os resultados atualizam ao mudar os filtros",
@@ -308,6 +310,7 @@ export const ptBR = {
       posted7d: "Últimos 7 dias",
       posted30d: "Últimos 30 dias",
       clearFilters: "Limpar filtros",
+      clearAll: "Limpar tudo",
     },
     drawer: {
       title: "Filtros de vagas",
@@ -333,6 +336,7 @@ export const ptBR = {
     pagination: {
       loadingMore: "Carregando mais...",
       loadMore: "Carregar mais",
+      loadMoreWithCount: "Carregar mais ({count} exibidas)",
     },
     actions: {
       toastSaved: "Vaga salva no seu perfil.",
