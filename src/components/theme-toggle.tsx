@@ -76,15 +76,17 @@ export function ThemeToggle({ initialTheme }: ThemeToggleProps) {
       type="button"
       className="theme-toggle"
       onClick={handleToggle}
+      aria-label={t("shell.theme.toggleAriaLabel")}
+      title={t("shell.theme.toggleAriaLabel")}
       data-testid="theme-toggle"
     >
       <span className="theme-option theme-option--to-dark">
         <Moon size={16} strokeWidth={1.75} aria-hidden="true" />
-        <span>{t("shell.theme.toDark")}</span>
+        <span className="theme-toggle-text">{t("shell.theme.toDark")}</span>
       </span>
       <span className="theme-option theme-option--to-light">
         <Sun size={16} strokeWidth={1.75} aria-hidden="true" />
-        <span>{t("shell.theme.toLight")}</span>
+        <span className="theme-toggle-text">{t("shell.theme.toLight")}</span>
       </span>
     </button>
   );

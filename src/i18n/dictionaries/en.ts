@@ -29,18 +29,19 @@ export const en: Dictionary = {
       mainAriaLabel: "Main navigation",
       openMenu: "Open menu",
       closeMenu: "Close menu",
-      exploreJobs: "Explore jobs",
-      myApplications: "My Applications",
+      exploreJobs: "Jobs",
+      myApplications: "Applications",
       botIntegration: "Integration",
-      liveDemo: "Live demo",
       login: "Sign in",
       register: "Create account",
     },
     theme: {
+      toggleAriaLabel: "Toggle light or dark theme",
       toDark: "Dark theme",
       toLight: "Light theme",
     },
     language: {
+      compactLabel: "PT",
       switchLabel: "Português",
       ariaLabel: "Switch language to Portuguese",
     },
@@ -60,15 +61,16 @@ export const en: Dictionary = {
     },
   },
   landing: {
-    heroTitle: "Developer jobs, with technical filters.",
+    heroTitle: "Dev jobs from top boards, in one place.",
     heroSubtitle:
-      "Search by stack, seniority, contract type, or work mode. Save an opportunity and return to your history whenever you need.",
+      "Filter by stack, seniority, contract, or work mode. Save opportunities and track your history.",
     ctaGoToJobs: "Go to my jobs",
-    ctaCreateAccount: "Create account",
-    ctaTryDemo: "Try the demo",
+    ctaCreateAccount: "Create free account",
+    ctaTryDemo: "Try demo",
     sourcesLabel: "Sources",
+    sourcesSummary: "Gupy · Remote OK · GitHub BR · ProgramaThor +4",
     honestLinksNote:
-      "Applications happen on the source site. The results below are sample listings to test the filters.",
+      "Applications happen on the source site. The listings beside are samples to test the filters.",
     stepsTitle: "About the search",
     steps: {
       oneTitle: "Search with developer filters",
@@ -83,9 +85,11 @@ export const en: Dictionary = {
     },
     demo: {
       title: "Interactive search",
-      dataNote: "Interactive demo · Sample data",
+      subtitle:
+        "Type a stack or click a filter. Simulate an application below.",
+      badge: "Sample",
       searchLabel: "Filter demo jobs",
-      searchPlaceholder: "Search samples by role, stack, or company",
+      searchPlaceholder: "Search role or stack...",
       clearSearchAriaLabel: "Clear demo search",
       chipsGroupAriaLabel: "Demo quick filters",
       chips: {
@@ -95,6 +99,8 @@ export const en: Dictionary = {
         junior: "Junior",
         usd: "International (USD)",
       },
+      showMore: "Show more examples",
+      showLess: "Show less",
       emptyTitle: "No sample job matches this filter.",
       clearFilters: "Clear demo filters",
       saved: "Saved",

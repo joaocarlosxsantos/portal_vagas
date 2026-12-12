@@ -27,18 +27,19 @@ export const ptBR = {
       mainAriaLabel: "Navegação principal",
       openMenu: "Abrir menu",
       closeMenu: "Fechar menu",
-      exploreJobs: "Explorar vagas",
-      myApplications: "Minhas Candidaturas",
+      exploreJobs: "Vagas",
+      myApplications: "Candidaturas",
       botIntegration: "Integração",
-      liveDemo: "Demo ao vivo",
       login: "Entrar",
       register: "Criar conta",
     },
     theme: {
+      toggleAriaLabel: "Alternar tema claro/escuro",
       toDark: "Tema escuro",
       toLight: "Tema claro",
     },
     language: {
+      compactLabel: "EN",
       switchLabel: "English",
       ariaLabel: "Mudar idioma para inglês",
     },
@@ -59,15 +60,16 @@ export const ptBR = {
     },
   },
   landing: {
-    heroTitle: "Vagas de desenvolvimento, com filtros técnicos.",
+    heroTitle: "Vagas dev de vários portais, em um só lugar.",
     heroSubtitle:
-      "Pesquise por stack, nível, contrato ou formato de trabalho. Salve uma oportunidade e volte ao seu histórico quando precisar.",
+      "Filtre por stack, nível, contrato ou modalidade. Salve oportunidades e acompanhe seu histórico.",
     ctaGoToJobs: "Ir para minhas vagas",
-    ctaCreateAccount: "Criar conta",
-    ctaTryDemo: "Testar a demonstração",
+    ctaCreateAccount: "Criar conta grátis",
+    ctaTryDemo: "Testar demo",
     sourcesLabel: "Fontes",
+    sourcesSummary: "Gupy · Remote OK · GitHub BR · ProgramaThor +4",
     honestLinksNote:
-      "A candidatura acontece no site de origem. Os resultados abaixo são exemplos para testar os filtros.",
+      "A candidatura acontece no site de origem. Os resultados ao lado são exemplos para testar os filtros.",
     stepsTitle: "Sobre a busca",
     steps: {
       oneTitle: "Busque com filtros de desenvolvimento",
@@ -82,9 +84,11 @@ export const ptBR = {
     },
     demo: {
       title: "Busca interativa",
-      dataNote: "Demonstração interativa · Dados de exemplo",
+      subtitle:
+        "Digite uma stack ou clique num filtro. Simule uma candidatura abaixo.",
+      badge: "Exemplo",
       searchLabel: "Filtrar vagas da demonstração",
-      searchPlaceholder: "Buscar nos exemplos por cargo, stack ou empresa",
+      searchPlaceholder: "Buscar cargo ou stack...",
       clearSearchAriaLabel: "Limpar busca da demonstração",
       chipsGroupAriaLabel: "Filtros rápidos da demonstração",
       chips: {
@@ -94,6 +98,8 @@ export const ptBR = {
         junior: "Júnior",
         usd: "Exterior (USD)",
       },
+      showMore: "Ver mais exemplos",
+      showLess: "Mostrar menos",
       emptyTitle: "Nenhuma vaga de exemplo corresponde a este filtro.",
       clearFilters: "Limpar filtros da demo",
       saved: "Salva",

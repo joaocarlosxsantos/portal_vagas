@@ -5,7 +5,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { LanguageToggle } from "@/components/language-toggle";
 import { LogoutButton } from "@/components/logout-button";
-import { MobileNav } from "@/components/mobile-nav";
+import { HeaderNavLink, MobileNav } from "@/components/mobile-nav";
 import { ThemeToggle, type ThemePreference } from "@/components/theme-toggle";
 import { I18nProvider } from "@/i18n/client";
 import { getLocale } from "@/i18n/server";
@@ -81,28 +81,28 @@ export default async function RootLayout({
               <Link href={session ? "/vagas" : "/"} className="brand">
                 <svg
                   className="brand-icon"
-                  width="24"
-                  height="24"
+                  width="28"
+                  height="28"
                   viewBox="0 0 32 32"
                   fill="none"
                   aria-hidden="true"
                 >
-                  <rect width="32" height="32" rx="7" fill="var(--primary)" />
+                  <rect width="32" height="32" rx="8" fill="var(--primary)" />
                   <path
-                    d="M11.5 10L6.5 16L11.5 22"
+                    d="M12 10L6.5 16L12 22"
                     stroke="var(--text-on-primary)"
-                    strokeWidth="2.4"
+                    strokeWidth="2.6"
                     strokeLinecap="round"
                     strokeLinejoin="round"
                   />
                   <path
-                    d="M20.5 10L25.5 16L20.5 22"
+                    d="M20 10L25.5 16L20 22"
                     stroke="var(--text-on-primary)"
-                    strokeWidth="2.4"
+                    strokeWidth="2.6"
                     strokeLinecap="round"
                     strokeLinejoin="round"
                   />
-                  <circle cx="16" cy="16" r="2.6" fill="var(--brand-dot)" />
+                  <circle cx="16" cy="16" r="2.2" fill="var(--brand-dot)" />
                 </svg>
                 <span>RadarDev</span>
               </Link>
@@ -110,41 +110,46 @@ export default async function RootLayout({
                 <MobileNav>
                   {session ? (
                     <>
-                      <Link href="/vagas" className="nav-link nav-link--secondary">
+                      <HeaderNavLink
+                        href="/vagas"
+                        className="nav-link nav-link--secondary"
+                      >
                         {t("shell.nav.exploreJobs")}
-                      </Link>
-                      <Link
+                      </HeaderNavLink>
+                      <HeaderNavLink
                         href="/candidaturas"
                         className="nav-link nav-link--secondary"
                       >
                         {t("shell.nav.myApplications")}
-                      </Link>
-                      <Link
+                      </HeaderNavLink>
+                      <HeaderNavLink
                         href="/integracao"
                         className="nav-link nav-link--secondary"
                       >
                         {t("shell.nav.botIntegration")}
-                      </Link>
+                      </HeaderNavLink>
                       <LogoutButton />
                     </>
                   ) : (
                     <>
-                      <Link
-                        href="/#demo-ao-vivo"
-                        className="nav-link nav-link--secondary header-demo-link"
+                      <HeaderNavLink
+                        href="/entrar"
+                        className="nav-link nav-link--secondary"
                       >
-                        {t("shell.nav.liveDemo")}
-                      </Link>
-                      <Link href="/entrar" className="nav-link nav-link--secondary">
                         {t("shell.nav.login")}
-                      </Link>
-                      <Link href="/cadastro" className="nav-link nav-link--primary">
+                      </HeaderNavLink>
+                      <HeaderNavLink
+                        href="/cadastro"
+                        className="nav-link nav-link--primary"
+                      >
                         {t("shell.nav.register")}
-                      </Link>
+                      </HeaderNavLink>
                     </>
                   )}
-                  <LanguageToggle />
-                  <ThemeToggle initialTheme={initialTheme} />
+                  <div className="header-nav-utilities">
+                    <LanguageToggle />
+                    <ThemeToggle initialTheme={initialTheme} />
+                  </div>
                 </MobileNav>
               </div>
             </div>

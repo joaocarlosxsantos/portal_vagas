@@ -3,20 +3,9 @@ import Link from "next/link";
 import { Info } from "lucide-react";
 import { DEMO_JOBS } from "@/fixtures/demo-jobs";
 import { getServerOptionalSession } from "@/services/auth/server-session";
-import { DemoJobsWidget } from "@/components/landing/demo-jobs-widget";
+import { DemoJobsWidget, TryDemoButton } from "@/components/landing/demo-jobs-widget";
 import { getLocale } from "@/i18n/server";
 import { getT } from "@/i18n/translator";
-
-const CONNECTED_PORTALS = [
-  "Gupy",
-  "Jobgether",
-  "Freehire",
-  "GitHub Issues BR",
-  "Remote OK",
-  "Himalayas",
-  "Jobicy",
-  "ProgramaThor",
-] as const;
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
@@ -72,33 +61,24 @@ export default async function HomePage() {
                   {t("landing.ctaCreateAccount")}
                 </Link>
               )}
-              <a
-                href="#demo-ao-vivo"
-                className="portal-btn portal-btn--secondary"
-              >
-                {t("landing.ctaTryDemo")}
-              </a>
+              <TryDemoButton label={t("landing.ctaTryDemo")} />
             </div>
 
             <div className="sources-strip">
-              <span className="sources-strip-label">
-                {t("landing.sourcesLabel")}
-              </span>
-              <div className="sources-strip-badges">
-                {CONNECTED_PORTALS.map((portal) => (
-                  <span key={portal} className="source-pill">
-                    {portal}
-                  </span>
-                ))}
-              </div>
+              <p className="sources-strip-line">
+                <span className="sources-strip-label">
+                  {t("landing.sourcesLabel")}:
+                </span>{" "}
+                <span>{t("landing.sourcesSummary")}</span>
+              </p>
               <p className="honest-links-note">
                 <Info
                   size={14}
                   strokeWidth={1.75}
                   className="notice-icon"
                   aria-hidden="true"
-                />{" "}
-                {t("landing.honestLinksNote")}
+                />
+                <span>{t("landing.honestLinksNote")}</span>
               </p>
             </div>
           </div>

@@ -59,6 +59,59 @@ const DEMO_CHIP_KEYS: readonly DemoChipKey[] = [
   "usd",
 ];
 
+const DEMO_INITIAL_VISIBLE = 3;
+
+function normalizeDemoLocation(
+  workMode: DemoJobItemDto["workMode"],
+  location: string | null
+): string | null {
+  if (!location) {
+    return null;
+  }
+  const trimmed = location.trim();
+  if (!trimmed) {
+    return null;
+  }
+  if (workMode === "remote") {
+    const stripped = trimmed.replace(/^(remoto|remote)\s*[·-]\s*/i, "").trim();
+    if (!stripped || /^(remoto|remote)$/i.test(stripped)) {
+      return null;
+    }
+    return stripped;
+  }
+  return trimmed;
+}
+
+export function TryDemoButton({ label }: { label: string }) {
+  function handleClick() {
+    const input = document.getElementById(
+      "demo-search-input"
+    ) as HTMLInputElement | null;
+    if (!input) {
+      return;
+    }
+    const prefersReducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    input.scrollIntoView({
+      behavior: prefersReducedMotion ? "auto" : "smooth",
+      block: "center",
+    });
+    input.focus({ preventScroll: true });
+  }
+
+  return (
+    <button
+      type="button"
+      className="portal-btn portal-btn--secondary"
+      onClick={handleClick}
+      data-testid="cta-try-demo"
+    >
+      {label}
+    </button>
+  );
+}
+
 interface DemoJobsWidgetProps {
   initialItems: readonly DemoJobItemDto[];
 }
@@ -81,6 +134,7 @@ export function DemoJobsWidget({ initialItems }: DemoJobsWidgetProps) {
   const [lastSimulatedJob, setLastSimulatedJob] = useState<DemoJobItemDto | null>(
     null
   );
+  const [showAll, setShowAll] = useState(false);
 
   const trimmed = query.trim();
   const singleWorkMode = selectedChips.includes("remote") ? "remote" : undefined;
@@ -170,6 +224,11 @@ export function DemoJobsWidget({ initialItems }: DemoJobsWidgetProps) {
     return true;
   });
 
+  const hasMoreItems = filteredItems.length > DEMO_INITIAL_VISIBLE;
+  const visibleItems = showAll
+    ? filteredItems
+    : filteredItems.slice(0, DEMO_INITIAL_VISIBLE);
+
   function toggleChip(key: DemoChipKey) {
     setSelectedChips((prev) =>
       prev.includes(key) ? prev.filter((item) => item !== key) : [...prev, key]
@@ -201,10 +260,13 @@ export function DemoJobsWidget({ initialItems }: DemoJobsWidgetProps) {
       data-testid="demo-jobs-widget"
     >
       <div className="demo-panel-header">
-        <h2 id="demo-widget-title" className="demo-panel-title">
-          {t("landing.demo.title")}
-        </h2>
-        <span className="demo-data-note">{t("landing.demo.dataNote")}</span>
+        <div className="demo-panel-header-text">
+          <h2 id="demo-widget-title" className="demo-panel-title">
+            {t("landing.demo.title")}
+          </h2>
+          <p className="demo-panel-subtitle">{t("landing.demo.subtitle")}</p>
+        </div>
+        <span className="demo-data-note">{t("landing.demo.badge")}</span>
       </div>
 
       <div className="demo-controls">
@@ -278,7 +340,7 @@ export function DemoJobsWidget({ initialItems }: DemoJobsWidgetProps) {
         </div>
       ) : (
         <div className="demo-list">
-          {filteredItems.map((job) => {
+          {visibleItems.map((job) => {
             const isSaved = savedIds.includes(job.id);
             const isSimulatedApplied = Boolean(appliedMap[job.id]);
 
@@ -293,11 +355,11 @@ export function DemoJobsWidget({ initialItems }: DemoJobsWidgetProps) {
                   contractType: job.contractType,
                   workMode: job.workMode,
                   seniority: job.seniority,
-                  location: job.location,
+                  location: normalizeDemoLocation(job.workMode, job.location),
                   salary: job.salary,
                   publishedAt: job.publishedAt,
                   isActive: job.isActive,
-                  sourceLabel: job.source.label,
+                  sourceLabel: "",
                   externalHost: null,
                   attribution: [],
                 }}
@@ -383,6 +445,21 @@ export function DemoJobsWidget({ initialItems }: DemoJobsWidgetProps) {
               />
             );
           })}
+          {hasMoreItems ? (
+            <div className="demo-show-more-wrap">
+              <button
+                type="button"
+                className="portal-btn portal-btn--secondary demo-show-more-btn"
+                onClick={() => setShowAll((prev) => !prev)}
+                aria-expanded={showAll}
+                data-testid="demo-show-more"
+              >
+                {showAll
+                  ? t("landing.demo.showLess")
+                  : `${t("landing.demo.showMore")} (${filteredItems.length - DEMO_INITIAL_VISIBLE})`}
+              </button>
+            </div>
+          ) : null}
         </div>
       )}
     </section>
