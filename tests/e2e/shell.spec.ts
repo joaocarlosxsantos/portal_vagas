@@ -47,12 +47,16 @@ test.describe("RadarDev PR-01 health & shell", () => {
     await expect(
       page.getByRole("heading", {
         level: 1,
-        name: /Vagas de desenvolvimento, com filtros técnicos/,
+        name: /Vagas dev de vários portais, em um só lugar/,
       })
     ).toBeVisible();
 
     const toggle = page.getByTestId("theme-toggle");
     await expect(toggle).toBeVisible();
+    await expect(toggle).toHaveAttribute(
+      "aria-label",
+      "Alternar tema claro/escuro"
+    );
     await expect(toggle).toContainText("Tema escuro");
 
     await toggle.focus();
@@ -106,6 +110,11 @@ test.describe("RadarDev PR-01 health & shell", () => {
           await expect(toggle).toBeVisible();
         } else {
           await expect(toggle).toBeVisible();
+          if (vp.width === 1280) {
+            const headerBox = await page.locator("header.site-header").boundingBox();
+            expect(headerBox).not.toBeNull();
+            expect(headerBox!.height).toBeLessThanOrEqual(68);
+          }
         }
 
         const toggleBox = await toggle.boundingBox();

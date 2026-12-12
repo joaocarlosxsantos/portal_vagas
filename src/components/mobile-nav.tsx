@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Menu, X } from "lucide-react";
 import {
@@ -11,6 +12,32 @@ import {
   type ReactNode,
 } from "react";
 import { useT } from "@/i18n/client";
+
+interface HeaderNavLinkProps {
+  href: string;
+  className: string;
+  children?: ReactNode;
+}
+
+export function HeaderNavLink({
+  href,
+  className,
+  children,
+}: HeaderNavLinkProps) {
+  const pathname = usePathname();
+  const isActive =
+    pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
+
+  return (
+    <Link
+      href={href}
+      className={isActive ? `${className} is-active` : className}
+      aria-current={isActive ? "page" : undefined}
+    >
+      {children}
+    </Link>
+  );
+}
 
 interface MobileNavProps {
   children: ReactNode;

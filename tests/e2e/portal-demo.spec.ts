@@ -42,8 +42,15 @@ test.describe("RadarDev PR-06b Landing Demo & rotas protegidas (sem DB)", () => 
     expect(csp).not.toContain("'unsafe-eval'");
 
     await expect(
-      page.getByText("Demonstração interativa · Dados de exemplo")
+      page.getByTestId("demo-jobs-widget").getByText("Exemplo", { exact: true })
     ).toBeVisible();
+    await expect(page.getByTestId("demo-job-card")).toHaveCount(3);
+    await expect(page.getByTestId("demo-show-more")).toBeVisible();
+
+    await page.getByTestId("cta-try-demo").click();
+    await expect(page.locator("#demo-search-input")).toBeFocused();
+
+    await page.getByTestId("demo-show-more").click();
     await expect(page.getByTestId("demo-job-card")).toHaveCount(6);
 
     // Zero link externo real na demo

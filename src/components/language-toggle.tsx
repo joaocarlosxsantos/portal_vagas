@@ -35,7 +35,12 @@ export function LanguageToggle() {
       data-testid="language-toggle"
     >
       <Globe size={16} strokeWidth={1.75} aria-hidden="true" />
-      <span>{t("shell.language.switchLabel")}</span>
+      <span className="toggle-label-compact" aria-hidden="true">
+        {t("shell.language.compactLabel")}
+      </span>
+      <span className="toggle-label-full">
+        {t("shell.language.switchLabel")}
+      </span>
     </button>
   );
 }

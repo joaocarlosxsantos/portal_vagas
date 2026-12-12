@@ -6,7 +6,7 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/",
 }));
 
-import { MobileNav } from "@/components/mobile-nav";
+import { HeaderNavLink, MobileNav } from "@/components/mobile-nav";
 
 describe("MobileNav", () => {
   it("renderiza botão hambúrguer fechado por padrão com atributos de acessibilidade e children", () => {
@@ -31,5 +31,27 @@ describe("MobileNav", () => {
     const navIdMatch = html.match(/<nav[^>]*id="([^"]+)"/);
     expect(controlsMatch?.[1]).toBeTruthy();
     expect(navIdMatch?.[1]).toBe(controlsMatch?.[1]);
+  });
+
+  it("HeaderNavLink marca aria-current='page' e classe is-active apenas na rota ativa", () => {
+    const activeHtml = renderToStaticMarkup(
+      createElement(
+        HeaderNavLink,
+        { href: "/", className: "nav-link nav-link--secondary" },
+        "Início"
+      )
+    );
+    expect(activeHtml).toContain('aria-current="page"');
+    expect(activeHtml).toContain("is-active");
+
+    const inactiveHtml = renderToStaticMarkup(
+      createElement(
+        HeaderNavLink,
+        { href: "/vagas", className: "nav-link nav-link--secondary" },
+        "Vagas"
+      )
+    );
+    expect(inactiveHtml).not.toContain('aria-current="page"');
+    expect(inactiveHtml).not.toContain("is-active");
   });
 });
