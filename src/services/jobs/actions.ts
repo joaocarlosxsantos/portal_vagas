@@ -165,9 +165,6 @@ export async function handleListUserJobActionsRequest(
     throw new UnauthorizedError("Autenticação necessária ou sessão inválida.");
   }
 
-  const session = await requireSession(request, options);
-  await enforceAuthenticatedUserRateLimit({ userId: session.userId }, options);
-
   const url = new URL(request.url);
   const filters = parseUserJobActionsQuery(url.searchParams);
   const filterHash = computeCanonicalFilterHash({
@@ -179,6 +176,9 @@ export async function handleListUserJobActionsRequest(
   const decodedCursor: CursorPayload | null = filters.cursor
     ? preVerifyCursorToken(filters.cursor, { env })
     : null;
+
+  const session = await requireSession(request, options);
+  await enforceAuthenticatedUserRateLimit({ userId: session.userId }, options);
 
   const payload = await withAuthenticatedTransaction<UserJobActionsResponseDto>(
     request,

@@ -60,9 +60,6 @@ export async function handleGetJobDetailRequest(
     throw new UnauthorizedError("Autenticação necessária ou sessão inválida.");
   }
 
-  const session = await requireSession(request, options);
-  await enforceAuthenticatedUserRateLimit({ userId: session.userId }, options);
-
   const url = new URL(request.url);
   if (Array.from(url.searchParams.keys()).length > 0) {
     throw new ValidationError(
@@ -71,6 +68,9 @@ export async function handleGetJobDetailRequest(
   }
 
   const jobId = assertUuidParam(rawJobId, "id");
+
+  const session = await requireSession(request, options);
+  await enforceAuthenticatedUserRateLimit({ userId: session.userId }, options);
 
   const payload = await withAuthenticatedTransaction<JobDetailResponseDto>(
     request,

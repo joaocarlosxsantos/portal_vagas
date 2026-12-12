@@ -192,13 +192,14 @@ export async function handleSearchJobsRequest(
     throw new UnauthorizedError("Autenticação necessária ou sessão inválida.");
   }
 
-  const session = await requireSession(request, options);
-  await enforceAuthenticatedUserRateLimit({ userId: session.userId }, options);
-
   const url = new URL(request.url);
   const filters = parseJobsSearchQuery(url.searchParams);
   const { filterHash, decodedCursor } = prepareSearchContext(filters, env);
   const syncEnabled = getAppEnv(env).SYNC_ENABLED;
+
+  const session = await requireSession(request, options);
+  await enforceAuthenticatedUserRateLimit({ userId: session.userId }, options);
+
   let staleEligibleSourceIds: string[] = [];
 
   const payload = await withAuthenticatedTransaction<JobSearchResponseDto>(
