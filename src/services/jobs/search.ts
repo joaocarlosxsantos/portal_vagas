@@ -10,6 +10,7 @@ import { getAppEnv } from "@/lib/env";
 import { UnauthorizedError } from "@/lib/errors";
 import { jsonNoStore } from "@/lib/http/json";
 import {
+  requireSession,
   withAuthenticatedTransaction,
   withExternalUserTransaction,
 } from "@/services/auth/dal";
@@ -191,6 +192,9 @@ export async function handleSearchJobsRequest(
     throw new UnauthorizedError("Autenticação necessária ou sessão inválida.");
   }
 
+  const session = await requireSession(request, options);
+  await enforceAuthenticatedUserRateLimit({ userId: session.userId }, options);
+
   const url = new URL(request.url);
   const filters = parseJobsSearchQuery(url.searchParams);
   const { filterHash, decodedCursor } = prepareSearchContext(filters, env);
@@ -211,7 +215,7 @@ export async function handleSearchJobsRequest(
       staleEligibleSourceIds = result.staleEligibleSourceIds;
       return result.payload;
     },
-    options
+    { ...options, session }
   );
 
   if (
