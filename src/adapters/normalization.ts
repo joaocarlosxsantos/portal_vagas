@@ -52,7 +52,7 @@ export function normalizeJob(key: ImplementedSourceKey, input: {
     salaryMin: input.salaryMin ?? null, salaryMax: input.salaryMax ?? null, currency: input.currency ?? null, salaryPeriod: input.salaryPeriod ?? "unknown",
     publishedAt: validDate(input.publishedAt), expiresAt: validDate(input.expiresAt),
     applicationUrl: input.allowExternalApplicationUrl
-      ? (input.applicationUrl && validateSafeExternalHttpsUrl(input.applicationUrl) ? input.applicationUrl : null)
+      ? validateSafeExternalHttpsUrl(input.applicationUrl)
       : approvedUrl(input.applicationUrl, policy.links),
     attributionText: policy.label, attributionUrl: sourceJobUrl,
     linkRelPolicy: "noopener_noreferrer", isClosed: false,

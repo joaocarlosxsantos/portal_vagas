@@ -68,7 +68,7 @@ describe("bot integration page logic & client", () => {
     expect(htmlPt).toContain("90 dias");
     expect(htmlPt).toContain("180 dias");
     expect(htmlPt).toContain("365 dias");
-    expect(htmlPt).toContain("EXTERNAL_API_SECRET");
+    expect(htmlPt).toContain("Revogar tokens");
     expect(htmlPt).toContain("https://portal.example/api/mcp");
     expect(htmlPt).not.toContain('data-testid="generated-token-panel"');
 
@@ -134,5 +134,47 @@ describe("bot integration page logic & client", () => {
       "X-CSRF-Token": "csrf-token-123",
     });
     expect(postInit?.body).toBe(JSON.stringify({ expiresInDays: 90 }));
+  });
+
+  it("revokeApiTokens obtém CSRF e envia DELETE /api/v1/me/api-token", async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ csrfToken: "csrf-token-456" }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        })
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            revokedAt: "2026-12-12T17:00:00.000Z",
+          }),
+          {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }
+        )
+      );
+
+    const client = createAuthApiClient(fetchMock);
+    const result = await client.revokeApiTokens();
+
+    expect(result).toEqual({
+      ok: true,
+      status: 200,
+      data: {
+        revokedAt: "2026-12-12T17:00:00.000Z",
+      },
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe("/api/v1/auth/csrf");
+    expect(fetchMock.mock.calls[1]?.[0]).toBe("/api/v1/me/api-token");
+    const deleteInit = fetchMock.mock.calls[1]?.[1];
+    expect(deleteInit?.method).toBe("DELETE");
+    expect(deleteInit?.headers).toMatchObject({
+      "X-CSRF-Token": "csrf-token-456",
+    });
   });
 });

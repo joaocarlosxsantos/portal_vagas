@@ -23,6 +23,10 @@ export interface CreateApiTokenSuccessDto {
   expiresAt: string;
 }
 
+export interface RevokeApiTokensSuccessDto {
+  revokedAt: string;
+}
+
 export interface AuthApiError {
   ok: false;
   status: number;
@@ -211,7 +215,7 @@ export function createAuthApiClient(
   }
 
   async function mutateWithCsrf<T>(
-    method: "POST" | "PUT" | "PATCH",
+    method: "POST" | "PUT" | "PATCH" | "DELETE",
     url: string,
     body: Record<string, unknown>,
     options?: { clearCsrfOnSuccess?: boolean }
@@ -345,6 +349,13 @@ export function createAuthApiClient(
         "POST",
         "/api/v1/me/api-token",
         input
+      );
+    },
+    revokeApiTokens(): Promise<AuthApiResult<RevokeApiTokensSuccessDto>> {
+      return mutateWithCsrf<RevokeApiTokensSuccessDto>(
+        "DELETE",
+        "/api/v1/me/api-token",
+        {}
       );
     },
   };

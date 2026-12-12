@@ -1632,6 +1632,24 @@ dialog.portal-dialog--drawer .filter-panel-feedback {
   color: var(--text-secondary);
 }
 
+.integration-revoke-section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.integration-revoke-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background-color: var(--bg-elevated);
+}
+
 .integration-token-result {
   display: flex;
   flex-direction: column;
