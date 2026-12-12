@@ -211,14 +211,14 @@ test("fluxo E2E autenticado completo: login -> /vagas (busca C#, detalhes dialog
   await firstCard.locator(".job-card-title-btn").click();
   await applyDetailPromise;
 
-  const dialog = page.locator("dialog.portal-dialog[open]");
-  await expect(dialog).toBeVisible();
-  await expect(dialog).toContainText(
+  const detailPanel = page.getByTestId("job-detail-panel");
+  await expect(detailPanel).toBeVisible();
+  await expect(detailPanel).toContainText(
     /Descrição importada de fonte externa/i
   );
   await expect(page.getByTestId("job-detail-description")).toBeVisible();
   await page.getByRole("button", { name: "Fechar detalhes da vaga" }).click();
-  await expect(dialog).toBeHidden();
+  await expect(detailPanel).toBeHidden();
 
   // Salvar vaga
   const savePromise = page.waitForResponse(
@@ -258,7 +258,7 @@ test("fluxo E2E autenticado completo: login -> /vagas (busca C#, detalhes dialog
     (res) => res.url().includes("/apply-click") && res.status() === 200
   );
   const detailPopupPromise = page.waitForEvent("popup");
-  await page.getByRole("dialog").getByRole("link", { name: "Candidatar-se" }).click();
+  await page.getByTestId("job-detail-panel").getByRole("link", { name: "Candidatar-se" }).click();
   const detailPopup = await detailPopupPromise;
   await detailApplyResponse;
   await expect.poll(() => new URL(detailPopup.url()).protocol).toBe("https:");

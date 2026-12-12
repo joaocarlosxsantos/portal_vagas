@@ -203,7 +203,7 @@ export function JobsActiveChipsBar({
         className="portal-btn portal-btn--secondary"
         onClick={onClearAll}
       >
-        {t("jobs.chips.clearFilters")}
+        {t("jobs.chips.clearAll")}
       </button>
     </div>
   );

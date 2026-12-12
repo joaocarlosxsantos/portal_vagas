@@ -15,7 +15,8 @@ import {
   formatWorkModeLabel,
 } from "@/lib/client/jobs-format";
 import type { StackFacet } from "@/services/jobs/stack-tags";
-import { useState } from "react";
+import { ChevronDown } from "lucide-react";
+import { useState, type ReactNode } from "react";
 
 export const SENIORITY_FILTER_OPTIONS: ReadonlyArray<{
   value: SeniorityLevel;
@@ -229,6 +230,59 @@ function toggleArrayItem<T extends string>(list: T[], value: T): T[] {
     : [...list, value];
 }
 
+interface CollapsibleFilterGroupProps {
+  id: string;
+  title: string;
+  defaultOpen?: boolean;
+  activeCount?: number;
+  children: ReactNode;
+}
+
+function CollapsibleFilterGroup({
+  id,
+  title,
+  defaultOpen = false,
+  activeCount = 0,
+  children,
+}: CollapsibleFilterGroupProps) {
+  const [open, setOpen] = useState(defaultOpen);
+  const contentId = `${id}-content`;
+
+  return (
+    <div className="filter-group">
+      <button
+        type="button"
+        className="filter-group-toggle"
+        aria-expanded={open}
+        aria-controls={contentId}
+        onClick={() => setOpen((prev) => !prev)}
+      >
+        <span className="filter-group-title">
+          <span>{title}</span>
+          {activeCount > 0 ? (
+            <span className="filter-group-count">{activeCount}</span>
+          ) : null}
+        </span>
+        <ChevronDown
+          size={16}
+          strokeWidth={2}
+          className={
+            open
+              ? "filter-group-chevron filter-group-chevron--open"
+              : "filter-group-chevron"
+          }
+          aria-hidden="true"
+        />
+      </button>
+      {open ? (
+        <div id={contentId} className="filter-group-body">
+          {children}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export function JobsFiltersPanel({
   idPrefix,
   filters,
@@ -306,8 +360,12 @@ export function JobsFiltersPanel({
         </p>
       </div>
 
-      <div className="filter-group">
-        <h3 className="filter-group-title">{t("jobs.filters.stackTitle")}</h3>
+      <CollapsibleFilterGroup
+        id={`${idPrefix}-group-stack`}
+        title={t("jobs.filters.stackTitle")}
+        defaultOpen
+        activeCount={filters.stack.length}
+      >
         {stackFacets.length > INITIAL_STACK_FACETS_LIMIT ? (
           <input
             className="portal-input stack-filter-search"
@@ -358,10 +416,14 @@ export function JobsFiltersPanel({
               : t("jobs.filters.showAll", { count: stackFacets.length })}
           </button>
         ) : null}
-      </div>
+      </CollapsibleFilterGroup>
 
-      <div className="filter-group">
-        <h3 className="filter-group-title">{t("jobs.filters.workModeTitle")}</h3>
+      <CollapsibleFilterGroup
+        id={`${idPrefix}-group-workmode`}
+        title={t("jobs.filters.workModeTitle")}
+        defaultOpen
+        activeCount={filters.workMode.length}
+      >
         <div className="filter-check-list">
           {WORK_MODE_FILTER_OPTIONS.map((opt) => (
             <label key={opt.value} className="filter-check-label">
@@ -379,10 +441,14 @@ export function JobsFiltersPanel({
             </label>
           ))}
         </div>
-      </div>
+      </CollapsibleFilterGroup>
 
-      <div className="filter-group">
-        <h3 className="filter-group-title">{t("jobs.filters.seniorityTitle")}</h3>
+      <CollapsibleFilterGroup
+        id={`${idPrefix}-group-seniority`}
+        title={t("jobs.filters.seniorityTitle")}
+        defaultOpen
+        activeCount={filters.seniority.length}
+      >
         <div className="filter-check-list">
           {SENIORITY_FILTER_OPTIONS.map((opt) => (
             <label key={opt.value} className="filter-check-label">
@@ -400,10 +466,13 @@ export function JobsFiltersPanel({
             </label>
           ))}
         </div>
-      </div>
+      </CollapsibleFilterGroup>
 
-      <div className="filter-group">
-        <h3 className="filter-group-title">{t("jobs.filters.contractTitle")}</h3>
+      <CollapsibleFilterGroup
+        id={`${idPrefix}-group-contract`}
+        title={t("jobs.filters.contractTitle")}
+        activeCount={filters.contract.length}
+      >
         <div className="filter-check-list">
           {CONTRACT_FILTER_OPTIONS.map((opt) => (
             <label key={opt.value} className="filter-check-label">
@@ -421,12 +490,13 @@ export function JobsFiltersPanel({
             </label>
           ))}
         </div>
-      </div>
+      </CollapsibleFilterGroup>
 
-      <div className="filter-group">
-        <h3 className="filter-group-title">
-          {t("jobs.filters.countryLocationTitle")}
-        </h3>
+      <CollapsibleFilterGroup
+        id={`${idPrefix}-group-location`}
+        title={t("jobs.filters.countryLocationTitle")}
+        activeCount={(filters.country ? 1 : 0) + (filters.location.trim() ? 1 : 0)}
+      >
         <div>
           <label
             htmlFor={`${idPrefix}-country`}
@@ -469,12 +539,15 @@ export function JobsFiltersPanel({
             }
           />
         </div>
-      </div>
+      </CollapsibleFilterGroup>
 
-      <div className="filter-group">
-        <h3 className="filter-group-title">
-          {t("jobs.filters.salaryRangeTitle")}
-        </h3>
+      <CollapsibleFilterGroup
+        id={`${idPrefix}-group-salary`}
+        title={t("jobs.filters.salaryRangeTitle")}
+        activeCount={
+          filters.salaryMin || filters.salaryMax || filters.hasSalary ? 1 : 0
+        }
+      >
         <div className="filter-salary-grid">
           <div>
             <label
@@ -579,11 +652,14 @@ export function JobsFiltersPanel({
           />
           <span>{t("jobs.filters.onlyWithSalary")}</span>
         </label>
-      </div>
+      </CollapsibleFilterGroup>
 
       {availableSourceKeys.length > 0 ? (
-        <div className="filter-group">
-          <h3 className="filter-group-title">{t("jobs.filters.sourceTitle")}</h3>
+        <CollapsibleFilterGroup
+          id={`${idPrefix}-group-source`}
+          title={t("jobs.filters.sourceTitle")}
+          activeCount={filters.source.length}
+        >
           <div className="filter-check-list">
             {availableSourceKeys.map((key) => (
               <label key={key} className="filter-check-label">
@@ -601,11 +677,15 @@ export function JobsFiltersPanel({
               </label>
             ))}
           </div>
-        </div>
+        </CollapsibleFilterGroup>
       ) : null}
 
-      <div className="filter-group">
-        <label htmlFor={`${idPrefix}-posted`} className="filter-group-title">
+      <CollapsibleFilterGroup
+        id={`${idPrefix}-group-posted`}
+        title={t("jobs.filters.postedAtTitle")}
+        activeCount={filters.postedRange ? 1 : 0}
+      >
+        <label htmlFor={`${idPrefix}-posted`} className="visually-hidden">
           {t("jobs.filters.postedAtTitle")}
         </label>
         <select
@@ -625,7 +705,7 @@ export function JobsFiltersPanel({
           <option value="7d">{t("jobs.filters.posted7d")}</option>
           <option value="30d">{t("jobs.filters.posted30d")}</option>
         </select>
-      </div>
+      </CollapsibleFilterGroup>
 
       <div className="filter-group">
         <button

@@ -207,6 +207,7 @@ export const en: Dictionary = {
       },
     },
     detail: {
+      panelAria: "Selected job details",
       titleFallback: "Job details",
       closeAria: "Close job details",
       saved: "Saved",
@@ -223,8 +224,8 @@ export const en: Dictionary = {
     },
     toolbar: {
       searchLabel: "Search by role, technology, or company",
-      searchPlaceholder:
-        "Search by role, technology, or company (e.g., .NET C#, Junior Backend)...",
+      searchPlaceholder: "Search by role, stack, or company...",
+      shortcutHint: "Press / to search",
       clearSearchAria: "Clear search",
       searching: "Searching...",
       searchSubmit: "Search",
@@ -256,6 +257,7 @@ export const en: Dictionary = {
       barAria: "Selected active filters",
       removeAria: "Remove filter {label}",
       clearFilters: "Clear filters",
+      clearAll: "Clear all",
     },
     filters: {
       autoUpdateHint: "Results update as filters change",
@@ -299,6 +301,7 @@ export const en: Dictionary = {
       posted7d: "Last 7 days",
       posted30d: "Last 30 days",
       clearFilters: "Clear filters",
+      clearAll: "Clear all",
     },
     drawer: {
       title: "Job filters",
@@ -324,6 +327,7 @@ export const en: Dictionary = {
     pagination: {
       loadingMore: "Loading more...",
       loadMore: "Load more",
+      loadMoreWithCount: "Load more ({count} shown)",
     },
     actions: {
       toastSaved: "Job saved to your profile.",

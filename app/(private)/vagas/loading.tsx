@@ -24,6 +24,7 @@ export default async function VagasLoading() {
                 <div className="t-skel-bar t-skel-bar--title" />
                 <div className="t-skel-bar t-skel-bar--meta" />
                 <div className="t-skel-bar t-skel-bar--tags" />
+                <div className="t-skel-bar t-skel-bar--footer" />
               </div>
             </div>
           ))}

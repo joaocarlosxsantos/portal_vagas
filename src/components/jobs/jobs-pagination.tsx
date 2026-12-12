@@ -6,6 +6,7 @@ interface JobsPaginationProps {
   hasMore: boolean;
   nextCursor: string | null;
   loadingMore: boolean;
+  itemsCount?: number;
   onLoadMore: (cursor: string) => void;
 }
 
@@ -13,6 +14,7 @@ export function JobsPagination({
   hasMore,
   nextCursor,
   loadingMore,
+  itemsCount,
   onLoadMore,
 }: JobsPaginationProps) {
   const t = useT();
@@ -20,6 +22,11 @@ export function JobsPagination({
   if (!hasMore || !nextCursor) {
     return null;
   }
+
+  const idleLabel =
+    typeof itemsCount === "number" && itemsCount > 0
+      ? t("jobs.pagination.loadMoreWithCount", { count: itemsCount })
+      : t("jobs.pagination.loadMore");
 
   return (
     <div className="load-more-wrap">
@@ -29,9 +36,7 @@ export function JobsPagination({
         disabled={loadingMore}
         onClick={() => onLoadMore(nextCursor)}
       >
-        {loadingMore
-          ? t("jobs.pagination.loadingMore")
-          : t("jobs.pagination.loadMore")}
+        {loadingMore ? t("jobs.pagination.loadingMore") : idleLabel}
       </button>
     </div>
   );
