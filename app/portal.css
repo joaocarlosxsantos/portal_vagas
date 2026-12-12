@@ -126,6 +126,7 @@
 .search-leading-icon {
   position: absolute;
   left: 14px;
+  z-index: 1;
   color: var(--text-secondary);
   pointer-events: none;
 }
@@ -314,6 +315,13 @@
   max-width: 60ch;
 }
 
+@media (min-width: 1025px) {
+  .landing-hero {
+    gap: 24px;
+    padding-block: 24px;
+  }
+}
+
 @media (max-width: 1024px) {
   .landing-hero-demo {
     grid-template-columns: minmax(0, 1fr);
@@ -353,7 +361,7 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 8px 12px;
-  padding: 14px 18px;
+  padding: 12px 16px;
   border-bottom: 1px solid var(--border-subtle);
   background-color: var(--bg-subtle);
 }
@@ -381,10 +389,10 @@
 }
 
 .demo-controls {
-  padding: 16px 18px 12px;
+  padding: 12px 16px 10px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
 .demo-chips-row {
