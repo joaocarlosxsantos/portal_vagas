@@ -268,7 +268,7 @@ test("fluxo E2E autenticado completo: login -> /vagas (busca C#, detalhes dialog
   // Navegar para /candidaturas e mudar status para applied + reload
   await page
     .getByRole("navigation", { name: "Navegação principal" })
-    .getByRole("link", { name: "Minhas Candidaturas" })
+    .getByRole("link", { name: "Candidaturas", exact: true })
     .click();
   await expect(page).toHaveURL("/candidaturas");
 
@@ -625,6 +625,10 @@ test("paginação Carregar mais mantém posted_after idêntico ao avançar reló
         !u.searchParams.get("cursor")
       );
     });
+    await page
+      .locator(".vagas-sidebar")
+      .getByRole("button", { name: /Publicado em/ })
+      .click();
     await page.locator("#desktop-posted").selectOption("7d");
     const periodPage1Res = await periodPage1Promise;
     expect(periodPage1Res.status()).toBe(200);
@@ -1209,7 +1213,10 @@ test("mobile 390x844 e 360x640: drawer exibe status da busca, Ver resultados fec
   // Reabrir drawer e limpar pelo botão Limpar filtros do drawer
   await page.getByRole("button", { name: /Filtros \(1\)/ }).click();
   await expect(drawer).toBeVisible();
-  await drawer.getByRole("button", { name: "Limpar filtros" }).click();
+  await drawer
+    .locator(".dialog-footer")
+    .getByRole("button", { name: "Limpar filtros" })
+    .click();
   const req2 = await nextPendingRoute(2);
   expect(req2.url.searchParams.getAll("work_mode")).toEqual([]);
   await req2.fulfill({
@@ -1247,7 +1254,7 @@ test("mobile 390x844 e 360x640: drawer exibe status da busca, Ver resultados fec
 
   await page
     .locator(".active-chips-bar")
-    .getByRole("button", { name: "Limpar filtros" })
+    .getByRole("button", { name: "Limpar tudo" })
     .click();
   const req4 = await nextPendingRoute(4);
   expect(req4.url.searchParams.getAll("work_mode")).toEqual([]);
