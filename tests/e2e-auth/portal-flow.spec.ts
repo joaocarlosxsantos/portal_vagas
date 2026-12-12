@@ -1213,7 +1213,10 @@ test("mobile 390x844 e 360x640: drawer exibe status da busca, Ver resultados fec
   // Reabrir drawer e limpar pelo botão Limpar filtros do drawer
   await page.getByRole("button", { name: /Filtros \(1\)/ }).click();
   await expect(drawer).toBeVisible();
-  await drawer.getByRole("button", { name: "Limpar filtros" }).click();
+  await drawer
+    .locator(".dialog-footer")
+    .getByRole("button", { name: "Limpar filtros" })
+    .click();
   const req2 = await nextPendingRoute(2);
   expect(req2.url.searchParams.getAll("work_mode")).toEqual([]);
   await req2.fulfill({
