@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getAppPool } from "@/db/client";
 import {
-  getExternalApiTokenRevokedAt,
+  getExternalApiTokenClockState,
   revokeExternalApiTokensForUser,
 } from "@/db/repositories/sessions";
 import { ServiceUnavailableError } from "@/lib/errors";
@@ -48,8 +48,11 @@ export async function POST(request: Request): Promise<NextResponse> {
     }
 
     const pool = getAppPool();
-    const revokedAt = await getExternalApiTokenRevokedAt(pool, session.userId);
-    const currentSeconds = Math.floor(Date.now() / 1000);
+    const { dbNow, revokedAt } = await getExternalApiTokenClockState(
+      pool,
+      session.userId
+    );
+    const currentSeconds = Math.floor(dbNow.getTime() / 1000);
     const revokedSeconds = revokedAt
       ? Math.floor(revokedAt.getTime() / 1000)
       : null;

@@ -316,6 +316,31 @@ describe("Revogação de tokens radardev_v1 em app.sessions", () => {
       })
     );
     expect(mcpNew.status).toBe(200);
+
+    // Segunda revogação imediata (inclusive no mesmo segundo) também invalida newTokenA
+    const secondRevokeRes = await apiTokenRoute.DELETE(
+      new Request("http://localhost:3000/api/v1/me/api-token", {
+        method: "DELETE",
+        headers: {
+          origin: "http://localhost:3000",
+          "x-csrf-token": userA.csrfToken,
+          cookie: `portal_session=${userA.sessionToken}; portal_csrf=${userA.csrfCookie}`,
+        },
+      })
+    );
+    expect(secondRevokeRes.status).toBe(200);
+
+    const mcpAfterSecondRevoke = await mcpRoute.POST(
+      new Request("http://localhost:3000/api/mcp", {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${newTokenA}`,
+          "content-type": "application/json",
+        },
+        body: mcpPingBody,
+      })
+    );
+    expect(mcpAfterSecondRevoke.status).toBe(401);
   });
 
   it("linha marcadora em app.sessions nunca vale como sessão web", async () => {

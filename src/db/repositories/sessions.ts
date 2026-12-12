@@ -229,7 +229,10 @@ export async function revokeExternalApiTokensForUser(
     `INSERT INTO app.sessions (user_id, token_hash, created_at, last_seen_at, expires_at, revoked_at)
      VALUES ($1::uuid, $2, clock_timestamp(), clock_timestamp(), clock_timestamp() + interval '100 years', clock_timestamp())
      ON CONFLICT (token_hash) DO UPDATE
-     SET revoked_at = clock_timestamp(),
+     SET revoked_at = GREATEST(
+           clock_timestamp(),
+           COALESCE(app.sessions.revoked_at, to_timestamp(0)) + interval '1 second'
+         ),
          last_seen_at = clock_timestamp(),
          expires_at = clock_timestamp() + interval '100 years'
      RETURNING revoked_at`,
@@ -244,21 +247,44 @@ export async function revokeExternalApiTokensForUser(
   return row.revoked_at;
 }
 
+export async function getExternalApiTokenClockState(
+  pool: Pool,
+  userId: string
+): Promise<{ dbNow: Date; revokedAt: Date | null }> {
+  await ensureVerifiedAppPool(pool);
+
+  const markerHash = getApiTokenRevocationMarkerHash(userId);
+  const result = await pool.query<{
+    db_now: Date;
+    revoked_at: Date | null;
+  }>(
+    `SELECT
+       clock_timestamp() AS db_now,
+       (
+         SELECT revoked_at
+         FROM app.sessions
+         WHERE user_id = $1::uuid
+           AND token_hash = $2
+         LIMIT 1
+       ) AS revoked_at`,
+    [userId, markerHash]
+  );
+
+  const row = result.rows[0];
+  if (!row) {
+    throw new Error("Falha ao consultar relógio do banco para emissão de token.");
+  }
+
+  return {
+    dbNow: row.db_now,
+    revokedAt: row.revoked_at,
+  };
+}
+
 export async function getExternalApiTokenRevokedAt(
   pool: Pool,
   userId: string
 ): Promise<Date | null> {
-  await ensureVerifiedAppPool(pool);
-
-  const markerHash = getApiTokenRevocationMarkerHash(userId);
-  const result = await pool.query<{ revoked_at: Date | null }>(
-    `SELECT revoked_at
-     FROM app.sessions
-     WHERE user_id = $1::uuid
-       AND token_hash = $2
-     LIMIT 1`,
-    [userId, markerHash]
-  );
-
-  return result.rows[0]?.revoked_at ?? null;
+  const { revokedAt } = await getExternalApiTokenClockState(pool, userId);
+  return revokedAt;
 }
