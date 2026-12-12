@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   requireSession: vi.fn(),
   withAuthenticatedTransaction: vi.fn(),
   enforceAuthenticatedUserRateLimit: vi.fn(),
+  enforceAuthenticatedUserReadRateLimit: vi.fn(),
   searchCatalogJobs: vi.fn(),
   findCatalogJobDetailById: vi.fn(),
   listUserJobActions: vi.fn(),
@@ -32,6 +33,8 @@ vi.mock("@/services/auth/dal", () => ({
 
 vi.mock("@/services/security/rate-limit", () => ({
   enforceAuthenticatedUserRateLimit: mocks.enforceAuthenticatedUserRateLimit,
+  enforceAuthenticatedUserReadRateLimit:
+    mocks.enforceAuthenticatedUserReadRateLimit,
 }));
 
 vi.mock("@/db/repositories/jobs", () => ({
@@ -90,9 +93,9 @@ describe("Auditoria de segurança A — regressões", () => {
     );
   });
 
-  it("aplica rate limit por usuário em GET /api/v1/jobs antes da consulta", async () => {
+  it("aplica rate limit de leitura por usuário em GET /api/v1/jobs antes da consulta", async () => {
     const { handleSearchJobsRequest } = await import("@/services/jobs/search");
-    mocks.enforceAuthenticatedUserRateLimit.mockRejectedValueOnce(
+    mocks.enforceAuthenticatedUserReadRateLimit.mockRejectedValueOnce(
       new RateLimitError(60)
     );
 
@@ -103,16 +106,17 @@ describe("Auditoria de segurança A — regressões", () => {
       )
     ).rejects.toMatchObject({ statusCode: 429 });
 
-    expect(mocks.enforceAuthenticatedUserRateLimit).toHaveBeenCalledWith(
+    expect(mocks.enforceAuthenticatedUserReadRateLimit).toHaveBeenCalledWith(
       { userId: USER_ID },
       { env: TEST_ENV }
     );
+    expect(mocks.enforceAuthenticatedUserRateLimit).not.toHaveBeenCalled();
     expect(mocks.searchCatalogJobs).not.toHaveBeenCalled();
   });
 
-  it("aplica rate limit por usuário em GET /api/v1/jobs/[id] antes da consulta", async () => {
+  it("aplica rate limit de leitura por usuário em GET /api/v1/jobs/[id] antes da consulta", async () => {
     const { handleGetJobDetailRequest } = await import("@/services/jobs/detail");
-    mocks.enforceAuthenticatedUserRateLimit.mockRejectedValueOnce(
+    mocks.enforceAuthenticatedUserReadRateLimit.mockRejectedValueOnce(
       new RateLimitError(60)
     );
 
@@ -124,18 +128,19 @@ describe("Auditoria de segurança A — regressões", () => {
       )
     ).rejects.toMatchObject({ statusCode: 429 });
 
-    expect(mocks.enforceAuthenticatedUserRateLimit).toHaveBeenCalledWith(
+    expect(mocks.enforceAuthenticatedUserReadRateLimit).toHaveBeenCalledWith(
       { userId: USER_ID },
       { env: TEST_ENV }
     );
+    expect(mocks.enforceAuthenticatedUserRateLimit).not.toHaveBeenCalled();
     expect(mocks.findCatalogJobDetailById).not.toHaveBeenCalled();
   });
 
-  it("aplica rate limit por usuário em GET /api/v1/me/job-actions antes da consulta", async () => {
+  it("aplica rate limit de leitura por usuário em GET /api/v1/me/job-actions antes da consulta", async () => {
     const { handleListUserJobActionsRequest } = await import(
       "@/services/jobs/actions"
     );
-    mocks.enforceAuthenticatedUserRateLimit.mockRejectedValueOnce(
+    mocks.enforceAuthenticatedUserReadRateLimit.mockRejectedValueOnce(
       new RateLimitError(60)
     );
 
@@ -146,10 +151,11 @@ describe("Auditoria de segurança A — regressões", () => {
       )
     ).rejects.toMatchObject({ statusCode: 429 });
 
-    expect(mocks.enforceAuthenticatedUserRateLimit).toHaveBeenCalledWith(
+    expect(mocks.enforceAuthenticatedUserReadRateLimit).toHaveBeenCalledWith(
       { userId: USER_ID },
       { env: TEST_ENV }
     );
+    expect(mocks.enforceAuthenticatedUserRateLimit).not.toHaveBeenCalled();
     expect(mocks.listUserJobActions).not.toHaveBeenCalled();
   });
 

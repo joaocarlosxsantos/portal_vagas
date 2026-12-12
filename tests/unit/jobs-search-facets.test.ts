@@ -35,6 +35,7 @@ vi.mock("@/services/auth/dal", () => ({
 
 vi.mock("@/services/security/rate-limit", () => ({
   enforceAuthenticatedUserRateLimit: vi.fn(async () => ({})),
+  enforceAuthenticatedUserReadRateLimit: vi.fn(async () => ({})),
 }));
 
 vi.mock("@/db/repositories/sources", () => ({

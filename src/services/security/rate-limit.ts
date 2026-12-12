@@ -117,6 +117,8 @@ export async function enforceCsrfRateLimit(
   ]);
 }
 
+export const AUTHENTICATED_USER_READ_LIMIT = 240;
+
 export async function enforceAuthenticatedUserRateLimit(
   input: { userId: string },
   options?: RateLimitRuntimeOptions
@@ -127,6 +129,25 @@ export async function enforceAuthenticatedUserRateLimit(
 
   return enforceBuckets(pool, [
     buildBucket("auth_user", input.userId, 60, 60, secret),
+  ]);
+}
+
+export async function enforceAuthenticatedUserReadRateLimit(
+  input: { userId: string },
+  options?: RateLimitRuntimeOptions
+): Promise<RateLimitConsumptionResult> {
+  const env = options?.env ?? process.env;
+  const secret = getSecurityEnv(env).RATE_LIMIT_HMAC_SECRET;
+  const pool = options?.pool ?? getAppPool(env);
+
+  return enforceBuckets(pool, [
+    buildBucket(
+      "auth_user_read",
+      input.userId,
+      60,
+      AUTHENTICATED_USER_READ_LIMIT,
+      secret
+    ),
   ]);
 }
 

@@ -16,7 +16,10 @@ import {
 import { inspectSessionCookie } from "@/services/auth/session";
 import type { JobDetailResponseDto } from "@/services/jobs/dto";
 import { assertUuidParam } from "@/services/jobs/schemas";
-import { enforceAuthenticatedUserRateLimit } from "@/services/security/rate-limit";
+import {
+  enforceAuthenticatedUserRateLimit,
+  enforceAuthenticatedUserReadRateLimit,
+} from "@/services/security/rate-limit";
 
 export interface JobDetailRouteOptions {
   pool?: Pool;
@@ -70,7 +73,7 @@ export async function handleGetJobDetailRequest(
   const jobId = assertUuidParam(rawJobId, "id");
 
   const session = await requireSession(request, options);
-  await enforceAuthenticatedUserRateLimit({ userId: session.userId }, options);
+  await enforceAuthenticatedUserReadRateLimit({ userId: session.userId }, options);
 
   const payload = await withAuthenticatedTransaction<JobDetailResponseDto>(
     request,

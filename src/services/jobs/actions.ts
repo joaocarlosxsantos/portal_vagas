@@ -41,7 +41,10 @@ import {
   putSavedJobBodySchema,
   type NormalizedUserJobActionsFilters,
 } from "@/services/jobs/schemas";
-import { enforceAuthenticatedUserRateLimit } from "@/services/security/rate-limit";
+import {
+  enforceAuthenticatedUserRateLimit,
+  enforceAuthenticatedUserReadRateLimit,
+} from "@/services/security/rate-limit";
 
 export interface JobActionsRouteOptions {
   pool?: Pool;
@@ -178,7 +181,7 @@ export async function handleListUserJobActionsRequest(
     : null;
 
   const session = await requireSession(request, options);
-  await enforceAuthenticatedUserRateLimit({ userId: session.userId }, options);
+  await enforceAuthenticatedUserReadRateLimit({ userId: session.userId }, options);
 
   const payload = await withAuthenticatedTransaction<UserJobActionsResponseDto>(
     request,
