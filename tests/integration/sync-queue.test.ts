@@ -31,6 +31,9 @@ import {
   SYNC_SLOT_KEY_HASHES,
   SYNC_SLOT_WINDOW_START,
 } from "@/services/sync/leases";
+import {
+  enqueueManualSourceRefresh,
+} from "@/services/sync/enqueue";
 import { handlePostRefreshSourceRequest } from "@/services/sync/refresh";
 import { SyncAdapterError } from "@/services/sync/retry";
 import { executeClaimedBatch } from "@/services/sync/run-batch";
@@ -473,7 +476,7 @@ describe("QA07: fila durável, cron diário, refresh after(), retry/breaker, tom
     expect(rateLimitedRes.status).toBe(429);
     expect(Number(rateLimitedRes.headers.get("Retry-After"))).toBeGreaterThanOrEqual(1);
 
-    // 10 usuários distintos em paralelo na mesma fonte produzem estritamente 1 runId ativo
+    // 10 usuários distintos em paralelo na mesma fonte: 1 aceito (202 queued) e 9 limitados pelo cooldown por fonte (429 Retry-After)
     await Promise.all(afterTasks);
     const burstSourceKey = `burst-${randomUUID().slice(0, 8)}`;
     const burstSourceId = await createSyntheticSource({
@@ -485,42 +488,79 @@ describe("QA07: fila durável, cron diário, refresh after(), retry/breaker, tom
       burstUsers.push(await createBurstSessionWithCsrf(`burst-${idx}`));
     }
     const burstAfterTasks: Array<Promise<void>> = [];
-    const burstResponses = await Promise.all(
-      burstUsers.map((u) =>
-        withAuthRoute(() => {
-          const [req, id] = makeRefreshReq(burstSourceId, u);
-          return handlePostRefreshSourceRequest(req, id, {
-            pool: appPool,
-            syncPool,
-            env: testEnv,
-            adapterRegistry: createTestAdapterRegistry({
-              [burstSourceKey]: createFakeSourceAdapter({
-                fetchBatch: async () => {
-                  await new Promise((r) => setTimeout(r, 150));
-                  return { items: [], nextCursor: null, hasMore: false };
-                },
+    try {
+      const burstResponses = await Promise.all(
+        burstUsers.map((u) =>
+          withAuthRoute(() => {
+            const [req, id] = makeRefreshReq(burstSourceId, u);
+            return handlePostRefreshSourceRequest(req, id, {
+              pool: appPool,
+              syncPool,
+              env: testEnv,
+              adapterRegistry: createTestAdapterRegistry({
+                [burstSourceKey]: createFakeSourceAdapter({
+                  fetchBatch: async () => {
+                    await new Promise((r) => setTimeout(r, 150));
+                    return { items: [], nextCursor: null, hasMore: false };
+                  },
+                }),
               }),
-            }),
-            scheduleAfter: (task) => {
-              burstAfterTasks.push(task());
-            },
-          });
+              scheduleAfter: (task) => {
+                burstAfterTasks.push(task());
+              },
+            });
+          })
+        )
+      );
+
+      const acceptedResponses = burstResponses.filter((r) => r.status === 202);
+      const rateLimitedResponses = burstResponses.filter((r) => r.status === 429);
+      expect(acceptedResponses).toHaveLength(1);
+      expect(rateLimitedResponses).toHaveLength(9);
+
+      const acceptedDto = (await acceptedResponses[0]!.json()) as SourceRefreshResponseDto;
+      expect(acceptedDto).toMatchObject({
+        sourceId: burstSourceId,
+        queued: true,
+        reason: "queued",
+      });
+      expect(acceptedDto.runId).toBeTruthy();
+
+      for (const limitedRes of rateLimitedResponses) {
+        expect(Number(limitedRes.headers.get("Retry-After"))).toBeGreaterThanOrEqual(1);
+        const limitedBody = (await limitedRes.json()) as {
+          error: { code: string };
+        };
+        expect(limitedBody.error.code).toBe("rate_limited");
+      }
+
+      expect(burstAfterTasks).toHaveLength(1);
+    } finally {
+      await Promise.allSettled(burstAfterTasks);
+    }
+
+    // 10 enfileiramentos concorrentes na camada de fila para a mesma fonte produzem estritamente 1 runId ativo
+    const queueBurstSourceId = await createSyntheticSource({ enabled: true });
+    const queueOutcomes = await Promise.all(
+      Array.from({ length: 10 }, () =>
+        enqueueManualSourceRefresh({
+          sourceId: queueBurstSourceId,
+          syncPool,
+          env: testEnv,
         })
       )
     );
-
-    const burstDtos = await Promise.all(
-      burstResponses.map(async (r) => {
-        expect(r.status).toBe(202);
-        return (await r.json()) as SourceRefreshResponseDto;
-      })
-    );
-    const uniqueRunIds = new Set(burstDtos.map((d) => d.runId));
+    const uniqueRunIds = new Set(queueOutcomes.map((d) => d.runId));
     expect(uniqueRunIds.size).toBe(1);
-    expect(burstDtos.filter((d) => d.reason === "queued")).toHaveLength(1);
-    expect(burstDtos.filter((d) => d.reason === "already_queued")).toHaveLength(9);
-    expect(burstAfterTasks).toHaveLength(1);
-    await Promise.all(burstAfterTasks);
+    expect(queueOutcomes.every((d) => d.queued && Boolean(d.runId))).toBe(true);
+    expect(
+      queueOutcomes.filter((d) => d.reason === "queued" && d.shouldScheduleAfter)
+    ).toHaveLength(1);
+    expect(
+      queueOutcomes.filter(
+        (d) => d.reason === "already_queued" && !d.shouldScheduleAfter
+      )
+    ).toHaveLength(9);
   });
 
   it("continua paginação sem marcar fresh prematuramente e só aplica tombstone após 2 varreduras completas autoritativas", async () => {
