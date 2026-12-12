@@ -1248,6 +1248,16 @@ dialog.portal-dialog--drawer[open] {
   border-radius: var(--radius-xl) var(--radius-xl) 0 0;
 }
 
+dialog.portal-dialog--drawer .filter-panel-feedback {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: -20px -20px 0;
+  padding: 14px 20px 12px;
+  background-color: var(--bg-elevated);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
 @media (max-width: 767px) {
   dialog.portal-dialog--drawer[open] {
     width: 100vw;

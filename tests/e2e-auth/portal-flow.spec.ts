@@ -268,7 +268,7 @@ test("fluxo E2E autenticado completo: login -> /vagas (busca C#, detalhes dialog
   // Navegar para /candidaturas e mudar status para applied + reload
   await page
     .getByRole("navigation", { name: "Navegação principal" })
-    .getByRole("link", { name: "Minhas Candidaturas" })
+    .getByRole("link", { name: "Candidaturas", exact: true })
     .click();
   await expect(page).toHaveURL("/candidaturas");
 
@@ -625,6 +625,10 @@ test("paginação Carregar mais mantém posted_after idêntico ao avançar reló
         !u.searchParams.get("cursor")
       );
     });
+    await page
+      .locator(".vagas-sidebar")
+      .getByRole("button", { name: /Publicado em/ })
+      .click();
     await page.locator("#desktop-posted").selectOption("7d");
     const periodPage1Res = await periodPage1Promise;
     expect(periodPage1Res.status()).toBe(200);

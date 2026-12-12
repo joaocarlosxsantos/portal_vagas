@@ -146,7 +146,10 @@ test("fluxo E2E autenticado real em radardev_test: cadastro 202 -> login 200 -> 
   // Reload preserva sessão real no servidor sem erros de console/hidratação
   await page.reload();
   await expect(page).toHaveURL("/vagas");
-  await expect(page.getByText(email)).toBeVisible();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Explorar vagas" })
+  ).toBeVisible();
+  await expect(page.getByTestId("logout-button").first()).toBeVisible();
   expect(consoleErrors).toEqual([]);
   expect(pageErrors).toEqual([]);
 
