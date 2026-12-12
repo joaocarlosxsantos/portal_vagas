@@ -46,14 +46,14 @@
 }
 
 :root[data-theme="dark"] {
-  --shimmer-base: rgba(11, 26, 20, 0.72);
-  --shimmer-highlight: #0b1a14;
+  --shimmer-base: rgba(10, 10, 10, 0.72);
+  --shimmer-highlight: #0a0a0a;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --shimmer-base: rgba(11, 26, 20, 0.72);
-    --shimmer-highlight: #0b1a14;
+    --shimmer-base: rgba(10, 10, 10, 0.72);
+    --shimmer-highlight: #0a0a0a;
   }
 }
 
@@ -307,8 +307,8 @@
 }
 
 .t-input:focus-within {
-  border-color: var(--primary);
-  outline: 2px solid var(--primary);
+  border-color: var(--focus-ring);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 1px;
 }
 
