@@ -229,7 +229,7 @@ describe("Revogação de tokens radardev_v1 em app.sessions", () => {
           authorization: `Bearer ${oldTokenA}`,
           "content-type": "application/json",
         },
-        body: JSON.stringify({ status: "saved" }),
+        body: JSON.stringify({ status: "applied" }),
       }),
       { params: Promise.resolve({ id: jobId }) }
     );
