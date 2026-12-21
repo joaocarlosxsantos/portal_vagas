@@ -5,6 +5,7 @@ import {
 } from "../../src/db/guard.ts";
 
 const EXPECTED_TABLES = [
+  "documents",
   "ingest_receipts",
   "job_source_listings",
   "job_sources",
@@ -63,7 +64,7 @@ async function main(): Promise<void> {
       relrowsecurity: boolean;
       relforcerowsecurity: boolean;
     }>(
-      "SELECT c.relname, c.relrowsecurity, c.relforcerowsecurity FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'app' AND c.relname IN ('user_job_actions', 'profiles') ORDER BY c.relname"
+      "SELECT c.relname, c.relrowsecurity, c.relforcerowsecurity FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'app' AND c.relname IN ('user_job_actions', 'profiles', 'documents') ORDER BY c.relname"
     );
 
     const indexCountRes = await client.query<{ count: string }>(
@@ -73,9 +74,9 @@ async function main(): Promise<void> {
     const foundTables = tablesRes.rows.map((r) => r.tablename);
     const missingTables = EXPECTED_TABLES.filter((t) => !foundTables.includes(t));
     const rlsEnabled =
-      rlsRes.rows.length === 2 && rlsRes.rows.every((row) => row.relrowsecurity);
+      rlsRes.rows.length === 3 && rlsRes.rows.every((row) => row.relrowsecurity);
     const forceRlsEnabled =
-      rlsRes.rows.length === 2 &&
+      rlsRes.rows.length === 3 &&
       rlsRes.rows.every((row) => row.relforcerowsecurity);
     const safeRoles = rolesRes.rows.every(
       (role) => !role.rolsuper && !role.rolbypassrls && !role.rolcanlogin

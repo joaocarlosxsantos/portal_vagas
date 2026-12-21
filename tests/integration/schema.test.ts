@@ -5,6 +5,7 @@ import { FIXTURE_JOBS, FIXTURE_JOB_SOURCES, FIXTURE_USERS } from "@/db/fixtures"
 import { TIER1_JOB_SOURCE_KEYS } from "@/db/contracts";
 
 const EXPECTED_TABLES = [
+  "documents",
   "ingest_receipts",
   "job_source_listings",
   "job_sources",
@@ -37,7 +38,7 @@ afterAll(async () => {
 });
 
 describe("QA02-A: schema, índices, roles e fixtures sintéticas", () => {
-  it("possui as 10 tabelas esperadas no schema app e não cria signup_invites", async () => {
+  it("possui as 11 tabelas esperadas no schema app e não cria signup_invites", async () => {
     const res = await appClient.query<{ tablename: string }>(
       "SELECT tablename FROM pg_tables WHERE schemaname = 'app' ORDER BY tablename"
     );

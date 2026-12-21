@@ -2,11 +2,13 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Bookmark,
   BookmarkCheck,
   CheckCircle2,
   ExternalLink,
+  FileText,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
@@ -14,8 +16,10 @@ import {
   X,
 } from "lucide-react";
 import type { JobDetailDto } from "@/services/jobs/dto";
+import type { DocumentKind } from "@/services/documents/schemas";
 import type { JobProfileMatchResult } from "@/services/match/engine";
 import { useLocale, useT } from "@/i18n/client";
+import { documentsApiClient } from "@/lib/client/documents-api";
 import { jobsApiClient } from "@/lib/client/jobs-api";
 import { resolveJobLanguage } from "@/lib/job-language";
 import {
@@ -55,6 +59,11 @@ export function JobDetailDialog({
 }: JobDetailDialogProps) {
   const t = useT();
   const locale = useLocale();
+  const router = useRouter();
+  const [generatingKind, setGeneratingKind] = useState<DocumentKind | null>(
+    null
+  );
+  const [docError, setDocError] = useState<string | null>(null);
   const [matchState, setMatchState] = useState<{
     jobId: string;
     loading: boolean;
@@ -177,6 +186,70 @@ export function JobDetailDialog({
           {t("jobs.detail.closedForApplications")}
         </span>
       )}
+      <button
+        type="button"
+        className="portal-btn portal-btn--secondary"
+        disabled={generatingKind !== null}
+        data-testid="job-detail-generate-resume"
+        onClick={() => {
+          setGeneratingKind("resume");
+          setDocError(null);
+          void documentsApiClient
+            .generateDocument({
+              jobId: job.id,
+              kind: "resume",
+              locale,
+            })
+            .then((res) => {
+              setGeneratingKind(null);
+              if (!res.ok) {
+                setDocError(res.message || t("jobs.detail.generateDocumentError"));
+                return;
+              }
+              onClose();
+              router.push(`/documentos/${res.data.document.id}`);
+            });
+        }}
+      >
+        <FileText size={15} strokeWidth={1.75} aria-hidden="true" />
+        <span>
+          {generatingKind === "resume"
+            ? t("jobs.detail.generatingDocument")
+            : t("jobs.detail.generateResume")}
+        </span>
+      </button>
+      <button
+        type="button"
+        className="portal-btn portal-btn--secondary"
+        disabled={generatingKind !== null}
+        data-testid="job-detail-generate-cover-letter"
+        onClick={() => {
+          setGeneratingKind("cover_letter");
+          setDocError(null);
+          void documentsApiClient
+            .generateDocument({
+              jobId: job.id,
+              kind: "cover_letter",
+              locale,
+            })
+            .then((res) => {
+              setGeneratingKind(null);
+              if (!res.ok) {
+                setDocError(res.message || t("jobs.detail.generateDocumentError"));
+                return;
+              }
+              onClose();
+              router.push(`/documentos/${res.data.document.id}`);
+            });
+        }}
+      >
+        <FileText size={15} strokeWidth={1.75} aria-hidden="true" />
+        <span>
+          {generatingKind === "cover_letter"
+            ? t("jobs.detail.generatingDocument")
+            : t("jobs.detail.generateCoverLetter")}
+        </span>
+      </button>
     </>
   ) : null;
 
@@ -198,6 +271,12 @@ export function JobDetailDialog({
       {error ? (
         <div className="portal-alert" role="alert">
           <span>{error}</span>
+        </div>
+      ) : null}
+
+      {docError ? (
+        <div className="portal-alert" role="alert">
+          <span>{docError}</span>
         </div>
       ) : null}
 

@@ -2222,3 +2222,245 @@ dialog.portal-dialog--drawer .filter-panel-feedback {
     color: HighlightText;
   }
 }
+
+/* --- Documents & Printable View --- */
+.doc-breadcrumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.doc-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-secondary);
+  text-decoration: none;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.doc-back-link:hover {
+  color: var(--text-primary);
+}
+
+.doc-delete-confirm {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.doc-workspace-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+@media (max-width: 960px) {
+  .doc-workspace-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.doc-editor-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background-color: var(--bg-surface);
+}
+
+.doc-content-textarea {
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  line-height: 1.55;
+  min-height: 420px;
+  resize: vertical;
+}
+
+.doc-preview-sheet {
+  padding: 24px 28px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background-color: var(--bg-surface);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.doc-preview-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 12px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.doc-printable-body {
+  color: var(--text-primary);
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+
+.doc-md-h1 {
+  margin: 0 0 8px;
+  font-size: 1.5rem;
+  line-height: 1.25;
+  font-weight: 700;
+}
+
+.doc-md-h2 {
+  margin: 18px 0 8px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: 1.125rem;
+  line-height: 1.3;
+  font-weight: 600;
+}
+
+.doc-md-h3 {
+  margin: 14px 0 4px;
+  font-size: 1rem;
+  line-height: 1.35;
+  font-weight: 600;
+}
+
+.doc-md-p {
+  margin: 0 0 10px;
+}
+
+.doc-md-quote {
+  margin: 10px 0 14px;
+  padding: 8px 12px;
+  border-left: 3px solid var(--primary);
+  background-color: var(--bg-subtle);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+
+.doc-md-list {
+  margin: 6px 0 12px;
+  padding-left: 20px;
+}
+
+.doc-md-list li {
+  margin-bottom: 4px;
+}
+
+.doc-list-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 14px;
+}
+
+.doc-list-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background-color: var(--bg-surface);
+  text-decoration: none;
+  color: inherit;
+  transition: border-color 0.15s ease;
+}
+
+.doc-list-card:hover {
+  border-color: var(--primary);
+}
+
+.doc-list-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.doc-list-card-title {
+  margin: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 1rem;
+  line-height: 1.35;
+  font-weight: 600;
+}
+
+.doc-list-card-meta {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+@media print {
+  @page {
+    margin: 16mm;
+  }
+
+  .site-header,
+  .site-footer,
+  .skip-link,
+  .doc-no-print {
+    display: none !important;
+  }
+
+  body,
+  .doc-page-main {
+    background: #ffffff !important;
+    color: #111111 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .portal-container {
+    max-width: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .doc-workspace-grid {
+    display: block !important;
+  }
+
+  .doc-preview-sheet {
+    border: none !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+  }
+
+  .doc-printable-body {
+    color: #111111 !important;
+    font-size: 10.5pt !important;
+    line-height: 1.45 !important;
+  }
+
+  .doc-md-h2 {
+    border-bottom-color: #cccccc !important;
+    break-after: avoid;
+  }
+
+  .doc-md-h3 {
+    break-after: avoid;
+  }
+
+  .doc-md-quote {
+    background: #f5f5f5 !important;
+    border-left-color: #333333 !important;
+  }
+
+  a {
+    color: #111111 !important;
+    text-decoration: underline !important;
+  }
+}
