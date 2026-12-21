@@ -2,6 +2,7 @@ import "server-only";
 
 import { timingSafeEqual } from "node:crypto";
 import { sql } from "drizzle-orm";
+import { SOURCE_CATALOG } from "@/adapters/catalog";
 import { getAppDb, type AppDatabase } from "@/db/client";
 
 export interface PulseHealthSnapshot {
@@ -52,6 +53,31 @@ export interface PulseAdoptionSnapshot {
   tone?: "default" | "ok" | "warn" | "danger";
 }
 
+export interface PulseSeriesPointSnapshot {
+  day: string;
+  value: number;
+}
+
+export interface PulseSeriesSnapshot {
+  key: string;
+  title: string;
+  subtitle?: string;
+  unit?: string;
+  points: PulseSeriesPointSnapshot[];
+}
+
+export interface PulseBreakdownItemSnapshot {
+  label: string;
+  count: number;
+}
+
+export interface PulseBreakdownSnapshot {
+  key: string;
+  title: string;
+  subtitle?: string;
+  items: PulseBreakdownItemSnapshot[];
+}
+
 export interface PulseProductSnapshotV1 {
   schemaVersion: 1;
   generatedAt: string;
@@ -60,11 +86,32 @@ export interface PulseProductSnapshotV1 {
   users?: PulseUsersSnapshot;
   userList?: PulseUserListSnapshot;
   adoption?: PulseAdoptionSnapshot[];
+  series?: PulseSeriesSnapshot[];
+  breakdowns?: PulseBreakdownSnapshot[];
 }
 
 const USER_LIST_LIMIT = 200;
 const MIN_REPORT_SECRET_LENGTH = 32;
 const DAY_MS = 24 * 60 * 60 * 1000;
+const SERIES_DAYS = 30;
+const SOURCE_BREAKDOWN_LIMIT = 8;
+
+const WORK_MODE_LABELS: Readonly<Record<string, string>> = {
+  remote: "Remoto",
+  hybrid: "Híbrido",
+  onsite: "Presencial",
+  unknown: "Não informado",
+};
+
+const SENIORITY_LABELS: Readonly<Record<string, string>> = {
+  intern: "Estágio",
+  trainee: "Trainee",
+  junior: "Júnior",
+  mid: "Pleno",
+  senior: "Sênior",
+  lead: "Liderança",
+  unknown: "Não informado",
+};
 
 export function isAuthorizedPulseSnapshotRequest(
   request: Request,
@@ -126,19 +173,56 @@ function toNonNegativeInt(value: unknown): number {
   return Math.trunc(num);
 }
 
+function buildZeroFilled30d(
+  todayUtc: Date,
+  countsByDay: ReadonlyMap<string, number>
+): Array<{ day: string; value: number }> {
+  const result: Array<{ day: string; value: number }> = [];
+  for (let offset = SERIES_DAYS - 1; offset >= 0; offset -= 1) {
+    const day = toUtcDayKey(addUtcDays(todayUtc, -offset));
+    result.push({
+      day,
+      value: countsByDay.get(day) ?? 0,
+    });
+  }
+  return result;
+}
+
 function buildDailyNew30d(
   todayUtc: Date,
   countsByDay: ReadonlyMap<string, number>
 ): Array<{ day: string; count: number }> {
-  const result: Array<{ day: string; count: number }> = [];
-  for (let offset = 29; offset >= 0; offset -= 1) {
-    const day = toUtcDayKey(addUtcDays(todayUtc, -offset));
-    result.push({
-      day,
-      count: countsByDay.get(day) ?? 0,
-    });
+  return buildZeroFilled30d(todayUtc, countsByDay).map((point) => ({
+    day: point.day,
+    count: point.value,
+  }));
+}
+
+function toCountsByDay(rows: unknown[]): Map<string, number> {
+  const countsByDay = new Map<string, number>();
+  for (const rawRow of rows) {
+    const row = rawRow as Record<string, unknown>;
+    const day = typeof row.day === "string" ? row.day : "";
+    if (!day) continue;
+    countsByDay.set(day, toNonNegativeInt(row.count));
   }
-  return result;
+  return countsByDay;
+}
+
+function toBreakdownItems(
+  rows: unknown[],
+  labels: Readonly<Record<string, string>>
+): PulseBreakdownItemSnapshot[] {
+  const countsByKey = new Map<string, number>();
+  for (const rawRow of rows) {
+    const row = rawRow as Record<string, unknown>;
+    const key = typeof row.key === "string" && row.key in labels ? row.key : "unknown";
+    countsByKey.set(key, (countsByKey.get(key) ?? 0) + toNonNegativeInt(row.count));
+  }
+  return Object.keys(labels).map((key) => ({
+    label: labels[key] ?? "Não informado",
+    count: countsByKey.get(key) ?? 0,
+  }));
 }
 
 function buildGrowthTimeline(
@@ -465,6 +549,123 @@ export async function buildPulseSnapshot(
     adoption = undefined;
   }
 
+  const seriesWindowIso = addUtcDays(todayUtc, -(SERIES_DAYS - 1)).toISOString();
+
+  const series: PulseSeriesSnapshot[] = [];
+  try {
+    const jobsDailyResult = await db.execute(sql`
+      SELECT
+        to_char(first_seen_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day,
+        count(*)::int AS count
+      FROM app.jobs
+      WHERE first_seen_at >= ${seriesWindowIso}::timestamptz
+      GROUP BY 1
+    `);
+    series.push({
+      key: "jobs_daily_30d",
+      title: "Vagas coletadas por dia",
+      subtitle: "Vagas com primeira coleta no dia (UTC)",
+      unit: "vagas",
+      points: buildZeroFilled30d(todayUtc, toCountsByDay(jobsDailyResult.rows)),
+    });
+  } catch {
+    // Série de vagas indisponível: omitida do snapshot
+  }
+
+  try {
+    // Conta eventos reais por dia: salvar, clicar em candidatar e mudar status.
+    const actionsDailyResult = await db.execute(sql`
+      SELECT
+        to_char(ts AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day,
+        count(*)::int AS count
+      FROM (
+        SELECT saved_at AS ts FROM app.user_job_actions
+        WHERE saved_at >= ${seriesWindowIso}::timestamptz
+        UNION ALL
+        SELECT apply_clicked_at AS ts FROM app.user_job_actions
+        WHERE apply_clicked_at >= ${seriesWindowIso}::timestamptz
+        UNION ALL
+        SELECT status_updated_at AS ts FROM app.user_job_actions
+        WHERE status_updated_at >= ${seriesWindowIso}::timestamptz
+          AND application_status <> 'none'
+      ) AS events
+      GROUP BY 1
+    `);
+    series.push({
+      key: "job_actions_daily_30d",
+      title: "Ações em vagas por dia",
+      subtitle: "Salvar, clicar em candidatar e mudar status (UTC)",
+      unit: "ações",
+      points: buildZeroFilled30d(todayUtc, toCountsByDay(actionsDailyResult.rows)),
+    });
+  } catch {
+    // Série de ações indisponível: omitida do snapshot
+  }
+
+  const breakdowns: PulseBreakdownSnapshot[] = [];
+  try {
+    const workModeResult = await db.execute(sql`
+      SELECT work_mode::text AS key, count(*)::int AS count
+      FROM app.jobs
+      WHERE is_active = true
+      GROUP BY 1
+    `);
+    breakdowns.push({
+      key: "jobs_by_work_mode",
+      title: "Vagas por modalidade",
+      subtitle: "Vagas ativas",
+      items: toBreakdownItems(workModeResult.rows, WORK_MODE_LABELS),
+    });
+  } catch {
+    // Quebra por modalidade indisponível: omitida do snapshot
+  }
+
+  try {
+    const seniorityResult = await db.execute(sql`
+      SELECT seniority::text AS key, count(*)::int AS count
+      FROM app.jobs
+      WHERE is_active = true
+      GROUP BY 1
+    `);
+    breakdowns.push({
+      key: "jobs_by_seniority",
+      title: "Vagas por senioridade",
+      subtitle: "Vagas ativas",
+      items: toBreakdownItems(seniorityResult.rows, SENIORITY_LABELS),
+    });
+  } catch {
+    // Quebra por senioridade indisponível: omitida do snapshot
+  }
+
+  try {
+    const sourceResult = await db.execute(sql`
+      SELECT s.key AS key, count(*)::int AS count
+      FROM app.jobs j
+      JOIN app.job_sources s ON s.id = j.primary_source_id
+      WHERE j.is_active = true
+      GROUP BY s.key
+      ORDER BY count DESC, s.key ASC
+      LIMIT ${SOURCE_BREAKDOWN_LIMIT}
+    `);
+    breakdowns.push({
+      key: "jobs_by_source",
+      title: "Vagas por fonte",
+      subtitle: "Top fontes por vagas ativas",
+      items: (sourceResult.rows as Array<Record<string, unknown>>).slice(0, SOURCE_BREAKDOWN_LIMIT).map((row) => {
+        const key = String(row.key ?? "");
+        const entry = Object.prototype.hasOwnProperty.call(SOURCE_CATALOG, key)
+          ? (SOURCE_CATALOG as Record<string, { label?: string }>)[key]
+          : undefined;
+        return {
+          label: (entry?.label ?? key).slice(0, 200) || "Fonte",
+          count: toNonNegativeInt(row.count),
+        };
+      }),
+    });
+  } catch {
+    // Quebra por fonte indisponível: omitida do snapshot
+  }
+
   const snapshot: PulseProductSnapshotV1 = {
     schemaVersion: 1,
     generatedAt,
@@ -476,6 +677,8 @@ export async function buildPulseSnapshot(
     ...(users !== undefined ? { users } : {}),
     userList,
     ...(adoption !== undefined ? { adoption } : {}),
+    ...(series.length > 0 ? { series } : {}),
+    ...(breakdowns.length > 0 ? { breakdowns } : {}),
   };
 
   return snapshot;
