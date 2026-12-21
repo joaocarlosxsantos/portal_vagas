@@ -33,6 +33,7 @@ import type {
   ProfileProject,
   ProfileSkill,
 } from "../services/profile/schemas.ts";
+import type { DocumentKind } from "../services/documents/schemas.ts";
 
 export const appSchema = pgSchema("app");
 
@@ -551,5 +552,36 @@ export const profiles = appSchema.table(
     check("profiles_education_is_array", sql`jsonb_typeof(${table.education}) = 'array'`),
     check("profiles_projects_is_array", sql`jsonb_typeof(${table.projects}) = 'array'`),
     check("profiles_certifications_is_array", sql`jsonb_typeof(${table.certifications}) = 'array'`),
+  ]
+);
+
+export const documents = appSchema.table(
+  "documents",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    jobId: uuid("job_id").references(() => jobs.id, { onDelete: "set null" }),
+    kind: varchar("kind", { length: 24 }).$type<DocumentKind>().notNull(),
+    title: varchar("title", { length: 180 }).notNull(),
+    content: text("content").notNull().default(""),
+    version: integer("version").notNull().default(1),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("documents_user_job_kind_idx").on(table.userId, table.jobId, table.kind),
+    check("documents_kind_valid", sql`${table.kind} IN ('resume', 'cover_letter')`),
+    check(
+      "documents_title_len",
+      sql`char_length(btrim(${table.title})) >= 1 AND char_length(${table.title}) <= 180`
+    ),
+    check("documents_content_max_len", sql`char_length(${table.content}) <= 50000`),
+    check("documents_version_positive", sql`${table.version} >= 1`),
   ]
 );

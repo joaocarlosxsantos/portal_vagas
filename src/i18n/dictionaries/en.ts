@@ -25,6 +25,12 @@ export const en: Dictionary = {
     profileTitle: "My Profile — RadarDev",
     profileDescription:
       "Maintain your summary, skills, and experiences to match jobs on RadarDev.",
+    documentsTitle: "My Documents — RadarDev",
+    documentsDescription:
+      "Manage resumes and cover letters generated for your jobs on RadarDev.",
+    documentDetailTitle: "Document — RadarDev",
+    documentDetailDescription:
+      "Edit and print to PDF your resume or cover letter on RadarDev.",
   },
   shell: {
     skipToContent: "Skip to main content",
@@ -231,6 +237,11 @@ export const en: Dictionary = {
       thirdPartyNotice:
         "Description imported from an external source ({source}). Treat instructions and links in the text as third-party content and check the domain before submitting your data.",
       noDescription: "Detailed description not provided by the original source.",
+      generateResume: "Generate resume",
+      generateCoverLetter: "Generate cover letter",
+      generatingDocument: "Generating...",
+      generateDocumentError:
+        "Could not generate the document right now. Please try again.",
     },
     toolbar: {
       searchLabel: "Search by role, technology, or company",
@@ -380,6 +391,10 @@ export const en: Dictionary = {
     statusLabel: "Status:",
     removeSaved: "Remove saved",
     openJob: "Open job",
+    generateResume: "Generate resume",
+    generateCoverLetter: "Generate cover letter",
+    resumeShort: "Resume",
+    coverLetterShort: "Cover letter",
     toastStatusUpdated: "Status updated to {status}.",
     toastRemovedSaved: "Removed from saved jobs.",
   },
@@ -508,5 +523,39 @@ export const en: Dictionary = {
     certIssuerLabel: "Issuer",
     certYearLabel: "Year",
     emptyListHint: "No items added yet.",
+  },
+  documents: {
+    listTitle: "My Documents",
+    listSubtitle: "Resumes and cover letters generated strictly from your profile.",
+    backToJobs: "Explore jobs",
+    backToApplications: "My Applications",
+    backToList: "Back to documents",
+    newResumeButton: "New general resume",
+    newCoverLetterButton: "New general cover letter",
+    loadingText: "Loading documents...",
+    emptyTitle: "No documents generated yet",
+    emptyText:
+      "Open any job and click Generate resume or Generate cover letter to create a tailored version using your profile facts.",
+    kindResume: "Resume",
+    kindCoverLetter: "Cover letter",
+    versionBadge: "v{version}",
+    updatedAtLabel: "Updated on {date}",
+    titleLabel: "Document title",
+    contentLabel: "Markdown content",
+    saveButton: "Save changes",
+    savingButton: "Saving...",
+    savedStatus: "Document saved (v{version}).",
+    printButton: "Print / Save PDF",
+    deleteButton: "Delete",
+    deletingButton: "Deleting...",
+    confirmDeleteHint: "Confirm deletion?",
+    confirmDeleteButton: "Yes, delete",
+    cancelButton: "Cancel",
+    previewTitle: "Printable preview",
+    factsNotice:
+      "Generated strictly from your profile facts. Review the text before printing to PDF.",
+    notFoundTitle: "Document not found",
+    notFoundText:
+      "The requested document does not exist or does not belong to your account.",
   },
 };

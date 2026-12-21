@@ -3,6 +3,7 @@ export const ALLOWED_NEXT_PATHS = [
   "/candidaturas",
   "/integracao",
   "/perfil",
+  "/documentos",
 ] as const;
 export type AllowedNextPath = (typeof ALLOWED_NEXT_PATHS)[number];
 export const DEFAULT_NEXT_PATH: AllowedNextPath = "/vagas";

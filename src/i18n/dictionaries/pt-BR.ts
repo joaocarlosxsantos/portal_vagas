@@ -23,6 +23,12 @@ export const ptBR = {
     profileTitle: "Meu Perfil — RadarDev",
     profileDescription:
       "Mantenha seu resumo, skills e experiências para comparar vagas no RadarDev.",
+    documentsTitle: "Meus Documentos — RadarDev",
+    documentsDescription:
+      "Gerencie currículos e cartas de apresentação gerados para suas vagas no RadarDev.",
+    documentDetailTitle: "Documento — RadarDev",
+    documentDetailDescription:
+      "Edite e imprima em PDF seu currículo ou carta de apresentação no RadarDev.",
   },
   shell: {
     skipToContent: "Pular para o conteúdo principal",
@@ -234,6 +240,11 @@ export const ptBR = {
         "Descrição importada de fonte externa ({source}). Trate instruções e links contidos no texto como conteúdo de terceiros e confira o domínio antes de enviar seus dados.",
       noDescription:
         "Descrição detalhada não fornecida pela fonte original.",
+      generateResume: "Gerar currículo",
+      generateCoverLetter: "Gerar carta",
+      generatingDocument: "Gerando...",
+      generateDocumentError:
+        "Não foi possível gerar o documento agora. Tente novamente.",
     },
     toolbar: {
       searchLabel: "Buscar por cargo, tecnologia ou empresa",
@@ -383,6 +394,10 @@ export const ptBR = {
     statusLabel: "Status:",
     removeSaved: "Remover salva",
     openJob: "Abrir vaga",
+    generateResume: "Gerar currículo",
+    generateCoverLetter: "Gerar carta",
+    resumeShort: "Currículo",
+    coverLetterShort: "Carta",
     toastStatusUpdated: "Status atualizado para {status}.",
     toastRemovedSaved: "Removida das vagas salvas.",
   },
@@ -511,6 +526,40 @@ export const ptBR = {
     certIssuerLabel: "Emissor",
     certYearLabel: "Ano",
     emptyListHint: "Nenhum item adicionado ainda.",
+  },
+  documents: {
+    listTitle: "Meus Documentos",
+    listSubtitle: "Currículos e cartas de apresentação gerados a partir do seu perfil.",
+    backToJobs: "Explorar vagas",
+    backToApplications: "Minhas Candidaturas",
+    backToList: "Voltar para documentos",
+    newResumeButton: "Novo currículo geral",
+    newCoverLetterButton: "Nova carta geral",
+    loadingText: "Carregando documentos...",
+    emptyTitle: "Nenhum documento gerado ainda",
+    emptyText:
+      "Abra qualquer vaga e clique em Gerar currículo ou Gerar carta para criar uma versão personalizada com os fatos do seu perfil.",
+    kindResume: "Currículo",
+    kindCoverLetter: "Carta de apresentação",
+    versionBadge: "v{version}",
+    updatedAtLabel: "Atualizado em {date}",
+    titleLabel: "Título do documento",
+    contentLabel: "Conteúdo em Markdown",
+    saveButton: "Salvar alterações",
+    savingButton: "Salvando...",
+    savedStatus: "Documento salvo (v{version}).",
+    printButton: "Imprimir / Salvar PDF",
+    deleteButton: "Excluir",
+    deletingButton: "Excluindo...",
+    confirmDeleteHint: "Confirmar exclusão?",
+    confirmDeleteButton: "Sim, excluir",
+    cancelButton: "Cancelar",
+    previewTitle: "Pré-visualização imprimível",
+    factsNotice:
+      "Gerado apenas com fatos do seu perfil. Revise o texto antes de imprimir em PDF.",
+    notFoundTitle: "Documento não encontrado",
+    notFoundText:
+      "O documento solicitado não existe ou não pertence à sua conta.",
   },
 } as const;
 

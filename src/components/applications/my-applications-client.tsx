@@ -2,10 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { BookmarkMinus, ExternalLink, Search, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { BookmarkMinus, ExternalLink, FileText, Search, X } from "lucide-react";
 import { APPLICATION_STATUSES, type ApplicationStatus } from "@/db/contracts";
 import type { JobDetailDto, JobSummaryDto } from "@/services/jobs/dto";
+import type { DocumentDto, DocumentKind } from "@/services/documents/schemas";
 import { useLocale, useT } from "@/i18n/client";
+import { documentsApiClient } from "@/lib/client/documents-api";
 import { jobsApiClient } from "@/lib/client/jobs-api";
 import {
   formatFullDateTimePtBr,
@@ -74,6 +77,7 @@ export function MyApplicationsClient({
 }: MyApplicationsClientProps) {
   const t = useT();
   const locale = useLocale();
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<TabKey>("all");
   const [queryInput, setQueryInput] = useState("");
   const [appliedQuery, setAppliedQuery] = useState("");
@@ -99,6 +103,10 @@ export function MyApplicationsClient({
   const [detailJob, setDetailJob] = useState<JobDetailDto | null>(null);
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [docsByJobId, setDocsByJobId] = useState<Record<string, DocumentDto[]>>(
+    {}
+  );
+  const [generatingDocKey, setGeneratingDocKey] = useState<string | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const requestSeqRef = useRef(0);
 
@@ -119,6 +127,41 @@ export function MyApplicationsClient({
       }
     };
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    void documentsApiClient.listDocuments().then((res) => {
+      if (cancelled || !res.ok) return;
+      const grouped: Record<string, DocumentDto[]> = {};
+      for (const doc of res.data.documents) {
+        if (!doc.jobId) continue;
+        const list = grouped[doc.jobId] ?? [];
+        list.push(doc);
+        grouped[doc.jobId] = list;
+      }
+      setDocsByJobId(grouped);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function handleGenerateDocForJob(jobId: string, kind: DocumentKind) {
+    const key = `${jobId}:${kind}`;
+    if (generatingDocKey) return;
+    setGeneratingDocKey(key);
+    const res = await documentsApiClient.generateDocument({
+      jobId,
+      kind,
+      locale,
+    });
+    setGeneratingDocKey(null);
+    if (!res.ok) {
+      showToast(res.message);
+      return;
+    }
+    router.push(`/documentos/${res.data.document.id}`);
+  }
 
   const currentTabConfig = useMemo(
     () =>
@@ -670,6 +713,69 @@ export function MyApplicationsClient({
                               />
                             </button>
                           )
+                        ) : null}
+
+                        {(docsByJobId[job.id] ?? []).map((doc) => (
+                          <Link
+                            key={doc.id}
+                            href={`/documentos/${doc.id}`}
+                            className="portal-btn portal-btn--secondary"
+                            data-testid={`application-doc-link-${doc.kind}`}
+                          >
+                            <FileText
+                              size={15}
+                              strokeWidth={1.75}
+                              aria-hidden="true"
+                            />
+                            <span>
+                              {doc.kind === "resume"
+                                ? `${t("applications.resumeShort")} v${doc.version}`
+                                : `${t("applications.coverLetterShort")} v${doc.version}`}
+                            </span>
+                          </Link>
+                        ))}
+
+                        {!(docsByJobId[job.id] ?? []).some(
+                          (d) => d.kind === "resume"
+                        ) ? (
+                          <button
+                            type="button"
+                            className="portal-btn portal-btn--secondary"
+                            disabled={generatingDocKey !== null}
+                            onClick={() =>
+                              void handleGenerateDocForJob(job.id, "resume")
+                            }
+                          >
+                            <FileText
+                              size={15}
+                              strokeWidth={1.75}
+                              aria-hidden="true"
+                            />
+                            <span>{t("applications.generateResume")}</span>
+                          </button>
+                        ) : null}
+
+                        {!(docsByJobId[job.id] ?? []).some(
+                          (d) => d.kind === "cover_letter"
+                        ) ? (
+                          <button
+                            type="button"
+                            className="portal-btn portal-btn--secondary"
+                            disabled={generatingDocKey !== null}
+                            onClick={() =>
+                              void handleGenerateDocForJob(
+                                job.id,
+                                "cover_letter"
+                              )
+                            }
+                          >
+                            <FileText
+                              size={15}
+                              strokeWidth={1.75}
+                              aria-hidden="true"
+                            />
+                            <span>{t("applications.generateCoverLetter")}</span>
+                          </button>
                         ) : null}
                       </>
                     }
