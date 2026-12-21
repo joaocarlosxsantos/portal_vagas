@@ -602,6 +602,30 @@ export const ptBR = {
     notFoundText:
       "O documento solicitado não existe ou não pertence à sua conta.",
   },
+  ai: {
+    sectionTitle: "IA opcional (sua própria chave)",
+    sectionDescription:
+      "Cadastre opcionalmente sua própria chave de API (OpenAI ou Anthropic) para melhorar currículos e cartas a partir do seu perfil. O custo das chamadas é seu.",
+    privacyNotice:
+      "Aviso: ao usar a melhoria com IA, o texto do seu perfil e da vaga selecionada é enviado ao provedor escolhido por você. Sua chave é cifrada no servidor e nunca é exibida novamente.",
+    providerLabel: "Provedor de IA",
+    apiKeyLabel: "Chave de API",
+    apiKeyPlaceholder: "Cole sua chave de API",
+    saveKeyButton: "Salvar chave",
+    savingKeyButton: "Salvando chave...",
+    removeKeyButton: "Remover chave",
+    removingKeyButton: "Removendo...",
+    configuredStatus: "Chave configurada para {provider} (final ••••{last4}).",
+    notConfiguredStatus: "Nenhuma chave de IA configurada.",
+    saveKeySuccess: "Chave de IA salva com segurança (final ••••{last4}).",
+    removeKeySuccess: "Chave de IA removida.",
+    improveButton: "Melhorar com IA",
+    improvingButton: "Melhorando...",
+    improveSuccess: "Documento melhorado com IA e salvo (v{version}).",
+    configureKeyLink: "Configurar chave de IA em Perfil",
+    providerOpenai: "OpenAI",
+    providerAnthropic: "Anthropic",
+  },
 } as const;
 
 type DeepWiden<T> = T extends string

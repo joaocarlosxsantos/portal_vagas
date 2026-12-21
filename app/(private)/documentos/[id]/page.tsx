@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { DocumentEditorClient } from "@/components/documents/document-editor-client";
 import { getLocale } from "@/i18n/server";
 import { getT } from "@/i18n/translator";
+import { isAiFeaturesEnabled } from "@/services/ai/config";
 import { getServerOptionalSession } from "@/services/auth/server-session";
 import "../../../auth.css";
 
@@ -26,5 +27,10 @@ export default async function DocumentoDetailPage({
   }
 
   const { id } = await params;
-  return <DocumentEditorClient documentId={id} />;
+  return (
+    <DocumentEditorClient
+      documentId={id}
+      aiFeaturesEnabled={isAiFeaturesEnabled()}
+    />
+  );
 }

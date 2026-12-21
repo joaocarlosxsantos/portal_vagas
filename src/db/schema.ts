@@ -34,6 +34,7 @@ import type {
   ProfileSkill,
 } from "../services/profile/schemas.ts";
 import type { DocumentKind } from "../services/documents/schemas.ts";
+import type { AiProvider } from "../services/ai/schemas.ts";
 
 export const appSchema = pgSchema("app");
 
@@ -583,5 +584,42 @@ export const documents = appSchema.table(
     ),
     check("documents_content_max_len", sql`char_length(${table.content}) <= 50000`),
     check("documents_version_positive", sql`${table.version} >= 1`),
+  ]
+);
+
+export const userAiCredentials = appSchema.table(
+  "user_ai_credentials",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    provider: varchar("provider", { length: 32 }).$type<AiProvider>().notNull(),
+    encryptedKey: text("encrypted_key").notNull(),
+    keyLast4: char("key_last4", { length: 4 }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("user_ai_credentials_user_provider_uidx").on(
+      table.userId,
+      table.provider
+    ),
+    check(
+      "user_ai_credentials_provider_valid",
+      sql`${table.provider} IN ('openai', 'anthropic')`
+    ),
+    check(
+      "user_ai_credentials_encrypted_key_not_empty",
+      sql`char_length(${table.encryptedKey}) >= 20`
+    ),
+    check(
+      "user_ai_credentials_key_last4_len",
+      sql`char_length(btrim(${table.keyLast4})) = 4`
+    ),
   ]
 );
