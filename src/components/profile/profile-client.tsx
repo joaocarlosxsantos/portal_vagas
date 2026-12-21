@@ -26,10 +26,12 @@ import {
   type ProfileProject,
 } from "@/services/profile/schemas";
 import { computeProfileStrength } from "@/services/profile/strength";
+import { AiCredentialsSection } from "@/components/profile/ai-credentials-section";
 
 interface ProfileClientProps {
   userName: string;
   userEmail: string;
+  aiFeaturesEnabled?: boolean;
 }
 
 function linesToArray(text: string): string[] {
@@ -43,7 +45,11 @@ function arrayToLines(items: readonly string[] | undefined): string {
   return items && items.length > 0 ? items.join("\n") : "";
 }
 
-export function ProfileClient({ userName, userEmail }: ProfileClientProps) {
+export function ProfileClient({
+  userName,
+  userEmail,
+  aiFeaturesEnabled = false,
+}: ProfileClientProps) {
   const t = useT();
   const [profile, setProfile] = useState<ProfileInput>(EMPTY_PROFILE);
   const [loading, setLoading] = useState(true);
@@ -1418,6 +1424,12 @@ export function ProfileClient({ userName, userEmail }: ProfileClientProps) {
                 )}
               </div>
             </form>
+
+            {aiFeaturesEnabled && (
+              <AiCredentialsSection
+                onUnauthorized={() => setUnauthorized(true)}
+              />
+            )}
 
             <section
               className="profile-card"

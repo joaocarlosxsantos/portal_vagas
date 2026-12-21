@@ -1,8 +1,9 @@
 import "server-only";
 
 import { desc, eq } from "drizzle-orm";
+import { listAiCredentialStatuses } from "@/db/repositories/ai-credentials";
 import { getProfileByUserId } from "@/db/repositories/profiles";
-import { documents, profiles } from "@/db/schema";
+import { documents, profiles, userAiCredentials } from "@/db/schema";
 import type { UserTransactionDb } from "@/db/with-user-transaction";
 import type { DocumentDto } from "@/services/documents/schemas";
 import type {
@@ -33,13 +34,14 @@ export async function exportUserData(
   tx: UserTransactionDb,
   userId: string
 ): Promise<UserDataExportDto> {
-  const [profile, documentRows] = await Promise.all([
+  const [profile, documentRows, aiCredentialRows] = await Promise.all([
     getProfileByUserId(tx, userId),
     tx
       .select()
       .from(documents)
       .where(eq(documents.userId, userId))
       .orderBy(desc(documents.updatedAt), desc(documents.createdAt)),
+    listAiCredentialStatuses(tx, userId),
   ]);
 
   return {
@@ -47,16 +49,27 @@ export async function exportUserData(
     exportedAt: new Date().toISOString(),
     profile,
     documents: documentRows.map(mapDocumentRowToDto),
+    aiCredentials: aiCredentialRows.map((row) => ({
+      provider: row.provider,
+      keyLast4: row.keyLast4,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+    })),
   };
 }
 
 /**
- * Apaga apenas perfil e documentos do usuário autenticado (RLS), preservando a conta e candidaturas.
+ * Apaga perfil, documentos e credenciais de IA do usuário autenticado (RLS), preservando a conta e candidaturas.
  */
 export async function deleteUserData(
   tx: UserTransactionDb,
   userId: string
 ): Promise<DeleteUserDataResultDto> {
+  const deletedAiCreds = await tx
+    .delete(userAiCredentials)
+    .where(eq(userAiCredentials.userId, userId))
+    .returning({ id: userAiCredentials.id });
+
   const deletedDocs = await tx
     .delete(documents)
     .where(eq(documents.userId, userId))
@@ -71,5 +84,6 @@ export async function deleteUserData(
     deleted: true,
     deletedProfile: deletedProfiles.length > 0,
     deletedDocuments: deletedDocs.length,
+    deletedAiCredentials: deletedAiCreds.length,
   };
 }

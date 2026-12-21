@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { AiProvider } from "@/services/ai/schemas";
 import type { DocumentDto } from "@/services/documents/schemas";
 import type { ProfileDto } from "@/services/profile/schemas";
 
@@ -16,15 +17,24 @@ export const deleteUserDataSchema = z
 
 export type DeleteUserDataInput = z.infer<typeof deleteUserDataSchema>;
 
+export interface UserDataAiCredentialExportDto {
+  provider: AiProvider;
+  keyLast4: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface UserDataExportDto {
   schemaVersion: 1;
   exportedAt: string;
   profile: ProfileDto;
   documents: DocumentDto[];
+  aiCredentials: UserDataAiCredentialExportDto[];
 }
 
 export interface DeleteUserDataResultDto {
   deleted: true;
   deletedProfile: boolean;
   deletedDocuments: number;
+  deletedAiCredentials: number;
 }

@@ -599,4 +599,28 @@ export const en: Dictionary = {
     notFoundText:
       "The requested document does not exist or does not belong to your account.",
   },
+  ai: {
+    sectionTitle: "Optional AI (Bring Your Own Key)",
+    sectionDescription:
+      "Optionally store your own API key (OpenAI or Anthropic) to improve resumes and cover letters based on your profile. API usage is billed to your own account.",
+    privacyNotice:
+      "Notice: when using AI improvement, your profile and target job text are sent to the provider you chose. Your key is encrypted on the server and never shown again.",
+    providerLabel: "AI Provider",
+    apiKeyLabel: "API Key",
+    apiKeyPlaceholder: "Paste your API key",
+    saveKeyButton: "Save key",
+    savingKeyButton: "Saving key...",
+    removeKeyButton: "Remove key",
+    removingKeyButton: "Removing...",
+    configuredStatus: "Key configured for {provider} (ending ••••{last4}).",
+    notConfiguredStatus: "No AI key configured.",
+    saveKeySuccess: "AI key saved securely (ending ••••{last4}).",
+    removeKeySuccess: "AI key removed.",
+    improveButton: "Improve with AI",
+    improvingButton: "Improving...",
+    improveSuccess: "Document improved with AI and saved (v{version}).",
+    configureKeyLink: "Configure AI key in Profile",
+    providerOpenai: "OpenAI",
+    providerAnthropic: "Anthropic",
+  },
 };

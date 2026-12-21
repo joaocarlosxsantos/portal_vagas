@@ -216,3 +216,47 @@ export async function enforceDataDeleteRateLimit(
     ),
   ]);
 }
+
+export const AI_CREDENTIALS_RATE_LIMIT = 20;
+export const AI_CREDENTIALS_WINDOW_SECONDS = 900;
+
+export async function enforceAiCredentialsRateLimit(
+  input: { userId: string },
+  options?: RateLimitRuntimeOptions
+): Promise<RateLimitConsumptionResult> {
+  const env = options?.env ?? process.env;
+  const secret = getSecurityEnv(env).RATE_LIMIT_HMAC_SECRET;
+  const pool = options?.pool ?? getAppPool(env);
+
+  return enforceBuckets(pool, [
+    buildBucket(
+      "ai_credentials_user",
+      input.userId,
+      AI_CREDENTIALS_WINDOW_SECONDS,
+      AI_CREDENTIALS_RATE_LIMIT,
+      secret
+    ),
+  ]);
+}
+
+export const AI_IMPROVE_RATE_LIMIT = 10;
+export const AI_IMPROVE_WINDOW_SECONDS = 900;
+
+export async function enforceAiImproveRateLimit(
+  input: { userId: string },
+  options?: RateLimitRuntimeOptions
+): Promise<RateLimitConsumptionResult> {
+  const env = options?.env ?? process.env;
+  const secret = getSecurityEnv(env).RATE_LIMIT_HMAC_SECRET;
+  const pool = options?.pool ?? getAppPool(env);
+
+  return enforceBuckets(pool, [
+    buildBucket(
+      "ai_improve_user",
+      input.userId,
+      AI_IMPROVE_WINDOW_SECONDS,
+      AI_IMPROVE_RATE_LIMIT,
+      secret
+    ),
+  ]);
+}

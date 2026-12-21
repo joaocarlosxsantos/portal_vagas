@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { ProfileClient } from "@/components/profile/profile-client";
 import { getLocale } from "@/i18n/server";
 import { getT } from "@/i18n/translator";
+import { isAiFeaturesEnabled } from "@/services/ai/config";
 import { getServerOptionalSession } from "@/services/auth/server-session";
 import "../../auth.css";
 
@@ -25,6 +26,7 @@ export default async function PerfilPage() {
     <ProfileClient
       userName={session.user.name}
       userEmail={session.user.email}
+      aiFeaturesEnabled={isAiFeaturesEnabled()}
     />
   );
 }

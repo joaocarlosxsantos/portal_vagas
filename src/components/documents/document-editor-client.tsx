@@ -8,10 +8,16 @@ import {
   FileText,
   Printer,
   Save,
+  Sparkles,
   Trash2,
 } from "lucide-react";
-import { useT } from "@/i18n/client";
+import { useLocale, useT } from "@/i18n/client";
+import { aiApiClient } from "@/lib/client/ai-api";
 import { documentsApiClient } from "@/lib/client/documents-api";
+import type {
+  AiCredentialStatusDto,
+  AiProvider,
+} from "@/services/ai/schemas";
 import {
   DOCUMENT_LIMITS,
   type DocumentDto,
@@ -20,12 +26,15 @@ import { MarkdownPreview } from "@/components/documents/markdown-preview";
 
 interface DocumentEditorClientProps {
   documentId: string;
+  aiFeaturesEnabled?: boolean;
 }
 
 export function DocumentEditorClient({
   documentId,
+  aiFeaturesEnabled = false,
 }: DocumentEditorClientProps) {
   const t = useT();
+  const locale = useLocale();
   const router = useRouter();
   const [doc, setDoc] = useState<DocumentDto | null>(null);
   const [title, setTitle] = useState("");
@@ -37,6 +46,11 @@ export function DocumentEditorClient({
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [aiCredentials, setAiCredentials] = useState<AiCredentialStatusDto[]>(
+    []
+  );
+  const [aiProvider, setAiProvider] = useState<AiProvider>("openai");
+  const [improving, setImproving] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -59,6 +73,46 @@ export function DocumentEditorClient({
       cancelled = true;
     };
   }, [documentId]);
+
+  useEffect(() => {
+    if (!aiFeaturesEnabled) return;
+    let cancelled = false;
+    void aiApiClient.getCredentials().then((res) => {
+      if (cancelled || !res.ok) return;
+      setAiCredentials(res.data.credentials);
+      if (res.data.provider) {
+        setAiProvider(res.data.provider);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [aiFeaturesEnabled]);
+
+  async function handleAiImprove() {
+    if (!doc || improving || !aiFeaturesEnabled) return;
+    setImproving(true);
+    setErrorMessage(null);
+    setSaveMessage(null);
+
+    const res = await aiApiClient.improveDocument(doc.id, {
+      provider: aiProvider,
+      locale: locale === "en" ? "en" : "pt-BR",
+    });
+    setImproving(false);
+
+    if (!res.ok) {
+      setErrorMessage(res.message);
+      return;
+    }
+
+    setDoc(res.data.document);
+    setTitle(res.data.document.title);
+    setContent(res.data.document.content);
+    setSaveMessage(
+      t("ai.improveSuccess", { version: res.data.document.version })
+    );
+  }
 
   async function handleSave() {
     if (!doc || saving) return;
@@ -164,6 +218,50 @@ export function DocumentEditorClient({
           </div>
 
           <div className="portal-page-actions">
+            {aiFeaturesEnabled &&
+              (aiCredentials.length > 0 ? (
+                <>
+                  <select
+                    aria-label={t("ai.providerLabel")}
+                    className="portal-input"
+                    value={aiProvider}
+                    onChange={(e) =>
+                      setAiProvider(e.target.value as AiProvider)
+                    }
+                    data-testid="document-ai-provider-select"
+                  >
+                    {aiCredentials.map((cred) => (
+                      <option key={cred.provider} value={cred.provider}>
+                        {cred.provider === "openai"
+                          ? t("ai.providerOpenai")
+                          : t("ai.providerAnthropic")}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    className="portal-btn portal-btn--secondary"
+                    disabled={improving}
+                    onClick={() => void handleAiImprove()}
+                    data-testid="document-ai-improve-button"
+                  >
+                    <Sparkles size={15} strokeWidth={1.75} aria-hidden="true" />
+                    <span>
+                      {improving ? t("ai.improvingButton") : t("ai.improveButton")}
+                    </span>
+                  </button>
+                </>
+              ) : (
+                <Link
+                  href="/perfil"
+                  className="portal-btn portal-btn--secondary"
+                  data-testid="document-ai-configure-link"
+                >
+                  <Sparkles size={15} strokeWidth={1.75} aria-hidden="true" />
+                  <span>{t("ai.configureKeyLink")}</span>
+                </Link>
+              ))}
+
             <button
               type="button"
               className="portal-btn portal-btn--secondary"
