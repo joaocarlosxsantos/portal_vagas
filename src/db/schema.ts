@@ -24,6 +24,15 @@ import {
   SENIORITY_LEVELS,
   WORK_MODES,
 } from "./contracts.ts";
+import type {
+  ProfileCertification,
+  ProfileEducation,
+  ProfileExperience,
+  ProfileLanguage,
+  ProfileLinks,
+  ProfileProject,
+  ProfileSkill,
+} from "../services/profile/schemas.ts";
 
 export const appSchema = pgSchema("app");
 
@@ -484,5 +493,63 @@ export const ingestReceipts = appSchema.table(
     index("ingest_receipts_run_id_idx").on(table.runId),
     check("ingest_receipts_nonce_hash_hex", sql`${table.nonceHash} ~ '^[0-9a-f]{64}$'`),
     check("ingest_receipts_payload_hash_hex", sql`${table.payloadHash} ~ '^[0-9a-f]{64}$'`),
+  ]
+);
+
+export const profiles = appSchema.table(
+  "profiles",
+  {
+    userId: uuid("user_id")
+      .primaryKey()
+      .references(() => users.id, { onDelete: "cascade" }),
+    headline: varchar("headline", { length: 160 }).notNull().default(""),
+    summary: text("summary").notNull().default(""),
+    location: varchar("location", { length: 120 }).notNull().default(""),
+    links: jsonb("links")
+      .$type<ProfileLinks>()
+      .notNull()
+      .default(sql`'{}'::jsonb`),
+    skills: jsonb("skills")
+      .$type<ProfileSkill[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    languages: jsonb("languages")
+      .$type<ProfileLanguage[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    experiences: jsonb("experiences")
+      .$type<ProfileExperience[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    education: jsonb("education")
+      .$type<ProfileEducation[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    projects: jsonb("projects")
+      .$type<ProfileProject[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    certifications: jsonb("certifications")
+      .$type<ProfileCertification[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    check("profiles_headline_max_len", sql`char_length(${table.headline}) <= 160`),
+    check("profiles_summary_max_len", sql`char_length(${table.summary}) <= 4000`),
+    check("profiles_location_max_len", sql`char_length(${table.location}) <= 120`),
+    check("profiles_links_is_object", sql`jsonb_typeof(${table.links}) = 'object'`),
+    check("profiles_skills_is_array", sql`jsonb_typeof(${table.skills}) = 'array'`),
+    check("profiles_languages_is_array", sql`jsonb_typeof(${table.languages}) = 'array'`),
+    check("profiles_experiences_is_array", sql`jsonb_typeof(${table.experiences}) = 'array'`),
+    check("profiles_education_is_array", sql`jsonb_typeof(${table.education}) = 'array'`),
+    check("profiles_projects_is_array", sql`jsonb_typeof(${table.projects}) = 'array'`),
+    check("profiles_certifications_is_array", sql`jsonb_typeof(${table.certifications}) = 'array'`),
   ]
 );

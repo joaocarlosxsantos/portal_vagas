@@ -7,14 +7,17 @@ import {
 } from "@/services/auth/next-path";
 
 describe("auth strict next path validator", () => {
-  it("aceita estritamente /vagas, /candidaturas e /integracao", () => {
+  it("aceita estritamente /vagas, /candidaturas, /integracao e /perfil", () => {
     expect(parseStrictNextPath("/vagas")).toBe("/vagas");
     expect(parseStrictNextPath("/candidaturas")).toBe("/candidaturas");
     expect(parseStrictNextPath("/integracao")).toBe("/integracao");
+    expect(parseStrictNextPath("/perfil")).toBe("/perfil");
     expect(sanitizeNextPath("/candidaturas")).toBe("/candidaturas");
     expect(sanitizeNextPath("/integracao")).toBe("/integracao");
+    expect(sanitizeNextPath("/perfil")).toBe("/perfil");
     expect(resolveNextPathFromQuery("?next=/candidaturas")).toBe("/candidaturas");
     expect(resolveNextPathFromQuery("?next=/integracao")).toBe("/integracao");
+    expect(resolveNextPathFromQuery("?next=/perfil")).toBe("/perfil");
     expect(resolveNextPathFromQuery("")).toBe(DEFAULT_NEXT_PATH);
   });
 
