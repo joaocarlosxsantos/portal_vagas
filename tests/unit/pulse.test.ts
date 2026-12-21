@@ -135,6 +135,51 @@ const strictPulseSnapshotSchema = z
       )
       .max(64)
       .optional(),
+    series: z
+      .array(
+        z
+          .object({
+            key: boundedShortString,
+            title: boundedLabelString,
+            subtitle: boundedHintString.optional(),
+            unit: z.string().min(1).max(32).optional(),
+            points: z
+              .array(
+                z
+                  .object({
+                    day: boundedDayString,
+                    value: z.number().finite().min(0),
+                  })
+                  .strict()
+              )
+              .max(400),
+          })
+          .strict()
+      )
+      .max(16)
+      .optional(),
+    breakdowns: z
+      .array(
+        z
+          .object({
+            key: boundedShortString,
+            title: boundedLabelString,
+            subtitle: boundedHintString.optional(),
+            items: z
+              .array(
+                z
+                  .object({
+                    label: boundedLabelString,
+                    count: z.number().int().min(0),
+                  })
+                  .strict()
+              )
+              .max(100),
+          })
+          .strict()
+      )
+      .max(16)
+      .optional(),
   })
   .strict();
 
@@ -256,6 +301,32 @@ describe("buildPulseSnapshot", () => {
                 },
               ],
             };
+          case 9:
+            return { rows: [{ day: "2026-12-21", count: 5 }] };
+          case 10:
+            return { rows: [{ day: "2026-12-20", count: 4 }] };
+          case 11:
+            return {
+              rows: [
+                { key: "remote", count: 60 },
+                { key: "hybrid", count: 20 },
+                { key: "unknown", count: 3 },
+              ],
+            };
+          case 12:
+            return {
+              rows: [
+                { key: "junior", count: 30 },
+                { key: "senior", count: 25 },
+              ],
+            };
+          case 13:
+            return {
+              rows: Array.from({ length: 10 }, (_, index) => ({
+                key: index === 0 ? "gupy" : `source-${index}`,
+                count: 10 - index,
+              })),
+            };
           default:
             return { rows: [] };
         }
@@ -279,6 +350,39 @@ describe("buildPulseSnapshot", () => {
     expect(parsed.userList?.items[0]?.statusKey).toBe("active");
     expect(parsed.userList?.items[1]?.statusKey).toBe("inactive");
     expect(parsed.userList?.items[1]?.lastLoginAt).toBeNull();
+
+    const jobsSeries = parsed.series?.find((s) => s.key === "jobs_daily_30d");
+    expect(jobsSeries?.unit).toBe("vagas");
+    expect(jobsSeries?.points).toHaveLength(30);
+    expect(jobsSeries?.points.at(-1)).toEqual({ day: "2026-12-21", value: 5 });
+    expect(jobsSeries?.points[0]?.value).toBe(0);
+    expect(jobsSeries?.points.at(-2)).toEqual({ day: "2026-12-20", value: 0 });
+
+    const actionsSeries = parsed.series?.find(
+      (s) => s.key === "job_actions_daily_30d"
+    );
+    expect(actionsSeries?.unit).toBe("ações");
+    expect(actionsSeries?.points).toHaveLength(30);
+    expect(actionsSeries?.points.at(-2)).toEqual({ day: "2026-12-20", value: 4 });
+    expect(actionsSeries?.points.at(-1)).toEqual({ day: "2026-12-21", value: 0 });
+
+    const workMode = parsed.breakdowns?.find((b) => b.key === "jobs_by_work_mode");
+    expect(workMode?.items).toEqual([
+      { label: "Remoto", count: 60 },
+      { label: "Híbrido", count: 20 },
+      { label: "Presencial", count: 0 },
+      { label: "Não informado", count: 3 },
+    ]);
+
+    const seniority = parsed.breakdowns?.find((b) => b.key === "jobs_by_seniority");
+    expect(seniority?.items).toContainEqual({ label: "Júnior", count: 30 });
+    expect(seniority?.items).toContainEqual({ label: "Sênior", count: 25 });
+    expect(seniority?.items).toHaveLength(7);
+
+    const sources = parsed.breakdowns?.find((b) => b.key === "jobs_by_source");
+    expect(sources?.items).toHaveLength(8);
+    expect(sources?.items[0]).toEqual({ label: "Gupy", count: 10 });
+
     expect(JSON.stringify(parsed)).not.toContain("passwordHash");
     expect(JSON.stringify(parsed)).not.toContain("encryptedKey");
   });
