@@ -9,6 +9,7 @@ import type {
   ApplyClickMutationResponseDto,
   DemoJobsResponseDto,
   JobDetailResponseDto,
+  JobMatchResponseDto,
   JobSearchResponseDto,
   SavedMutationResponseDto,
   StatusMutationResponseDto,
@@ -181,6 +182,12 @@ export function createJobsApiClient(client = authApiClient) {
     getJobDetail(jobId: string): Promise<AuthApiResult<JobDetailResponseDto>> {
       return client.getJson<JobDetailResponseDto>(
         `/api/v1/jobs/${encodeURIComponent(jobId)}`
+      );
+    },
+
+    getJobMatch(jobId: string): Promise<AuthApiResult<JobMatchResponseDto>> {
+      return client.getJson<JobMatchResponseDto>(
+        `/api/v1/me/jobs/${encodeURIComponent(jobId)}/match`
       );
     },
 

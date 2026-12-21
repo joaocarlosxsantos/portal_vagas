@@ -1354,6 +1354,157 @@ dialog.portal-dialog--drawer .filter-panel-feedback {
   border: 1px solid var(--border-subtle);
 }
 
+.job-match-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+}
+
+.job-match-card--loading {
+  flex-direction: row;
+  align-items: center;
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+
+.job-match-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.job-match-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.job-match-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: var(--radius-full, 9999px);
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.job-match-badge--high {
+  background-color: rgba(16, 185, 129, 0.16);
+  color: #047857;
+}
+
+.job-match-badge--medium {
+  background-color: rgba(245, 158, 11, 0.18);
+  color: #b45309;
+}
+
+.job-match-badge--low {
+  background-color: rgba(239, 68, 68, 0.15);
+  color: #b91c1c;
+}
+
+:root[data-theme="dark"] .job-match-badge--high {
+  color: #34d399;
+}
+
+:root[data-theme="dark"] .job-match-badge--medium {
+  color: #fbbf24;
+}
+
+:root[data-theme="dark"] .job-match-badge--low {
+  color: #f87171;
+}
+
+.job-match-hint,
+.job-match-no-gaps {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.job-match-profile-link {
+  align-self: flex-start;
+  min-height: 44px;
+}
+
+.job-match-factors {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.job-match-factor-name {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.job-match-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.job-match-group-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--text-secondary);
+}
+
+.job-match-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.job-match-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: var(--radius-sm);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.job-match-pill--matched {
+  background-color: rgba(16, 185, 129, 0.14);
+  color: #065f46;
+}
+
+.job-match-pill--gap {
+  background-color: rgba(239, 68, 68, 0.12);
+  color: #991b1b;
+}
+
+:root[data-theme="dark"] .job-match-pill--matched {
+  color: #6ee7b7;
+}
+
+:root[data-theme="dark"] .job-match-pill--gap {
+  color: #fca5a5;
+}
+
 .job-description-plain {
   margin: 0;
   max-width: 65ch;

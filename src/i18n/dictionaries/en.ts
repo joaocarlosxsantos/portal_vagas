@@ -242,6 +242,21 @@ export const en: Dictionary = {
       generatingDocument: "Generating...",
       generateDocumentError:
         "Could not generate the document right now. Please try again.",
+      match: {
+        sectionTitle: "Profile compatibility",
+        loading: "Calculating match...",
+        scoreBadge: "{score}% match",
+        emptyProfileTitle: "Complete your profile to see your match",
+        emptyProfileHint:
+          "Add your skills, experience, and languages to calculate compatibility with this job.",
+        completeProfileLink: "Go to My Profile",
+        matchedSkillsLabel: "Matched skills",
+        gapsLabel: "Identified gaps",
+        noGaps: "No technical gaps identified.",
+        factorSkills: "Skills",
+        factorSeniority: "Seniority",
+        factorLanguage: "Language",
+      },
     },
     toolbar: {
       searchLabel: "Search by role, technology, or company",

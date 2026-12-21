@@ -245,6 +245,21 @@ export const ptBR = {
       generatingDocument: "Gerando...",
       generateDocumentError:
         "Não foi possível gerar o documento agora. Tente novamente.",
+      match: {
+        sectionTitle: "Compatibilidade com seu perfil",
+        loading: "Calculando compatibilidade...",
+        scoreBadge: "{score}% de compatibilidade",
+        emptyProfileTitle: "Complete seu perfil para ver seu match",
+        emptyProfileHint:
+          "Adicione suas skills, experiências e idiomas para calcular a aderência com esta vaga.",
+        completeProfileLink: "Ir para Meu Perfil",
+        matchedSkillsLabel: "Skills compatíveis",
+        gapsLabel: "Lacunas identificadas",
+        noGaps: "Nenhuma lacuna técnica identificada.",
+        factorSkills: "Skills",
+        factorSeniority: "Senioridade",
+        factorLanguage: "Idioma",
+      },
     },
     toolbar: {
       searchLabel: "Buscar por cargo, tecnologia ou empresa",
