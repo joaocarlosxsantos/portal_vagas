@@ -1860,6 +1860,23 @@ dialog.portal-dialog--drawer .filter-panel-feedback {
   max-width: 100%;
 }
 
+.integration-tools-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.integration-tools-list code {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  color: var(--text-primary);
+}
+
 .integration-result-actions {
   display: flex;
   flex-wrap: wrap;

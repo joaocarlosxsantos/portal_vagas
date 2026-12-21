@@ -8,6 +8,9 @@ const mocks = vi.hoisted(() => ({
   getJobDetailForUser: vi.fn(),
   updateUserJobStatusForUser: vi.fn(),
   listUserJobActionsForUser: vi.fn(),
+  getProfileForExternalUser: vi.fn(),
+  scoreJobForExternalUser: vi.fn(),
+  saveDraftForExternalUser: vi.fn(),
 }));
 
 vi.mock("@/services/jobs/search", () => ({
@@ -23,7 +26,13 @@ vi.mock("@/services/jobs/actions", () => ({
   listUserJobActionsForUser: mocks.listUserJobActionsForUser,
 }));
 
-import { NotFoundError } from "@/lib/errors";
+vi.mock("@/services/mcp/profile-tools", () => ({
+  getProfileForExternalUser: mocks.getProfileForExternalUser,
+  scoreJobForExternalUser: mocks.scoreJobForExternalUser,
+  saveDraftForExternalUser: mocks.saveDraftForExternalUser,
+}));
+
+import { NotFoundError, ValidationError } from "@/lib/errors";
 import { handleMcpJsonRpcRequest } from "@/services/mcp/server";
 
 describe("MCP Server (handleMcpJsonRpcRequest)", () => {
@@ -77,7 +86,7 @@ describe("MCP Server (handleMcpJsonRpcRequest)", () => {
     });
   });
 
-  it("lists all 4 required tools with valid inputSchema", async () => {
+  it("lists all 7 required tools with valid inputSchema", async () => {
     const res = await handleMcpJsonRpcRequest(
       { jsonrpc: "2.0", id: 2, method: "tools/list" },
       USER_UUID
@@ -97,6 +106,9 @@ describe("MCP Server (handleMcpJsonRpcRequest)", () => {
       "get_job",
       "mark_applied",
       "list_my_applications",
+      "get_profile",
+      "score_job",
+      "save_draft",
     ]);
     for (const tool of tools) {
       expect(tool.inputSchema.type).toBe("object");
@@ -359,5 +371,165 @@ describe("MCP Server (handleMcpJsonRpcRequest)", () => {
     expect(res.kind).toBe("response");
     if (res.kind !== "response" || !("error" in res.body)) return;
     expect(res.body.error.code).toBe(-32601);
+  });
+
+  it("executes get_profile, score_job, and save_draft scoped to userId", async () => {
+    mocks.getProfileForExternalUser.mockResolvedValueOnce({
+      profile: { headline: "Backend Engineer", skills: [{ name: "TypeScript", years: 4 }] },
+    });
+    mocks.scoreJobForExternalUser.mockResolvedValueOnce({
+      jobId: JOB_UUID,
+      match: { score: 85, matchedSkills: ["TypeScript"], missingSkills: [] },
+    });
+    mocks.saveDraftForExternalUser.mockResolvedValueOnce({
+      document: {
+        id: "33333333-3333-4333-8333-333333333333",
+        userId: USER_UUID,
+        jobId: JOB_UUID,
+        kind: "cover_letter",
+        title: "Carta de apresentação",
+        content: "Tenho experiência com TypeScript.",
+        version: 1,
+      },
+    });
+
+    const rProfile = await handleMcpJsonRpcRequest(
+      {
+        jsonrpc: "2.0",
+        id: 10,
+        method: "tools/call",
+        params: { name: "get_profile", arguments: {} },
+      },
+      USER_UUID
+    );
+    const rScore = await handleMcpJsonRpcRequest(
+      {
+        jsonrpc: "2.0",
+        id: 11,
+        method: "tools/call",
+        params: { name: "score_job", arguments: { jobId: JOB_UUID } },
+      },
+      USER_UUID
+    );
+    const rDraft = await handleMcpJsonRpcRequest(
+      {
+        jsonrpc: "2.0",
+        id: 12,
+        method: "tools/call",
+        params: {
+          name: "save_draft",
+          arguments: {
+            jobId: JOB_UUID,
+            kind: "cover_letter",
+            content: "Tenho experiência com TypeScript.",
+          },
+        },
+      },
+      USER_UUID
+    );
+
+    expect(mocks.getProfileForExternalUser).toHaveBeenCalledWith(
+      USER_UUID,
+      undefined
+    );
+    expect(mocks.scoreJobForExternalUser).toHaveBeenCalledWith(
+      USER_UUID,
+      JOB_UUID,
+      undefined
+    );
+    expect(mocks.saveDraftForExternalUser).toHaveBeenCalledWith(
+      USER_UUID,
+      {
+        jobId: JOB_UUID,
+        kind: "cover_letter",
+        content: "Tenho experiência com TypeScript.",
+      },
+      undefined
+    );
+
+    for (const r of [rProfile, rScore, rDraft]) {
+      expect(r.kind).toBe("response");
+      if (r.kind === "response" && "result" in r.body) {
+        expect((r.body.result as { isError: boolean }).isError).toBe(false);
+      }
+    }
+  });
+
+  it("rejects invalid arguments on get_profile, score_job, and save_draft with -32602", async () => {
+    const cases = [
+      { name: "get_profile", arguments: { extra: true } },
+      { name: "score_job", arguments: { jobId: "not-a-uuid" } },
+      {
+        name: "save_draft",
+        arguments: { jobId: JOB_UUID, kind: "invalid_kind", content: "hi" },
+      },
+      {
+        name: "save_draft",
+        arguments: { jobId: JOB_UUID, kind: "resume", content: "   " },
+      },
+      {
+        name: "save_draft",
+        arguments: {
+          jobId: JOB_UUID,
+          kind: "resume",
+          content: "a".repeat(12_001),
+        },
+      },
+    ];
+
+    for (const [idx, params] of cases.entries()) {
+      const res = await handleMcpJsonRpcRequest(
+        { jsonrpc: "2.0", id: 20 + idx, method: "tools/call", params },
+        USER_UUID
+      );
+      expect(res.kind).toBe("response");
+      if (res.kind !== "response" || !("error" in res.body)) {
+        throw new Error(`Expected JSON-RPC error for case ${idx}`);
+      }
+      expect(res.body.error.code).toBe(-32602);
+    }
+  });
+
+  it("returns isError: true with clear message when save_draft rejects unverified facts", async () => {
+    mocks.saveDraftForExternalUser.mockRejectedValueOnce(
+      new ValidationError(
+        "Rascunho rejeitado: cita fatos não comprovados no perfil (skills não presentes no perfil: Rust)."
+      )
+    );
+
+    const res = await handleMcpJsonRpcRequest(
+      {
+        jsonrpc: "2.0",
+        id: 30,
+        method: "tools/call",
+        params: {
+          name: "save_draft",
+          arguments: {
+            jobId: null,
+            kind: "resume",
+            content: "Experiência com Rust.",
+          },
+        },
+      },
+      USER_UUID
+    );
+
+    expect(res).toEqual({
+      kind: "response",
+      status: 200,
+      body: {
+        jsonrpc: "2.0",
+        id: 30,
+        result: {
+          content: [
+            {
+              type: "text",
+              text: "Rascunho rejeitado: cita fatos não comprovados no perfil (skills não presentes no perfil: Rust).",
+            },
+          ],
+          isError: true,
+        },
+      },
+    });
   });
 });

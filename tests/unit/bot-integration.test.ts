@@ -70,6 +70,9 @@ describe("bot integration page logic & client", () => {
     expect(htmlPt).toContain("365 dias");
     expect(htmlPt).toContain("Revogar tokens");
     expect(htmlPt).toContain("https://portal.example/api/mcp");
+    expect(htmlPt).toContain("get_profile");
+    expect(htmlPt).toContain("score_job");
+    expect(htmlPt).toContain("save_draft");
     expect(htmlPt).not.toContain('data-testid="generated-token-panel"');
 
     const htmlEn = renderToStaticMarkup(
