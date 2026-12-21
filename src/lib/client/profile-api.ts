@@ -1,4 +1,8 @@
 import { authApiClient, type AuthApiResult } from "@/lib/client/auth-api";
+import type {
+  DeleteUserDataResultDto,
+  UserDataExportDto,
+} from "@/services/profile/data-schemas";
 import type { ProfileDto, ProfileInput } from "@/services/profile/schemas";
 
 export interface ProfileResponseDto {
@@ -18,6 +22,20 @@ export function createProfileApiClient(client = authApiClient) {
         "PUT",
         "/api/v1/me/profile",
         input as unknown as Record<string, unknown>
+      );
+    },
+
+    exportData(): Promise<AuthApiResult<UserDataExportDto>> {
+      return client.getJson<UserDataExportDto>("/api/v1/me/data/export");
+    },
+
+    deleteData(
+      confirmation: string
+    ): Promise<AuthApiResult<DeleteUserDataResultDto>> {
+      return client.mutateWithCsrf<DeleteUserDataResultDto>(
+        "DELETE",
+        "/api/v1/me/data",
+        { confirmation }
       );
     },
   };

@@ -2191,6 +2191,37 @@ dialog.portal-dialog--drawer .filter-panel-feedback {
   color: var(--danger);
 }
 
+.profile-data-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+
+.portal-btn--danger {
+  background-color: var(--danger);
+  border-color: var(--danger);
+  color: #ffffff;
+}
+
+.portal-btn--danger:hover:not(:disabled) {
+  filter: brightness(0.92);
+}
+
+dialog.profile-delete-dialog[open] {
+  width: min(480px, calc(100vw - 24px));
+  padding: 24px;
+  gap: 16px;
+}
+
+.profile-delete-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 4px;
+}
+
 @media (max-width: 767px) {
   .profile-card {
     padding: 18px;

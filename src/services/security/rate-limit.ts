@@ -172,3 +172,47 @@ export async function enforceSourceRefreshRateLimit(
     ),
   ]);
 }
+
+export const DATA_EXPORT_RATE_LIMIT = 5;
+export const DATA_EXPORT_WINDOW_SECONDS = 900;
+
+export async function enforceDataExportRateLimit(
+  input: { userId: string },
+  options?: RateLimitRuntimeOptions
+): Promise<RateLimitConsumptionResult> {
+  const env = options?.env ?? process.env;
+  const secret = getSecurityEnv(env).RATE_LIMIT_HMAC_SECRET;
+  const pool = options?.pool ?? getAppPool(env);
+
+  return enforceBuckets(pool, [
+    buildBucket(
+      "data_export_user",
+      input.userId,
+      DATA_EXPORT_WINDOW_SECONDS,
+      DATA_EXPORT_RATE_LIMIT,
+      secret
+    ),
+  ]);
+}
+
+export const DATA_DELETE_RATE_LIMIT = 5;
+export const DATA_DELETE_WINDOW_SECONDS = 900;
+
+export async function enforceDataDeleteRateLimit(
+  input: { userId: string },
+  options?: RateLimitRuntimeOptions
+): Promise<RateLimitConsumptionResult> {
+  const env = options?.env ?? process.env;
+  const secret = getSecurityEnv(env).RATE_LIMIT_HMAC_SECRET;
+  const pool = options?.pool ?? getAppPool(env);
+
+  return enforceBuckets(pool, [
+    buildBucket(
+      "data_delete_user",
+      input.userId,
+      DATA_DELETE_WINDOW_SECONDS,
+      DATA_DELETE_RATE_LIMIT,
+      secret
+    ),
+  ]);
+}
