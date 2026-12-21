@@ -9,6 +9,7 @@ const EXPECTED_TABLES = [
   "job_source_listings",
   "job_sources",
   "jobs",
+  "profiles",
   "rate_limit_buckets",
   "sessions",
   "sync_runs",
@@ -58,10 +59,11 @@ async function main(): Promise<void> {
     );
 
     const rlsRes = await client.query<{
+      relname: string;
       relrowsecurity: boolean;
       relforcerowsecurity: boolean;
     }>(
-      "SELECT c.relrowsecurity, c.relforcerowsecurity FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'app' AND c.relname = 'user_job_actions'"
+      "SELECT c.relname, c.relrowsecurity, c.relforcerowsecurity FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'app' AND c.relname IN ('user_job_actions', 'profiles') ORDER BY c.relname"
     );
 
     const indexCountRes = await client.query<{ count: string }>(
@@ -70,10 +72,11 @@ async function main(): Promise<void> {
 
     const foundTables = tablesRes.rows.map((r) => r.tablename);
     const missingTables = EXPECTED_TABLES.filter((t) => !foundTables.includes(t));
-    const rls = rlsRes.rows[0] ?? {
-      relrowsecurity: false,
-      relforcerowsecurity: false,
-    };
+    const rlsEnabled =
+      rlsRes.rows.length === 2 && rlsRes.rows.every((row) => row.relrowsecurity);
+    const forceRlsEnabled =
+      rlsRes.rows.length === 2 &&
+      rlsRes.rows.every((row) => row.relforcerowsecurity);
     const safeRoles = rolesRes.rows.every(
       (role) => !role.rolsuper && !role.rolbypassrls && !role.rolcanlogin
     );
@@ -82,8 +85,8 @@ async function main(): Promise<void> {
       missingTables.length === 0 &&
       rolesRes.rows.length === 3 &&
       safeRoles &&
-      rls.relrowsecurity &&
-      rls.relforcerowsecurity;
+      rlsEnabled &&
+      forceRlsEnabled;
 
     console.log(
       JSON.stringify({
@@ -96,8 +99,8 @@ async function main(): Promise<void> {
         missingTables,
         indexesCount: Number.parseInt(indexCountRes.rows[0]?.count ?? "0", 10),
         rolesValid: rolesRes.rows.length === 3 && safeRoles,
-        rlsEnabled: rls.relrowsecurity,
-        forceRlsEnabled: rls.relforcerowsecurity,
+        rlsEnabled,
+        forceRlsEnabled,
       })
     );
 

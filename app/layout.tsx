@@ -128,6 +128,12 @@ export default async function RootLayout({
                       >
                         {t("shell.nav.botIntegration")}
                       </HeaderNavLink>
+                      <HeaderNavLink
+                        href="/perfil"
+                        className="nav-link nav-link--secondary"
+                      >
+                        {t("shell.nav.profile")}
+                      </HeaderNavLink>
                       <LogoutButton />
                     </>
                   ) : (
