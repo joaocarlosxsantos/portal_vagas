@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import {
   CheckCircle2,
   Circle,
+  Download,
   FileText,
   Plus,
   Save,
@@ -13,6 +14,7 @@ import {
 import { useT } from "@/i18n/client";
 import { profileApiClient } from "@/lib/client/profile-api";
 import { parseProfileText } from "@/services/profile/parser";
+import { DELETE_DATA_CONFIRMATION_WORD } from "@/services/profile/data-schemas";
 import {
   EMPTY_PROFILE,
   PROFILE_LIMITS,
@@ -65,6 +67,29 @@ export function ProfileClient({ userName, userEmail }: ProfileClientProps) {
   const [newSkillYears, setNewSkillYears] = useState("");
   const [newLangName, setNewLangName] = useState("");
   const [newLangLevel, setNewLangLevel] = useState("");
+
+  const [exportingData, setExportingData] = useState(false);
+  const [deletingData, setDeletingData] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState("");
+  const [deleteDialogError, setDeleteDialogError] = useState<string | null>(null);
+  const [dataStatus, setDataStatus] = useState<{
+    kind: "success" | "error";
+    message: string;
+  } | null>(null);
+  const deleteDialogRef = useRef<HTMLDialogElement | null>(null);
+
+  useEffect(() => {
+    const dialog = deleteDialogRef.current;
+    if (!dialog) {
+      return;
+    }
+    if (deleteDialogOpen && !dialog.open) {
+      dialog.showModal();
+    } else if (!deleteDialogOpen && dialog.open) {
+      dialog.close();
+    }
+  }, [deleteDialogOpen]);
 
   useEffect(() => {
     let active = true;
@@ -1393,6 +1418,205 @@ export function ProfileClient({ userName, userEmail }: ProfileClientProps) {
                 )}
               </div>
             </form>
+
+            <section
+              className="profile-card"
+              aria-labelledby="profile-my-data-title"
+              data-testid="profile-my-data-section"
+            >
+              <div className="profile-card-header">
+                <h2 id="profile-my-data-title" className="profile-card-title">
+                  {t("profile.dataSectionTitle")}
+                </h2>
+                <p className="profile-card-desc">
+                  {t("profile.dataSectionDescription")}
+                </p>
+              </div>
+
+              <div className="profile-data-actions">
+                <button
+                  type="button"
+                  className="portal-btn portal-btn--secondary"
+                  disabled={exportingData}
+                  data-testid="profile-export-data-button"
+                  onClick={async () => {
+                    setExportingData(true);
+                    setDataStatus(null);
+                    const res = await profileApiClient.exportData();
+                    setExportingData(false);
+                    if (!res.ok) {
+                      if (res.status === 401) {
+                        setUnauthorized(true);
+                      } else {
+                        setDataStatus({
+                          kind: "error",
+                          message: res.message || t("profile.exportDataError"),
+                        });
+                      }
+                      return;
+                    }
+
+                    const blob = new Blob(
+                      [JSON.stringify(res.data, null, 2)],
+                      { type: "application/json;charset=utf-8" }
+                    );
+                    const url = URL.createObjectURL(blob);
+                    const anchor = document.createElement("a");
+                    anchor.href = url;
+                    anchor.download = "radardev-meus-dados.json";
+                    document.body.appendChild(anchor);
+                    anchor.click();
+                    anchor.remove();
+                    URL.revokeObjectURL(url);
+
+                    setDataStatus({
+                      kind: "success",
+                      message: t("profile.exportDataSuccess"),
+                    });
+                  }}
+                >
+                  <Download size={16} aria-hidden="true" />
+                  <span>
+                    {exportingData
+                      ? t("profile.exportingDataButton")
+                      : t("profile.exportDataButton")}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  className="portal-btn portal-btn--danger-outline"
+                  data-testid="profile-open-delete-dialog-button"
+                  onClick={() => {
+                    setDeleteConfirmText("");
+                    setDeleteDialogError(null);
+                    setDataStatus(null);
+                    setDeleteDialogOpen(true);
+                  }}
+                >
+                  <Trash2 size={16} aria-hidden="true" />
+                  <span>{t("profile.deleteDataButton")}</span>
+                </button>
+              </div>
+
+              {dataStatus && (
+                <p
+                  className={
+                    dataStatus.kind === "error"
+                      ? "profile-feedback profile-feedback--error"
+                      : "profile-feedback profile-feedback--success"
+                  }
+                  role="status"
+                  data-testid="profile-data-status"
+                >
+                  {dataStatus.message}
+                </p>
+              )}
+            </section>
+
+            <dialog
+              ref={deleteDialogRef}
+              className="portal-dialog profile-delete-dialog"
+              aria-labelledby="profile-delete-dialog-title"
+              data-testid="profile-delete-data-dialog"
+              onClose={() => {
+                setDeleteDialogOpen(false);
+                setDeleteConfirmText("");
+                setDeleteDialogError(null);
+              }}
+            >
+              <h3
+                id="profile-delete-dialog-title"
+                className="profile-card-title"
+              >
+                {t("profile.deleteDialogTitle")}
+              </h3>
+              <p className="profile-card-desc">
+                {t("profile.deleteDialogDescription")}
+              </p>
+
+              <div className="profile-field">
+                <label
+                  htmlFor="profile-delete-confirm-input"
+                  className="profile-label"
+                >
+                  {t("profile.deleteDialogInputLabel")}
+                </label>
+                <input
+                  id="profile-delete-confirm-input"
+                  type="text"
+                  className="profile-input"
+                  autoComplete="off"
+                  placeholder={t("profile.deleteDialogInputPlaceholder")}
+                  value={deleteConfirmText}
+                  onChange={(e) => setDeleteConfirmText(e.target.value)}
+                  data-testid="profile-delete-confirm-input"
+                />
+              </div>
+
+              {deleteDialogError && (
+                <p
+                  className="profile-feedback profile-feedback--error"
+                  role="alert"
+                  data-testid="profile-delete-dialog-error"
+                >
+                  {deleteDialogError}
+                </p>
+              )}
+
+              <div className="profile-delete-dialog-actions">
+                <button
+                  type="button"
+                  className="portal-btn portal-btn--secondary"
+                  disabled={deletingData}
+                  data-testid="profile-delete-cancel-button"
+                  onClick={() => setDeleteDialogOpen(false)}
+                >
+                  {t("profile.deleteDialogCancelButton")}
+                </button>
+                <button
+                  type="button"
+                  className="portal-btn portal-btn--danger"
+                  disabled={
+                    deletingData ||
+                    deleteConfirmText.trim() !== DELETE_DATA_CONFIRMATION_WORD
+                  }
+                  data-testid="profile-delete-confirm-button"
+                  onClick={async () => {
+                    setDeletingData(true);
+                    setDeleteDialogError(null);
+                    const res = await profileApiClient.deleteData(
+                      DELETE_DATA_CONFIRMATION_WORD
+                    );
+                    setDeletingData(false);
+                    if (!res.ok) {
+                      if (res.status === 401) {
+                        setDeleteDialogOpen(false);
+                        setUnauthorized(true);
+                      } else {
+                        setDeleteDialogError(
+                          res.message || t("profile.deleteDataError")
+                        );
+                      }
+                      return;
+                    }
+
+                    setProfile(EMPTY_PROFILE);
+                    setSaveStatus(null);
+                    setDeleteDialogOpen(false);
+                    setDeleteConfirmText("");
+                    setDataStatus({
+                      kind: "success",
+                      message: t("profile.deleteDataSuccess"),
+                    });
+                  }}
+                >
+                  {deletingData
+                    ? t("profile.deleteDialogDeletingButton")
+                    : t("profile.deleteDialogConfirmButton")}
+                </button>
+              </div>
+            </dialog>
           </div>
         )}
       </div>
