@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { LanguageToggle } from "@/components/language-toggle";
 import { LogoutButton } from "@/components/logout-button";
 import { HeaderNavLink, MobileNav } from "@/components/mobile-nav";
+import { PulseTracker } from "@/components/pulse-tracker";
 import { ThemeToggle, type ThemePreference } from "@/components/theme-toggle";
 import { I18nProvider } from "@/i18n/client";
 import { getLocale } from "@/i18n/server";
@@ -73,6 +74,7 @@ export default async function RootLayout({
       </head>
       <body>
         <I18nProvider locale={locale} messages={messages}>
+          <PulseTracker />
           <a href="#conteudo-principal" className="skip-link visually-hidden">
             {t("shell.skipToContent")}
           </a>
