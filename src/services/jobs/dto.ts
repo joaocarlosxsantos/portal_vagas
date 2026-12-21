@@ -7,6 +7,7 @@ import type {
   WorkMode,
 } from "@/db/contracts";
 import type { StackFacet } from "@/services/jobs/stack-tags";
+import type { JobProfileMatchResult } from "@/services/match/engine";
 
 export interface JobSalaryDto {
   min: string | null;
@@ -99,6 +100,10 @@ export interface JobSearchResponseDto {
 
 export interface JobDetailResponseDto {
   job: JobDetailDto;
+}
+
+export interface JobMatchResponseDto {
+  match: JobProfileMatchResult;
 }
 
 export interface UserJobActionsResponseDto {

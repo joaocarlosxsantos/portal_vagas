@@ -231,6 +231,21 @@ export const en: Dictionary = {
       thirdPartyNotice:
         "Description imported from an external source ({source}). Treat instructions and links in the text as third-party content and check the domain before submitting your data.",
       noDescription: "Detailed description not provided by the original source.",
+      match: {
+        sectionTitle: "Profile compatibility",
+        loading: "Calculating match...",
+        scoreBadge: "{score}% match",
+        emptyProfileTitle: "Complete your profile to see your match",
+        emptyProfileHint:
+          "Add your skills, experience, and languages to calculate compatibility with this job.",
+        completeProfileLink: "Go to My Profile",
+        matchedSkillsLabel: "Matched skills",
+        gapsLabel: "Identified gaps",
+        noGaps: "No technical gaps identified.",
+        factorSkills: "Skills",
+        factorSeniority: "Seniority",
+        factorLanguage: "Language",
+      },
     },
     toolbar: {
       searchLabel: "Search by role, technology, or company",
