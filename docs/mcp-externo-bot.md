@@ -98,8 +98,11 @@ curl -s -X DELETE "http://localhost:3000/api/v1/me/api-token" \
 | `get_job` | `id` (UUID) | Detalhe completo da vaga. |
 | `mark_applied` | `id` (UUID), `status` (opcional, padrão `"applied"`) | Atualiza status da candidatura (idempotente). |
 | `list_my_applications` | `status`, `kind`, `q`, `limit`, `cursor` | Lista vagas marcadas/salvas/candidatadas pelo usuário. |
+| `get_profile` | *(sem argumentos)* | Retorna o perfil profissional completo do usuário do token. |
+| `score_job` | `jobId` (UUID) | Calcula compatibilidade determinística (0–100) entre o perfil do usuário e a vaga via `matchJobToProfile`. |
+| `save_draft` | `jobId` (UUID ou `null`), `kind` (`"resume"` \| `"cover_letter"`), `content`, `title` (opcional) | Salva rascunho de currículo ou carta no repositório `documents`. Valida que skills, empresas e cargos citados existem no perfil (rejeita com erro claro caso contrário). |
 
-### Exemplos `curl` das 4 tools
+### Exemplos `curl` das tools
 
 **`search_jobs`:**
 
@@ -173,6 +176,61 @@ curl -s -X POST "http://localhost:3000/api/mcp" \
     "params": {
       "name": "list_my_applications",
       "arguments": { "status": "applied", "limit": 20 }
+    }
+  }'
+```
+
+**`get_profile`:**
+
+```bash
+curl -s -X POST "http://localhost:3000/api/mcp" \
+  -H "Authorization: Bearer $RADARDEV_BOT_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 5,
+    "method": "tools/call",
+    "params": {
+      "name": "get_profile",
+      "arguments": {}
+    }
+  }'
+```
+
+**`score_job`:**
+
+```bash
+curl -s -X POST "http://localhost:3000/api/mcp" \
+  -H "Authorization: Bearer $RADARDEV_BOT_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 6,
+    "method": "tools/call",
+    "params": {
+      "name": "score_job",
+      "arguments": { "jobId": "11111111-1111-4111-8111-111111111111" }
+    }
+  }'
+```
+
+**`save_draft`:**
+
+```bash
+curl -s -X POST "http://localhost:3000/api/mcp" \
+  -H "Authorization: Bearer $RADARDEV_BOT_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 7,
+    "method": "tools/call",
+    "params": {
+      "name": "save_draft",
+      "arguments": {
+        "jobId": "11111111-1111-4111-8111-111111111111",
+        "kind": "cover_letter",
+        "content": "Olá, equipe. Tenho experiência com TypeScript e Node.js."
+      }
     }
   }'
 ```

@@ -28,6 +28,17 @@ import {
   parseUserJobActionsQuery,
 } from "@/services/jobs/schemas";
 import {
+  DOCUMENT_KINDS,
+  DOCUMENT_LIMITS,
+  documentKindSchema,
+} from "@/services/documents/schemas";
+import {
+  getProfileForExternalUser,
+  saveDraftForExternalUser,
+  scoreJobForExternalUser,
+  type McpProfileToolsOptions,
+} from "@/services/mcp/profile-tools";
+import {
   searchJobsForUser,
   type JobsRouteOptions,
 } from "@/services/jobs/search";
@@ -79,7 +90,8 @@ export type McpDispatchResult =
 
 export type McpRuntimeOptions = JobsRouteOptions &
   JobDetailRouteOptions &
-  JobActionsRouteOptions;
+  JobActionsRouteOptions &
+  McpProfileToolsOptions;
 
 export function jsonRpcSuccess(
   id: JsonRpcId,
@@ -238,6 +250,36 @@ const listMyApplicationsArgsSchema = z
     cursor: z.string().max(MAX_CURSOR_LENGTH).optional(),
   })
   .strict();
+
+const MAX_MCP_DRAFT_CONTENT_LENGTH = 12_000;
+const MAX_MCP_DRAFT_CONTENT_BYTES = 14 * 1024;
+
+const getProfileArgsSchema = z.object({}).strict();
+
+const scoreJobArgsSchema = z
+  .object({
+    jobId: z.string().uuid(),
+  })
+  .strict();
+
+const saveDraftArgsSchema = z
+  .object({
+    jobId: z.string().uuid().nullable(),
+    kind: documentKindSchema,
+    content: z.string().trim().min(1).max(MAX_MCP_DRAFT_CONTENT_LENGTH),
+    title: z.string().trim().min(1).max(DOCUMENT_LIMITS.titleMax).optional(),
+  })
+  .strict()
+  .superRefine((val, ctx) => {
+    const bytes = new TextEncoder().encode(val.content).byteLength;
+    if (bytes > MAX_MCP_DRAFT_CONTENT_BYTES) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Conteúdo do rascunho excede o limite de 14 KiB.",
+        path: ["content"],
+      });
+    }
+  });
 
 function appendArrayParams(
   params: URLSearchParams,
@@ -419,6 +461,62 @@ const MCP_TOOLS: McpToolDefinition[] = [
       const filters = parseUserJobActionsQuery(params);
       return listUserJobActionsForUser(userId, filters, options);
     },
+  }),
+  defineTool({
+    name: "get_profile",
+    description:
+      "Retorna o perfil profissional completo do usuário autenticado (headline, resumo, skills, idiomas, experiências, formação, projetos e certificações).",
+    inputSchema: {
+      type: "object",
+      properties: {},
+      additionalProperties: false,
+    },
+    argsSchema: getProfileArgsSchema,
+    execute: (userId, _args, options) =>
+      getProfileForExternalUser(userId, options),
+  }),
+  defineTool({
+    name: "score_job",
+    description:
+      "Calcula a compatibilidade determinística (0-100) entre o perfil do usuário autenticado e uma vaga pelo jobId, retornando matchedSkills, missingSkills, gaps e fatores.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        jobId: { type: "string", format: "uuid" },
+      },
+      required: ["jobId"],
+      additionalProperties: false,
+    },
+    argsSchema: scoreJobArgsSchema,
+    execute: (userId, args, options) =>
+      scoreJobForExternalUser(userId, args.jobId, options),
+  }),
+  defineTool({
+    name: "save_draft",
+    description:
+      "Salva um rascunho de currículo ('resume') ou carta de apresentação ('cover_letter') para o usuário autenticado. Valida deterministicamente que todas as skills, empresas e cargos citados existem no perfil.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        jobId: { type: ["string", "null"], format: "uuid" },
+        kind: { type: "string", enum: [...DOCUMENT_KINDS] },
+        content: {
+          type: "string",
+          minLength: 1,
+          maxLength: MAX_MCP_DRAFT_CONTENT_LENGTH,
+        },
+        title: {
+          type: "string",
+          minLength: 1,
+          maxLength: DOCUMENT_LIMITS.titleMax,
+        },
+      },
+      required: ["jobId", "kind", "content"],
+      additionalProperties: false,
+    },
+    argsSchema: saveDraftArgsSchema,
+    execute: (userId, args, options) =>
+      saveDraftForExternalUser(userId, args, options),
   }),
 ];
 

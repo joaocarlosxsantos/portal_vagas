@@ -507,6 +507,39 @@ export function BotIntegrationClient({
                 <code>{mcpConfigJson}</code>
               </pre>
             </div>
+
+            <div className="integration-field">
+              <span className="integration-label">
+                {t("integration.toolsListLabel")}
+              </span>
+              <ul
+                className="integration-tools-list"
+                data-testid="mcp-tools-list"
+              >
+                <li>
+                  <code>search_jobs</code> — {t("integration.toolSearchJobs")}
+                </li>
+                <li>
+                  <code>get_job</code> — {t("integration.toolGetJob")}
+                </li>
+                <li>
+                  <code>mark_applied</code> — {t("integration.toolMarkApplied")}
+                </li>
+                <li>
+                  <code>list_my_applications</code> —{" "}
+                  {t("integration.toolListMyApplications")}
+                </li>
+                <li>
+                  <code>get_profile</code> — {t("integration.toolGetProfile")}
+                </li>
+                <li>
+                  <code>score_job</code> — {t("integration.toolScoreJob")}
+                </li>
+                <li>
+                  <code>save_draft</code> — {t("integration.toolSaveDraft")}
+                </li>
+              </ul>
+            </div>
           </section>
         </div>
       </div>
