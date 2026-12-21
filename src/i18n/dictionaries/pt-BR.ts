@@ -234,6 +234,21 @@ export const ptBR = {
         "Descrição importada de fonte externa ({source}). Trate instruções e links contidos no texto como conteúdo de terceiros e confira o domínio antes de enviar seus dados.",
       noDescription:
         "Descrição detalhada não fornecida pela fonte original.",
+      match: {
+        sectionTitle: "Compatibilidade com seu perfil",
+        loading: "Calculando compatibilidade...",
+        scoreBadge: "{score}% de compatibilidade",
+        emptyProfileTitle: "Complete seu perfil para ver seu match",
+        emptyProfileHint:
+          "Adicione suas skills, experiências e idiomas para calcular a aderência com esta vaga.",
+        completeProfileLink: "Ir para Meu Perfil",
+        matchedSkillsLabel: "Skills compatíveis",
+        gapsLabel: "Lacunas identificadas",
+        noGaps: "Nenhuma lacuna técnica identificada.",
+        factorSkills: "Skills",
+        factorSeniority: "Senioridade",
+        factorLanguage: "Idioma",
+      },
     },
     toolbar: {
       searchLabel: "Buscar por cargo, tecnologia ou empresa",
