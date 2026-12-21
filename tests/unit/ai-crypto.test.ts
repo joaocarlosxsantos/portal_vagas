@@ -28,14 +28,14 @@ describe("ai crypto (AES-256-GCM)", () => {
     const parts = encryptedKey.split(":");
     expect(parts).toHaveLength(4);
 
-    // Adultera último caractere do ciphertext
-    const lastChar = parts[3]!.slice(-1);
-    const tamperedCipher = `${parts[0]}:${parts[1]}:${parts[2]}:${parts[3]!.slice(0, -1)}${lastChar === "A" ? "B" : "A"}`;
+    // Adultera primeiro caractere do ciphertext (bits significativos garantidos)
+    const firstCipher = parts[3]![0];
+    const tamperedCipher = `${parts[0]}:${parts[1]}:${parts[2]}:${firstCipher === "A" ? "B" : "A"}${parts[3]!.slice(1)}`;
     expect(() => decryptUserAiKey(tamperedCipher, VALID_SECRET, AAD)).toThrow();
 
-    // Adultera tag
-    const tagLast = parts[2]!.slice(-1);
-    const tamperedTag = `${parts[0]}:${parts[1]}:${parts[2]!.slice(0, -1)}${tagLast === "A" ? "B" : "A"}:${parts[3]}`;
+    // Adultera primeiro caractere da tag (bits significativos garantidos)
+    const firstTag = parts[2]![0];
+    const tamperedTag = `${parts[0]}:${parts[1]}:${firstTag === "A" ? "B" : "A"}${parts[2]!.slice(1)}:${parts[3]}`;
     expect(() => decryptUserAiKey(tamperedTag, VALID_SECRET, AAD)).toThrow();
 
     // AAD de outro usuário

@@ -14,6 +14,7 @@ const EXPECTED_TABLES = [
   "rate_limit_buckets",
   "sessions",
   "sync_runs",
+  "user_ai_credentials",
   "user_job_actions",
   "users",
 ];
@@ -38,7 +39,7 @@ afterAll(async () => {
 });
 
 describe("QA02-A: schema, índices, roles e fixtures sintéticas", () => {
-  it("possui as 11 tabelas esperadas no schema app e não cria signup_invites", async () => {
+  it("possui as 12 tabelas esperadas no schema app e não cria signup_invites", async () => {
     const res = await appClient.query<{ tablename: string }>(
       "SELECT tablename FROM pg_tables WHERE schemaname = 'app' ORDER BY tablename"
     );
